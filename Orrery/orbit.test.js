@@ -124,3 +124,34 @@ test('a shared view remembers the highlighted planet', () => {
   const picked = { ...shared, mode: 's', pick: 3 };
   assert.deepEqual(O.decodeView(O.encodeView(picked)), picked);
 });
+
+test("the Sun's planets leave Earth's orbital plane by their real tilts", () => {
+  const sun = O.sun();
+  const steepest = name => {
+    const o = O.orbit(sun.planets.find(p => p.name === name), sun.mass);
+    let max = 0;
+    for (let E = 0; E < 2 * Math.PI; E += 0.01) {
+      const [x, y, z] = O.point(o, E);
+      max = Math.max(max, Math.asin(Math.abs(z) / Math.hypot(x, y, z)) * 180 / Math.PI);
+    }
+    return max;
+  };
+  assert.ok(Math.abs(steepest('Mercury') - 7.0) < 0.05);
+  assert.ok(Math.abs(steepest('Venus') - 3.39) < 0.05);
+  assert.equal(steepest('Earth'), 0);
+});
+
+test('Mercury crosses northward where JPL puts its ascending node', () => {
+  const sun = O.sun(), o = O.orbit(sun.planets[0], sun.mass);
+  let before = O.point(o, 0);
+  for (let E = 0.001; E < 7; E += 0.001) {
+    const now = O.point(o, E);
+    if (before[2] < 0 && now[2] >= 0) return assert.ok(Math.abs(Math.atan2(now[1], now[0]) * 180 / Math.PI - 48.33) < 0.1);
+    before = now;
+  }
+  assert.fail('never crossed');
+});
+
+test("other stars' orbits stay flat: their relative tilts are not known", () => {
+  assert.equal(O.point(orbitOf(hd80606), 1)[2], 0);
+});

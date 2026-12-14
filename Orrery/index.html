@@ -39,6 +39,11 @@ th button{border:0;padding:0}
 th[aria-sort] button{color:var(--brass)}
 th,td{padding:5px 12px;border-bottom:1px solid var(--line)}
 td button{white-space:nowrap}
+.about{overflow:auto;padding:20px 24px;line-height:1.6}
+.about h2{font:600 24px var(--display);margin:0}
+.about h3{font:600 15px var(--display);color:var(--brass);margin:18px 0 4px}
+.about ul{margin:0;padding-left:18px}
+.about a{color:var(--brass)}
 #q{width:100%;margin:10px 0 6px;background:#070b14;border:1px solid var(--line);border-radius:6px;padding:7px 9px}
 #results button{display:flex;justify-content:space-between;width:100%;border:0;text-align:left;padding:5px 6px}
 #results button:hover{background:#1a2438}
@@ -68,6 +73,7 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
     <button id="vGalaxy">Galaxy</button><button id="vAll" hidden>All orbits</button>
     <button id="share">Share view</button>
     <button id="list">Star table</button>
+    <button id="aboutButton">About</button>
   </div>
   <div id="shared" hidden><input id="link" readonly aria-label="Link to this view"><span class="dim" id="copied" role="status"></span></div>
   <input id="q" type="search" placeholder="Search a star or planet" aria-label="Search a star or planet" autocomplete="off">
@@ -93,6 +99,31 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
   </div>
   <div id="rows"></div>
   <div id="pager"><button id="prev">Previous</button><span id="pageno" role="status"></span><button id="next">Next</button></div>
+</dialog>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <div class="about">
+    <h2 id="aboutTitle">About Other Suns</h2>
+    <p>A map of the stars known to have planets, with their orbits in motion. It began as a small 3D star navigator and was rebuilt with Claude Code. It is plain HTML and JavaScript, and <a href="https://github.com/jordotech/other-suns" target="_blank" rel="noopener">the source is on GitHub</a>.</p>
+    <h3>Where the data comes from</h3>
+    <ul>
+      <li>Other stars and their planets: the Planetary Systems Composite Parameters table of the <a href="https://exoplanetarchive.ipac.caltech.edu" target="_blank" rel="noopener">NASA Exoplanet Archive</a>, as of December 2026. It does not update itself.</li>
+      <li>The Solar System: <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">NASA JPL's approximate orbital elements</a>.</li>
+    </ul>
+    <h3>What is real</h3>
+    <p>The direction of each star from the Sun, and each planet's year, orbit size and orbit shape where they have been measured.</p>
+    <h3>Limitations</h3>
+    <ul>
+      <li>Nothing is to scale. Distances between stars are compressed, orbits and dots are hugely enlarged, and the gaps between orbits are squeezed unless you choose True scale.</li>
+      <li>Orbits around other stars are drawn flat. How they tilt against each other is mostly unmeasured.</li>
+      <li>Missing eccentricity is drawn as a circle. A missing orbit size or year is estimated from the other.</li>
+      <li>A dashed orbit means the planet's position along it is made up. Other positions can drift far from the truth, especially years away from the measurement.</li>
+      <li>"In habitable zone" means the orbit's average distance is where liquid water might be possible. It does not mean a planet could support life.</li>
+      <li>The clumps and jets of stars show where telescopes have looked, not where planets are.</li>
+      <li>The archive mixes values from different studies, some calculated. Do not cite them as research figures.</li>
+    </ul>
+    <p class="dim">This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.</p>
+    <button id="aboutClose">Close</button>
+  </div>
 </dialog>
 <script src="orbit.js"></script>
 <script>
@@ -186,7 +217,7 @@ function drawFocus() {
     dot(cx, cy, R * 1.25, shade);
     shown = shown.filter(h => Math.hypot(h.x - cx, h.y - cy) > R); // hidden stars are not clickable
     // The orbit plane lies level in the galaxy, so it turns and tilts with the camera.
-    drawOrbits(focus, cx, cy, R, squash, cam.yaw, 0.45, 1.5);
+    drawOrbits(focus, cx, cy, R, squash, Math.cos(cam.pitch), cam.yaw, 0.45, 1.5);
   }
   g.globalAlpha = 1;
   sprite(focus.teff, cx, cy, 46);
@@ -197,14 +228,15 @@ function drawFocus() {
 }
 
 // zoneReach: skip a habitable zone wider than this many times the outermost orbit.
-function drawOrbits(s, cx, cy, R, squash, spin, power, zoneReach = Infinity) {
+// squash and lift are how much the view shows of the reference plane and of the height above it.
+function drawOrbits(s, cx, cy, R, squash, lift, spin, power, zoneReach = Infinity) {
   const orbits = s.planets.map(p => [p, O.orbit(p, s.mass)]).filter(([, o]) => o);
   const zone = O.zone(s);
   const max = Math.max(1e-6, ...orbits.map(([, o]) => o.axis * (1 + o.e)));
   const c = Math.cos(spin), n = Math.sin(spin);
-  const warp = ([x, y]) => {
-    const r = Math.hypot(x, y) || 1e-12, k = R * (r / max) ** power / r;
-    return [cx + (x * c - y * n) * k, cy - (x * n + y * c) * k * squash];
+  const warp = ([x, y, z = 0]) => {
+    const r = Math.hypot(x, y, z) || 1e-12, k = R * (r / max) ** power / r;
+    return [cx + (x * c - y * n) * k, cy - ((x * n + y * c) * squash + z * lift) * k];
   };
   const ring = (r, E) => warp([r * Math.cos(E), r * Math.sin(E)]);
   if (zone && zone[1] <= max * zoneReach) {
@@ -233,7 +265,7 @@ function drawOrbits(s, cx, cy, R, squash, spin, power, zoneReach = Infinity) {
 function drawSystem() {
   const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.37 * flat.zoom;
   sprite(current.teff, cx, cy, 46);
-  if (!drawOrbits(current, cx, cy, R, Math.cos(flat.tilt), 0, trueScale ? 1 : 0.45))
+  if (!drawOrbits(current, cx, cy, R, Math.cos(flat.tilt), Math.sin(flat.tilt), 0, trueScale ? 1 : 0.45))
     label('No period or orbit size has been measured for this system.', cx - 200, cy - 40);
   const flipped = Math.cos(flat.tilt) < 0; // seen from the other side, Earth is downwards
   if (current !== home) label(flipped ? '↓ toward Earth' : '↑ toward Earth', cx - 48, flipped ? H - 100 : 28, '#8b97b0');
@@ -299,14 +331,14 @@ function showInfo(s) {
     const o = O.orbit(p, s.mass), list = document.createElement('dl');
     list.append(...row('Year lasts', p.period ? num(p.period, ' days', 4) : o ? `about ${num(o.period, ' days')}` : 'not measured'),
       ...row('Orbit size', p.axis ? num(p.axis, ' AU') : o ? `about ${num(o.axis, ' AU')}` : 'not measured'),
-      ...row('Eccentricity', num(p.ecc, '')), ...row('Size', num(p.radius, ' × Earth')),
+      ...row('Eccentricity', num(p.ecc, '')), ...(s === home ? row('Tilt', num(p.tilt, '°')) : []), ...row('Size', num(p.radius, ' × Earth')),
       ...(p.method ? row('Found', `${p.year ?? '?'}, ${p.method.toLowerCase()}`) : []));
     const section = document.createElement('section');
     section.append(el('h3', p.name), list);
     if (o && !o.phaseKnown) section.append(el('div', 'Position along the orbit is unknown (dashed).', 'dim'));
     info.append(section);
   }
-  info.append(el('p', `Orbits are drawn flat and face-on; how they tilt against each other is mostly unmeasured. Missing eccentricity is drawn as a circle. The green band is a rough habitable zone. Data: ${s === home ? 'NASA JPL' : 'NASA Exoplanet Archive'}.`, 'dim'));
+  info.append(el('p', `${s === home ? "Tilts are measured from the plane of Earth's orbit." : 'Orbits are drawn flat and face-on; how they tilt against each other is mostly unmeasured. Missing eccentricity is drawn as a circle.'} The green band is a rough habitable zone. Data: ${s === home ? 'NASA JPL' : 'NASA Exoplanet Archive'}.`, 'dim'));
 }
 
 const ARTIFACT = 'https://claude.ai/artifact/NbtNaYDYcGQC1SVRxaxQhN';
@@ -420,7 +452,7 @@ function zoom(f) {
 }
 cv.onwheel = e => { e.preventDefault(); zoom(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); };
 addEventListener('keydown', e => {
-  if ($('table').open) return;
+  if (document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') { $('q').value = ''; $('results').replaceChildren(); if (view === 'galaxy') fly(null); else go(''); }
   if (e.target !== cv && e.target !== document.body) return;
   touched = performance.now();
@@ -492,6 +524,8 @@ $('prev').onclick = () => { page--; fillTable(); };
 $('next').onclick = () => { page++; fillTable(); };
 $('list').onclick = () => { fillTable(); $('table').showModal(); };
 $('close').onclick = () => $('table').close();
+$('aboutButton').onclick = () => $('about').showModal();
+$('aboutClose').onclick = () => $('about').close();
 $('least').onchange = $('inZone').onchange = () => { page = 0; fillTable(); };
 $('vGalaxy').onclick = () => view === 'galaxy' ? fly(null) : go('');
 $('vAll').onclick = () => go('all');

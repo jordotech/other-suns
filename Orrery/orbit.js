@@ -62,21 +62,22 @@
   O.glide = p => p <= 0 ? 0 : p >= 1 ? 1 : p < 0.5 ? 4 * p ** 3 : 1 - 4 * (1 - p) ** 3;
 
   // The Solar System, from JPL's approximate elements at J2000 (the archive lists only other stars' planets).
-  // name, year in days, orbit in AU, eccentricity, mean longitude, longitude of perihelion, size in Earths, K
+  // name, year in days, orbit in AU, eccentricity, mean longitude, longitude of perihelion, size in Earths, K,
+  // tilt from Earth's orbital plane, longitude of the ascending node
   const SOLAR = [
-    ['Mercury', 87.969, 0.38710, 0.20563, 252.251, 77.457, 0.383, 440],
-    ['Venus', 224.701, 0.72333, 0.00677, 181.980, 131.602, 0.949, 227],
-    ['Earth', 365.256, 1.00000, 0.01671, 100.466, 102.937, 1, 255],
-    ['Mars', 686.980, 1.52371, 0.09339, 355.453, 336.060, 0.532, 210],
-    ['Jupiter', 4332.59, 5.2029, 0.04839, 34.396, 14.728, 11.21, 110],
-    ['Saturn', 10759.22, 9.5367, 0.05386, 49.954, 92.599, 9.45, 81],
-    ['Uranus', 30688.5, 19.189, 0.04726, 313.238, 170.954, 4.01, 58],
-    ['Neptune', 60182, 30.070, 0.00859, 304.880, 44.965, 3.88, 46],
+    ['Mercury', 87.969, 0.38710, 0.20563, 252.251, 77.457, 0.383, 440, 7.005, 48.331],
+    ['Venus', 224.701, 0.72333, 0.00677, 181.980, 131.602, 0.949, 227, 3.395, 76.680],
+    ['Earth', 365.256, 1.00000, 0.01671, 100.466, 102.937, 1, 255, 0, 0],
+    ['Mars', 686.980, 1.52371, 0.09339, 355.453, 336.060, 0.532, 210, 1.850, 49.560],
+    ['Jupiter', 4332.59, 5.2029, 0.04839, 34.396, 14.728, 11.21, 110, 1.304, 100.474],
+    ['Saturn', 10759.22, 9.5367, 0.05386, 49.954, 92.599, 9.45, 81, 2.486, 113.662],
+    ['Uranus', 30688.5, 19.189, 0.04726, 313.238, 170.954, 4.01, 58, 0.773, 74.017],
+    ['Neptune', 60182, 30.070, 0.00859, 304.880, 44.965, 3.88, 46, 1.770, 131.784],
   ];
   O.sun = () => ({
     name: 'Sun', distance: 0, ra: 0, dec: 0, teff: 5772, radius: 1, mass: 1,
-    planets: SOLAR.map(([name, period, axis, ecc, longitude, perihelion, radius, temp]) => ({
-      name, period, axis, ecc, radius, temp, incl: null, argPeri: perihelion, transitTime: null,
+    planets: SOLAR.map(([name, period, axis, ecc, longitude, perihelion, radius, temp, tilt, node]) => ({
+      name, period, axis, ecc, radius, temp, tilt, node, incl: null, argPeri: perihelion, transitTime: null,
       periastronTime: 2451545 - (((longitude - perihelion) % 360 + 360) % 360) / 360 * period,
     })),
   });
@@ -131,14 +132,21 @@
       phaseKnown = false;
       t = [...p.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) / 9973 * period;
     }
-    return { period, axis, e, omega, periastronTime: t, phaseKnown };
+    // tilt and node place the orbit out of the reference plane; only the Solar System has them.
+    // The archive's inclination is relative to our line of sight, so it cannot be used for this.
+    return { period, axis, e, omega, periastronTime: t, phaseKnown, tilt: (p.tilt || 0) * RAD, node: (p.node || 0) * RAD };
   };
 
-  // Point in the orbital plane (AU) at eccentric anomaly E. Earth lies toward +y.
+  // Point [x, y, z] in AU at eccentric anomaly E. For other stars Earth lies toward +y and z is 0.
   O.point = function (o, E) {
     const x = o.axis * (Math.cos(E) - o.e), y = o.axis * Math.sqrt(1 - o.e * o.e) * Math.sin(E);
     const c = Math.cos(o.omega), s = Math.sin(o.omega);
-    return [x * c - y * s, x * s + y * c];
+    const px = x * c - y * s, py = x * s + y * c;
+    if (!o.tilt) return [px, py, 0];
+    // Swing the flat orbit about the line where it crosses the reference plane.
+    const cn = Math.cos(o.node), sn = Math.sin(o.node);
+    const along = px * cn + py * sn, across = py * cn - px * sn, flat = across * Math.cos(o.tilt);
+    return [along * cn - flat * sn, along * sn + flat * cn, across * Math.sin(o.tilt)];
   };
 
   O.position = (o, jd) => O.point(o, O.eccentricAnomaly(TAU * ((jd - o.periastronTime) % o.period) / o.period, o.e));

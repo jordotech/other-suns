@@ -2,6 +2,8 @@
 
 A star map and orrery of the known exoplanets. Fly through the host stars and open a system to watch its planets orbit.
 
+**Try it:** https://jordotech.github.io/other-suns/
+
 ## Run it
 
 ```bash
