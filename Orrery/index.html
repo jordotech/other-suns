@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* layout: full-bleed canvas, floating search top-left, facts right, time bar bottom */
-:root{color-scheme:dark;--void:#070b14;--panel:#0e1524e6;--line:#26324a;--ink:#e8ecf5;--dim:#8b97b0;--brass:#e0b25c;--hz:#4fae8c;
+:root{color-scheme:dark;--void:#070b14;--panel:#0e1524e6;--line:#26324a;--ink:#e8ecf5;--dim:#8b97b0;--brass:#e0b25c;--hz:#4fae8c;--has:#5fe37a;--none:#4d8dff;
 --display:"Fraunces",Georgia,serif;--body:"IBM Plex Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink);font:13px/1.5 var(--body)}
@@ -23,7 +23,11 @@ button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);co
 #top{top:16px;left:16px;width:300px;max-height:calc(100% - 120px);overflow:auto}
 h1{font:600 22px/1.2 var(--display);margin:0 0 2px}
 #count{color:var(--dim);margin:0 0 10px}
-#views,#chips,#time{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#views,#chips,#time,#sky{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#sky{margin-top:8px}
+#sky[hidden],#legend[hidden]{display:none}
+#sky select{font:inherit;color:inherit;background:var(--void);border:1px solid var(--line);border-radius:6px;padding:4px}
+#legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 6px}
 #link{width:100%;margin-top:8px;background:#070b14;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
 dialog{width:min(720px,calc(100% - 32px));height:min(80%,720px);padding:0;background:#0e1524;color:var(--ink);border:1px solid var(--line);border-radius:10px}
 dialog[open]{display:flex;flex-direction:column}
@@ -84,6 +88,11 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
     <button id="scale" aria-pressed="false">True scale</button>
     <button id="helpButton">Help</button>
     <button id="aboutButton">About</button>
+  </div>
+  <div id="sky">
+    <select id="show" aria-label="Stars to show"><option value="all">All stars</option><option value="planets">With planets</option><option value="bare">No known planets</option></select>
+    <button id="tint" aria-pressed="false">Color by planets</button>
+    <span class="dim" id="legend" hidden><i style="background:var(--has)"></i>has planets <i style="background:var(--none)"></i>none known</span>
   </div>
   <div id="shared" hidden><input id="link" readonly aria-label="Link to this view"><span class="dim" id="copied" role="status"></span></div>
   <input id="q" type="search" placeholder="Search a star or planet" aria-label="Search a star or planet" autocomplete="off">
@@ -166,6 +175,7 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
     <h3>Time, scale and sharing</h3>
     <ul>
       <li>While planets are in view, the bar at the bottom pauses time, changes its speed or returns to today. The space bar also pauses.</li>
+      <li>The list above the search box shows all stars, only those with planets, or only those without. Color by planets paints them green and blue.</li>
       <li>True scale shows real relative distances and orbit sizes. Orbits only appear once you are very close to a star.</li>
       <li>Share view copies a link to exactly what you are looking at.</li>
     </ul>
@@ -246,17 +256,23 @@ function meter() {
     ? 'Orbits are not to scale.' : 'Farther out, each inch covers more.';
 }
 function drawGalaxy() {
-  g.globalCompositeOperation = 'lighter';
+  // Glows add up to white where stars crowd, which would hide the two colors.
+  const show = $('show').value, tint = $('tint').getAttribute('aria-pressed') === 'true';
+  g.globalCompositeOperation = tint ? 'source-over' : 'lighter';
   g.globalAlpha = focus ? 0.45 : 1;
-  for (const s of stars) {
-    if (!s.xyz || s === focus) continue;
+  // Back to front through the list, so planet hosts are painted over the rest.
+  for (let i = stars.length - 1; i >= 0; i--) {
+    const s = stars[i];
+    if (!s.xyz || s === focus || !O.shows(s, show)) continue;
     const p = project(s.xyz);
     if (!p || p[0] < -20 || p[0] > W + 20 || p[1] < -20 || p[1] > H + 20) continue;
     const size = trueScale ? 3 + Math.min(8, s.planets.length) : Math.min(40, 4 + 220 / p[2] + s.planets.length);
+    const color = tint ? (s.planets.length ? '#5fe37a' : '#4d8dff') : (s.color ??= colorOf(s.teff));
     if (size < 14) {
-      g.fillStyle = s.color ??= colorOf(s.teff);
+      g.fillStyle = color;
       g.fillRect(p[0] - size / 6, p[1] - size / 6, size / 3, size / 3);
-    } else sprite(s.teff, p[0], p[1], size);
+    } else if (tint) dot(p[0], p[1], size / 6, color);
+    else sprite(s.teff, p[0], p[1], size);
     shown.push({ x: p[0], y: p[1], star: s });
   }
   g.globalCompositeOperation = 'source-over';
@@ -471,6 +487,7 @@ function visit(star) {
 }
 function galaxyChrome() {
   $('time').hidden = view === 'galaxy' && !focus;
+  $('sky').hidden = view !== 'galaxy';
   if (view === 'galaxy') $('help').textContent = focus
     ? `Circling ${focus.name}. Click it again ${cam.dist > 3 * arrival(focus) && !flight ? 'to fly in' : 'for details'}, or press Esc to fly back.`
     : 'Drag to turn, scroll to zoom, click a star to fly to it.';
@@ -484,6 +501,7 @@ function restore(v) {
   cam.at = focus ? [...focus.xyz] : [0, 0, 0];
   flat.zoom = Math.max(0.3, Math.min(20, v.zoom)); flat.tilt = v.tilt % TAU;
   jd = v.jd; $('speed').value = v.speed; touched = Infinity;
+  $('show').value = v.show ?? 'all'; setTint(Boolean(v.tint));
   playing = false; $('play').textContent = 'Play';
   galaxyChrome();
 }
@@ -491,7 +509,8 @@ $('share').onclick = () => {
   const star = view === 'system' ? current : view === 'galaxy' ? focus : null;
   const hash = O.encodeView({ mode: view[0], yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist,
     zoom: flat.zoom, tilt: flat.tilt, jd, speed: $('speed').value, trueScale, width: W, height: H, star: star ? slug(star) : '',
-    pick: view === 'system' && picked ? current.planets.indexOf(picked) : null });
+    pick: view === 'system' && picked ? current.planets.indexOf(picked) : null,
+    show: $('show').value, tint: $('tint').getAttribute('aria-pressed') === 'true' });
   // Inside the artifact's frame this page's own address opens nothing, so link to the artifact.
   $('link').value = (window === top ? location.origin + location.pathname : ARTIFACT) + '#' + hash;
   $('shared').hidden = false; $('link').select(); $('copied').textContent = '';
@@ -571,7 +590,7 @@ $('q').oninput = () => {
   hits.sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q));
   $('results').replaceChildren(...hits.slice(0, 8).map(s => {
     const b = el('button', s.name);
-    b.append(el('span', s.planets.length + (s.planets.length > 1 ? ' planets' : ' planet')));
+    b.append(el('span', s.planets.length ? s.planets.length + (s.planets.length > 1 ? ' planets' : ' planet') : 'no known planets'));
     b.onclick = () => { $('q').value = ''; $('results').replaceChildren(); visit(s); };
     return b;
   }));
@@ -637,6 +656,8 @@ $('vAll').onclick = () => go('all');
 $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
 $('now').onclick = () => jd = Date.now() / 86400000 + 2440587.5;
 $('scale').onclick = () => setScale(!trueScale);
+function setTint(on) { $('tint').setAttribute('aria-pressed', on); $('legend').hidden = !on; }
+$('tint').onclick = () => setTint($('tint').getAttribute('aria-pressed') !== 'true');
 $('zoomBar').oninput = e => {
   touched = performance.now(); if (flight) flight.dist = null;
   cam.dist = clampDist(10 ** e.target.value);

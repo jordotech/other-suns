@@ -54,7 +54,7 @@
   };
 
   // A shared view travels in the address as letters, digits and hyphens, the most an artifact link keeps.
-  // Order: view-mode-numbers-star, then -pickN if a planet is highlighted. Numbers are in thousandths, "n" marks a negative one.
+  // Order: view-mode-numbers-star, then -pickN, -showplanets or -showbare, and -tint when they apply. Numbers are in thousandths, "n" marks a negative one.
   const NUMBERS = ['yaw', 'pitch', 'dist', 'zoom', 'tilt', 'jd', 'speed', 'trueScale', 'width', 'height'];
 
   O.encodeView = v => ['view', v.mode,
@@ -63,7 +63,8 @@
       const n = k === 'dist' && v[k] < 1 ? Math.log10(v[k]) : Number(v[k]);
       return String(Math.round(n * 1000)).replace('-', 'n');
     }), v.star].join('-')
-    + (v.pick == null ? '' : `-pick${v.pick}`);
+    + (v.pick == null ? '' : `-pick${v.pick}`)
+    + (v.show && v.show !== 'all' ? `-show${v.show}` : '') + (v.tint ? '-tint' : '');
 
   O.decodeView = function (text) {
     const [tag, mode, ...rest] = text.split('-');
@@ -71,9 +72,11 @@
     if (tag !== 'view' || !['g', 's', 'a'].includes(mode) || numbers.length < NUMBERS.length
       || !numbers.every(n => /^n?\d+$/.test(n))) return null;
     let star = rest.slice(NUMBERS.length).join('-');
+    const extra = star.match(/(-show(planets|bare))?(-tint)?$/);
+    star = star.slice(0, extra.index);
     const pick = star.match(/-pick(\d+)$/);
     if (pick) star = star.slice(0, pick.index);
-    const v = { mode, star, ...(pick && { pick: Number(pick[1]) }) };
+    const v = { mode, star, ...(extra[2] && { show: extra[2] }), ...(extra[3] && { tint: true }), ...(pick && { pick: Number(pick[1]) }) };
     NUMBERS.forEach((k, i) => v[k] = Number(numbers[i].replace('n', '-')) / 1000);
     v.trueScale = v.trueScale === 1;
     if (v.dist < 0) v.dist = 10 ** v.dist;
@@ -110,6 +113,9 @@
     const root = star.radius * (star.teff / 5772) ** 2; // square root of the luminosity
     return [0.95 * root, 1.67 * root];
   };
+
+  // Which stars the galaxy shows: 'all', 'planets' or 'bare' (none known).
+  O.shows = (star, show) => show === 'all' || (show === 'planets') === star.planets.length > 0;
 
   // true or false, or null when it cannot be told.
   O.hasZonePlanet = star => {

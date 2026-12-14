@@ -203,3 +203,17 @@ test('catalog stars are added without planets, unless they already host some', (
 test('a star with no planets has none in its habitable zone', () => {
   assert.equal(O.hasZonePlanet({ planets: [] }), false);
 });
+
+test('the galaxy can show all stars, only planet hosts, or only the rest', () => {
+  const host = { planets: [{}] }, bare = { planets: [] };
+  assert.deepEqual([host, bare].map(x => O.shows(x, 'all')), [true, true]);
+  assert.deepEqual([host, bare].map(x => O.shows(x, 'planets')), [true, false]);
+  assert.deepEqual([host, bare].map(x => O.shows(x, 'bare')), [false, true]);
+});
+
+test('a shared view keeps the star filter and the color overlay, and old links still open', () => {
+  const back = O.decodeView(O.encodeView({ ...shared, show: 'bare', tint: true, pick: 2 }));
+  assert.deepEqual([back.show, back.tint, back.pick, back.star], ['bare', true, 2, shared.star]);
+  const plain = O.decodeView(O.encodeView(shared));
+  assert.deepEqual([plain.show, plain.tint], [undefined, undefined]);
+});
