@@ -59,3 +59,34 @@ test('bundled snapshot loads every planet', () => {
   assert.equal(stars.reduce((n, s) => n + s.planets.length, 0), csv.trim().split('\n').length - 1);
   assert.ok(stars.length > 4000);
 });
+
+// Rows as the archive sends them: the same host's planets under two catalog names.
+const koi351b = '"KOI-351 b","KOI-351",7.00815100000,,,89.40000,,,2454965.64000000,1.31000000,,848.25300000,284.4335008,49.3051611,6015.00,1.200000,1.130000,2013,"Transit"';
+const kepler90i = koi351b.replace('"KOI-351 b"', '"Kepler-90 i"');
+
+test('KOI-351 is shown as Kepler-90', () => {
+  const [star] = load(koi351b, kepler90i);
+  assert.equal(star.name, 'Kepler-90');
+  assert.deepEqual(star.planets.map(p => p.name), ['Kepler-90 b', 'Kepler-90 i']);
+});
+
+test('planet labels are the letter, or the full name without one', () => {
+  assert.equal(O.shortName('HD 145675 c'), 'c');
+  assert.equal(O.shortName('TOI-1233.01'), 'TOI-1233.01');
+});
+
+const shared = { mode: 'g', yaw: -2.417, pitch: 0.35, dist: 8, zoom: 1, tilt: 0, jd: 2461389.123, speed: -0.42, trueScale: false, width: 1280, height: 800, star: 'Kepler-90' };
+
+test('a shared view survives the round trip', () => {
+  assert.deepEqual(O.decodeView(O.encodeView(shared)), shared);
+  assert.deepEqual(O.decodeView(O.encodeView({ ...shared, mode: 's', trueScale: true, star: '' })), { ...shared, mode: 's', trueScale: true, star: '' });
+});
+
+test('a shared link uses only characters an artifact address can carry', () => {
+  assert.match(O.encodeView(shared), /^[A-Za-z0-9-]+$/);
+});
+
+test('a damaged or unrelated address is not a view', () => {
+  for (const bad of ['', 'all', 's-Kepler-90', 'view-g-1-2', O.encodeView(shared).replace('view-g', 'view-x'), O.encodeView(shared).replace('-8000-', '-abc-')])
+    assert.equal(O.decodeView(bad), null, bad);
+});

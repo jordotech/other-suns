@@ -7,15 +7,23 @@
       .map(m => m[1].replace(/^"|"$/g, '').replace(/""/g, '"'));
   }
 
+  // Hosts the archive lists under a survey number although people know them by another name.
+  const KNOWN_AS = { 'KOI-351': 'Kepler-90' };
+
+  // "Kepler-90 i" is labelled "i"; a name without a planet letter stays whole.
+  O.shortName = name => / [a-z]$/.test(name) ? name.slice(-1) : name;
+
   O.load = function (csv) {
     const [head, ...lines] = csv.trim().split(/\r?\n/);
     const keys = fields(head), stars = new Map();
     for (const line of lines) {
       const f = fields(line), r = Object.fromEntries(keys.map((k, i) => [k, f[i]]));
       const n = k => r[k] ? Number(r[k]) : null;
+      const alias = KNOWN_AS[r.hostname];
+      if (alias) r.pl_name = r.pl_name.replace(r.hostname, alias);
       let star = stars.get(r.hostname);
       if (!star) stars.set(r.hostname, star = {
-        name: r.hostname, distance: n('sy_dist'), ra: n('ra'), dec: n('dec'),
+        name: alias || r.hostname, distance: n('sy_dist'), ra: n('ra'), dec: n('dec'),
         teff: n('st_teff'), radius: n('st_rad'), mass: n('st_mass'), planets: [],
       });
       star.planets.push({
@@ -26,6 +34,24 @@
       });
     }
     return [...stars.values()];
+  };
+
+  // A shared view travels in the address as letters, digits and hyphens, the most an artifact link keeps.
+  // Order: view-mode-numbers-star. Numbers are in thousandths, "n" marks a negative one.
+  const NUMBERS = ['yaw', 'pitch', 'dist', 'zoom', 'tilt', 'jd', 'speed', 'trueScale', 'width', 'height'];
+
+  O.encodeView = v => ['view', v.mode,
+    ...NUMBERS.map(k => String(Math.round(Number(v[k]) * 1000)).replace('-', 'n')), v.star].join('-');
+
+  O.decodeView = function (text) {
+    const [tag, mode, ...rest] = text.split('-');
+    const numbers = rest.slice(0, NUMBERS.length);
+    if (tag !== 'view' || !['g', 's', 'a'].includes(mode) || numbers.length < NUMBERS.length
+      || !numbers.every(n => /^n?\d+$/.test(n))) return null;
+    const v = { mode, star: rest.slice(NUMBERS.length).join('-') };
+    NUMBERS.forEach((k, i) => v[k] = Number(numbers[i].replace('n', '-')) / 1000);
+    v.trueScale = v.trueScale === 1;
+    return v;
   };
 
   O.eccentricAnomaly = function (mean, e) {

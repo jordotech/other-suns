@@ -23,6 +23,7 @@ button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);co
 h1{font:600 22px/1.2 var(--display);margin:0 0 2px}
 #count{color:var(--dim);margin:0 0 10px}
 #views,#chips,#time{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#link{width:100%;margin-top:8px;background:#070b14;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
 #q{width:100%;margin:10px 0 6px;background:#070b14;border:1px solid var(--line);border-radius:6px;padding:7px 9px}
 #results button{display:flex;justify-content:space-between;width:100%;border:0;text-align:left;padding:5px 6px}
 #results button:hover{background:#1a2438}
@@ -47,7 +48,9 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
   <p id="count">Loading the NASA archive…</p>
   <div id="views">
     <button id="vGalaxy">Galaxy</button><button id="vAll" hidden>All orbits</button>
+    <button id="share">Share view</button>
   </div>
+  <div id="shared" hidden><input id="link" readonly aria-label="Link to this view"><span class="dim" id="copied" role="status"></span></div>
   <input id="q" type="search" placeholder="Search a star or planet" aria-label="Search a star or planet" autocomplete="off">
   <div id="results"></div>
   <div id="chips"></div>
@@ -186,7 +189,7 @@ function drawOrbits(s, cx, cy, R, squash, spin, power, zoneReach = Infinity) {
     const [x, y] = warp(O.position(o, jd));
     const size = Math.max(3, Math.min(11, 2.2 * Math.sqrt(p.radius || 1.5)));
     dot(x, y, size, p.temp > 1000 ? '#ff9466' : p.temp > 320 ? '#e0b25c' : '#8fc7ff');
-    label(p.name.replace(s.name, '').trim() || p.name, x + size + 4, y + 4);
+    label(O.shortName(p.name), x + size + 4, y + 4);
     shown.push({ x, y, star: s, planet: p });
   }
   return orbits.length;
@@ -264,6 +267,7 @@ function showInfo(s) {
   info.append(el('p', 'Orbits are drawn flat and face-on; how they tilt against each other is mostly unmeasured. Missing eccentricity is drawn as a circle. The green band is a rough habitable zone. Data: NASA Exoplanet Archive.', 'dim'));
 }
 
+const ARTIFACT = 'https://claude.ai/artifact/NbtNaYDYcGQC1SVRxaxQhN';
 const slug = s => s.name.replace(/[^A-Za-z0-9]+/g, '-');
 // Speed that takes the innermost planet round in about four seconds.
 function paceFor(star) {
@@ -275,14 +279,43 @@ function fly(star) {
   if (star) paceFor(star);
   galaxyChrome();
 }
+// Search and shortcuts stay in the galaxy. A star with no measured distance has no place there.
+function visit(star) {
+  if (!star.xyz) return go('s-' + slug(star));
+  fly(star);
+  if (view !== 'galaxy') go('');
+}
 function galaxyChrome() {
   $('time').hidden = view === 'galaxy' && !focus;
   if (view === 'galaxy') $('help').textContent = focus
     ? `Circling ${focus.name}. Click it again for details, or press Esc to fly back.`
     : 'Drag to turn, scroll to zoom, click a star to fly to it.';
 }
+// Opens paused on the shared instant, with the galaxy's slow drift held until someone touches it.
+function restore(v) {
+  cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = Math.max(1, Math.min(300, v.dist)); flyTo = null;
+  if (view === 'galaxy') focus = stars.find(s => s.xyz && slug(s) === v.star) || null;
+  cam.at = focus ? [...focus.xyz] : [0, 0, 0];
+  flat.zoom = Math.max(0.3, Math.min(20, v.zoom)); flat.tilt = Math.max(0, Math.min(1.35, v.tilt));
+  jd = v.jd; $('speed').value = v.speed; touched = Infinity;
+  trueScale = v.trueScale; $('scale').setAttribute('aria-pressed', trueScale);
+  playing = false; $('play').textContent = 'Play';
+  galaxyChrome();
+}
+$('share').onclick = () => {
+  const star = view === 'system' ? current : view === 'galaxy' ? focus : null;
+  const hash = O.encodeView({ mode: view[0], yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist,
+    zoom: flat.zoom, tilt: flat.tilt, jd, speed: $('speed').value, trueScale, width: W, height: H, star: star ? slug(star) : '' });
+  // Inside the artifact's frame this page's own address opens nothing, so link to the artifact.
+  $('link').value = (window === top ? location.origin + location.pathname : ARTIFACT) + '#' + hash;
+  $('shared').hidden = false; $('link').select(); $('copied').textContent = '';
+  navigator.clipboard?.writeText($('link').value)
+    .then(() => $('copied').textContent = 'Link copied.')
+    .catch(() => $('copied').textContent = 'Copy the link above.');
+};
 function route() {
-  const h = location.hash.slice(1);
+  const hash = location.hash.slice(1), v = O.decodeView(hash);
+  const h = !v ? hash : v.mode === 's' ? 's-' + v.star : v.mode === 'a' ? 'all' : '';
   const star = h.startsWith('s-') ? stars.find(s => 's-' + slug(s) === h) : null;
   view = star ? 'system' : h === 'all' ? 'all' : 'galaxy';
   current = star; hover = null; flat.zoom = 1; flat.tilt = 0;
@@ -298,6 +331,7 @@ function route() {
   if (view !== 'galaxy') $('help').textContent = view === 'all' ? 'Every orbit around one shared centre. Distance rings are logarithmic. Click a dot.'
     : 'Drag up or down to tilt. Esc returns to the galaxy.';
   showInfo(star);
+  if (v) restore(v);
 }
 const go = hash => { if (location.hash.slice(1) === hash) route(); else location.hash = hash; };
 
@@ -347,7 +381,7 @@ $('q').oninput = () => {
   $('results').replaceChildren(...hits.slice(0, 8).map(s => {
     const b = el('button', s.name);
     b.append(el('span', s.planets.length + (s.planets.length > 1 ? ' planets' : ' planet')));
-    b.onclick = () => { $('q').value = ''; $('results').replaceChildren(); go('s-' + slug(s)); };
+    b.onclick = () => { $('q').value = ''; $('results').replaceChildren(); visit(s); };
     return b;
   }));
   if (q && !hits.length) $('results').append(el('p', 'No star with a known planet matches. Try a catalog name such as HD or Kepler.', 'dim'));
@@ -374,9 +408,9 @@ fetch('planets.csv').then(r => { if (!r.ok) throw new Error(r.status); return r.
     for (const p of s.planets) { const orbit = O.orbit(p, s.mass); if (orbit) planets.push({ star: s, planet: p, orbit }); }
   }
   $('count').textContent = `${stars.reduce((n, s) => n + s.planets.length, 0).toLocaleString()} planets around ${stars.length.toLocaleString()} stars`;
-  for (const name of ['TRAPPIST-1', 'Proxima Cen', 'KOI-351', 'HD 80606', '55 Cnc']) {
+  for (const name of ['TRAPPIST-1', 'Proxima Cen', 'Kepler-90', 'HD 80606', '55 Cnc']) {
     const s = stars.find(x => x.name === name);
-    if (s) { const b = el('button', name === 'KOI-351' ? 'Kepler-90' : name); b.onclick = () => go('s-' + slug(s)); $('chips').append(b); }
+    if (s) { const b = el('button', name); b.onclick = () => visit(s); $('chips').append(b); }
   }
   route();
   requestAnimationFrame(frame);
