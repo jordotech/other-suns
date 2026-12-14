@@ -37,7 +37,7 @@ This research has made use of the NASA Exoplanet Archive, which is operated by t
 ## What is simplified
 
 - Orbits are drawn flat and face-on.
-- Galaxy distances are compressed so near and far stars both show.
+- Galaxy distances are compressed and orbits enlarged, unless True scale is on.
 - Planets with no timing data get a made-up starting position, marked with a dashed orbit.
 
 ## License

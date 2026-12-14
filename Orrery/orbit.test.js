@@ -155,3 +155,25 @@ test('Mercury crosses northward where JPL puts its ascending node', () => {
 test("other stars' orbits stay flat: their relative tilts are not known", () => {
   assert.equal(O.point(orbitOf(hd80606), 1)[2], 0);
 });
+
+const AU_ARRIVAL = 4.4e-7; // camera distance that fits a 1 AU orbit at true scale
+
+test('a shared view keeps a camera distance far below one unit', () => {
+  const back = O.decodeView(O.encodeView({ ...shared, dist: AU_ARRIVAL, trueScale: true }));
+  assert.ok(Math.abs(back.dist / AU_ARRIVAL - 1) < 0.01);
+});
+
+test('a true-scale flight keeps its destination in sight and lands on it', () => {
+  const from = [0, 0, 0], goal = [20, 5, -20];
+  for (let done = 0; done < 1; done += 0.005) {
+    const { at, dist } = O.pose(from, goal, 70, AU_ARRIVAL, done, true);
+    assert.ok(Math.hypot(...goal.map((v, i) => v - at[i])) <= 0.53 * dist, `off screen at ${done}`); // screen edge
+  }
+  const end = O.pose(from, goal, 70, AU_ARRIVAL, 1, true);
+  assert.deepEqual(end.at, goal);
+  assert.ok(Math.abs(end.dist / AU_ARRIVAL - 1) < 1e-6);
+});
+
+test('a compressed flight moves and zooms together', () => {
+  assert.deepEqual(O.pose([0, 0, 0], [10, 0, 0], 70, 8, 0.5, false), { at: [5, 0, 0], dist: 39 });
+});

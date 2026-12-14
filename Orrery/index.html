@@ -73,6 +73,8 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
     <button id="vGalaxy">Galaxy</button><button id="vAll" hidden>All orbits</button>
     <button id="share">Share view</button>
     <button id="list">Star table</button>
+    <button id="scale" aria-pressed="false">True scale</button>
+    <button id="helpButton">Help</button>
     <button id="aboutButton">About</button>
   </div>
   <div id="shared" hidden><input id="link" readonly aria-label="Link to this view"><span class="dim" id="copied" role="status"></span></div>
@@ -88,7 +90,6 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
   <span id="date"></span>
   <input id="speed" type="range" min="-3" max="4" step="0.01" value="0.7" aria-label="Speed of time">
   <span id="rate"></span>
-  <button id="scale" aria-pressed="false">True scale</button>
 </div>
 <dialog id="table" aria-label="Stars with known planets">
   <div id="filters">
@@ -113,7 +114,7 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
     <p>The direction of each star from the Sun, and each planet's year, orbit size and orbit shape where they have been measured.</p>
     <h3>Limitations</h3>
     <ul>
-      <li>Nothing is to scale. Distances between stars are compressed, orbits and dots are hugely enlarged, and the gaps between orbits are squeezed unless you choose True scale.</li>
+      <li>By default nothing is to scale: distances between stars are compressed, orbits are hugely enlarged and the gaps between them squeezed. The True scale button shows distances and orbits at their real relative sizes. Dots stay enlarged either way.</li>
       <li>Orbits around other stars are drawn flat. How they tilt against each other is mostly unmeasured.</li>
       <li>Missing eccentricity is drawn as a circle. A missing orbit size or year is estimated from the other.</li>
       <li>A dashed orbit means the planet's position along it is made up. Other positions can drift far from the truth, especially years away from the measurement.</li>
@@ -125,6 +126,37 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
     <button id="aboutClose">Close</button>
   </div>
 </dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="about">
+    <h2 id="guideTitle">How to use Other Suns</h2>
+    <h3>Moving around the galaxy</h3>
+    <ul>
+      <li>Drag to turn. Scroll or pinch to zoom. Zoom in far enough and the planets of the Sun, or of the star you flew to, appear.</li>
+      <li>Arrow keys turn, and + and &minus; zoom.</li>
+      <li>Click a star to fly to it and see its planets moving. The ring marks the Sun.</li>
+      <li>Press Esc or click Galaxy to fly back out.</li>
+    </ul>
+    <h3>Looking at one system</h3>
+    <ul>
+      <li>Click the star you flew to, or one of its planets, to open its details.</li>
+      <li>Drag up or down to tilt. Scroll to zoom.</li>
+      <li>Click a planet to highlight its facts. Click empty space to clear it.</li>
+      <li>A green band is the rough habitable zone. A dashed orbit means the planet's position on it is unknown.</li>
+    </ul>
+    <h3>Finding stars</h3>
+    <ul>
+      <li>Search by star or planet name, or use the shortcut buttons.</li>
+      <li>Star table lists every star. Click a column heading to sort, filter by planet count or habitable zone, and press Fly there.</li>
+    </ul>
+    <h3>Time, scale and sharing</h3>
+    <ul>
+      <li>While planets are in view, the bar at the bottom pauses time, changes its speed or returns to today. The space bar also pauses.</li>
+      <li>True scale shows real relative distances and orbit sizes. Orbits only appear once you are very close to a star.</li>
+      <li>Share view copies a link to exactly what you are looking at.</li>
+    </ul>
+    <button id="guideClose">Close</button>
+  </div>
+</dialog>
 <script src="orbit.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -133,6 +165,7 @@ const TAU = Math.PI * 2;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let home; // the Sun
 let picked = null; // planet highlighted in the facts panel
+let sunOrbits = false; // the Sun's planets are on screen without the Sun having been clicked
 let W, H, stars = [], planets = [], view = 'galaxy', current = null, hover = null;
 let jd = Date.now() / 86400000 + 2440587.5, playing = true, trueScale = false;
 const cam = { yaw: 0.6, pitch: 0.35, dist: 70, at: [0, 0, 0] };
@@ -164,9 +197,11 @@ const sprite = (teff, x, y, size) => g.drawImage(glow(teff), x - size / 2, y - s
 function dot(x, y, r, color) { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
 function label(text, x, y, color = '#e8ecf5') { g.fillStyle = color; g.font = '12px "IBM Plex Mono", monospace'; g.fillText(text, x, y); }
 
-// Radial distance is square-rooted so near and far stars both stay visible.
+const PARSECS = 30; // parsecs per galaxy unit at true scale
+const AU = 1 / 206265 / PARSECS; // one Earth-Sun distance in galaxy units at true scale
+// By default radial distance is square-rooted so near and far stars both stay visible.
 function place(s) {
-  const r = Math.sqrt(s.distance), ra = s.ra * Math.PI / 180, dec = s.dec * Math.PI / 180;
+  const r = trueScale ? s.distance / PARSECS : Math.sqrt(s.distance), ra = s.ra * Math.PI / 180, dec = s.dec * Math.PI / 180;
   return [r * Math.cos(dec) * Math.cos(ra), r * Math.sin(dec), r * Math.cos(dec) * Math.sin(ra)];
 }
 function project(point) {
@@ -174,7 +209,8 @@ function project(point) {
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
   const y1 = y * cp - z1 * sp, depth = y * sp + z1 * cp + cam.dist;
-  if (depth < 1) return null;
+  // At true scale the camera gets far closer than one unit, so the near limit follows it.
+  if (depth < (trueScale ? cam.dist * 0.05 : 1)) return null;
   const f = Math.min(W, H) * 0.95 / depth;
   return [W / 2 + x1 * f, H / 2 - y1 * f, depth];
 }
@@ -186,44 +222,54 @@ function drawGalaxy() {
     if (!s.xyz || s === focus) continue;
     const p = project(s.xyz);
     if (!p || p[0] < -20 || p[0] > W + 20 || p[1] < -20 || p[1] > H + 20) continue;
-    const size = Math.min(40, 4 + 220 / p[2] + s.planets.length);
+    const size = trueScale ? 3 + Math.min(8, s.planets.length) : Math.min(40, 4 + 220 / p[2] + s.planets.length);
     sprite(s.teff, p[0], p[1], size);
     shown.push({ x: p[0], y: p[1], star: s });
   }
   g.globalCompositeOperation = 'source-over';
   g.globalAlpha = 1;
   const sun = project([0, 0, 0]);
-  if (sun && focus !== home) {
+  sunOrbits = false;
+  drawFocus();
+  if (sun && focus !== home && !sunOrbits) {
     shown.push({ x: sun[0], y: sun[1], star: home });
     g.strokeStyle = '#e0b25c'; g.beginPath(); g.arc(sun[0], sun[1], 7, 0, TAU); g.stroke();
     g.fillStyle = '#070b14dd'; g.fillRect(sun[0] + 9, sun[1] - 9, 76, 18);
     label('Sun (you)', sun[0] + 11, sun[1] + 4, '#e0b25c');
   }
-  if (focus) drawFocus();
 }
 
 // Orbits are hugely enlarged here: to scale they would be far smaller than a pixel.
 function drawFocus() {
-  const p = project(focus.xyz);
+  const star = focus || home; // with nothing clicked the camera is centred on the Sun
+  const p = project(star.xyz);
   if (!p) return;
-  const [cx, cy] = p, R = Math.min(W, H) * 1.8 / cam.dist;
+  const [cx, cy] = p;
+  // At true scale the orbits are as big on screen as their real size makes them.
+  const R = trueScale ? reach(star) * AU * Math.min(W, H) * 0.95 / cam.dist : Math.min(W, H) * 1.8 / cam.dist;
   // Orbits fade in over the last part of a flight, once the destination is close.
   const arrived = flight ? Math.max(0, (performance.now() - flight.start) / FLIGHT_MS - 0.6) / 0.4 : 1;
-  g.globalAlpha = Math.max(0, Math.min(1, (40 - cam.dist) / 25, arrived));
+  g.globalAlpha = Math.max(0, Math.min(1, trueScale ? (R - 4) / 30 : (40 - cam.dist) / 25, arrived));
+  if (!focus) {
+    if (!g.globalAlpha || Math.hypot(...cam.at) > 0.01) { g.globalAlpha = 1; return; } // not close, or still flying back
+    sunOrbits = true;
+  }
   if (g.globalAlpha) {
     const squash = Math.max(0.2, Math.abs(Math.sin(cam.pitch)));
     const shade = g.createRadialGradient(cx, cy, 0, cx, cy, R * 1.25);
     shade.addColorStop(0.75, '#070b14e6'); shade.addColorStop(1, '#070b1400');
-    dot(cx, cy, R * 1.25, shade);
-    shown = shown.filter(h => Math.hypot(h.x - cx, h.y - cy) > R); // hidden stars are not clickable
+    if (!trueScale) { // enlarged orbits cover real stars, so dim those and make them unclickable
+      dot(cx, cy, R * 1.25, shade);
+      shown = shown.filter(h => Math.hypot(h.x - cx, h.y - cy) > R);
+    }
     // The orbit plane lies level in the galaxy, so it turns and tilts with the camera.
-    drawOrbits(focus, cx, cy, R, squash, Math.cos(cam.pitch), cam.yaw, 0.45, 1.5);
+    drawOrbits(star, cx, cy, R, squash, Math.cos(cam.pitch), cam.yaw, trueScale ? 1 : 0.45, 1.5);
   }
   g.globalAlpha = 1;
-  sprite(focus.teff, cx, cy, 46);
-  shown.push({ x: cx, y: cy, star: focus });
+  sprite(star.teff, cx, cy, 46);
+  shown.push({ x: cx, y: cy, star });
   g.textAlign = 'center';
-  label(focus.name, cx, cy + R * Math.max(0.2, Math.abs(Math.sin(cam.pitch))) + 24);
+  label(star.name, cx, cy + Math.min(H * 0.35, R * Math.max(0.2, Math.abs(Math.sin(cam.pitch)))) + 24);
   g.textAlign = 'left';
 }
 
@@ -290,14 +336,17 @@ function drawAll() {
 let last = performance.now();
 function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000); last = t;
-  const moving = view !== 'galaxy' || focus;
+  const moving = view !== 'galaxy' || focus || sunOrbits;
+  $('time').hidden = view === 'galaxy' && !focus && !sunOrbits;
   if (playing && moving) jd += dt * 10 ** $('speed').value;
   if (view === 'galaxy' && !still && !drag && t - touched > 4000) cam.yaw += dt * 0.02;
   const goal = focus ? focus.xyz : [0, 0, 0];
   if (flight) {
-    const done = still ? 1 : (performance.now() - flight.start) / FLIGHT_MS, k = O.glide(done);
-    cam.at = flight.from.map((v, i) => v + (goal[i] - v) * k);
-    if (flight.dist) cam.dist = flight.dist[0] + (flight.dist[1] - flight.dist[0]) * k;
+    const done = still ? 1 : (performance.now() - flight.start) / FLIGHT_MS;
+    const [fromDist, toDist] = flight.dist || [cam.dist, cam.dist]; // zooming mid-flight drops flight.dist
+    const next = O.pose(flight.from, goal, fromDist, toDist, done, trueScale);
+    cam.at = next.at;
+    if (flight.dist) cam.dist = next.dist;
     if (done >= 1) flight = null;
   } else cam.at = [...goal];
   g.clearRect(0, 0, W, H); shown = [];
@@ -358,9 +407,23 @@ function paceFor(star) {
   const periods = star.planets.map(p => O.orbit(p, star.mass)?.period).filter(Boolean);
   if (periods.length) $('speed').value = Math.log10(Math.min(...periods) / 4);
 }
+// Distance of the farthest point of any orbit, in AU.
+const reach = star => Math.max(0, ...star.planets.map(p => O.orbit(p, star.mass)).filter(Boolean).map(o => o.axis * (1 + o.e))) || 1;
+// Where the camera stops in front of a star: close enough for its orbits to fill the view.
+const arrival = star => trueScale ? reach(star) * AU * 0.95 / 0.3 : 8;
+function setScale(on) {
+  trueScale = on; $('scale').setAttribute('aria-pressed', on);
+  for (const s of stars) if (s.xyz) s.xyz = place(s);
+  if (view === 'galaxy') {
+    // The zoom stays put, so what changes on screen is the scale itself.
+    flight = null; cam.at = focus ? [...focus.xyz] : [0, 0, 0];
+    if (!trueScale) cam.dist = Math.max(1.5, Math.min(300, cam.dist));
+    galaxyChrome();
+  }
+}
 function fly(star) {
   focus = star;
-  flight = { start: performance.now(), from: [...cam.at], dist: [cam.dist, star ? 8 : 70] };
+  flight = { start: performance.now(), from: [...cam.at], dist: [cam.dist, star ? arrival(star) : 70] };
   if (star) paceFor(star);
   galaxyChrome();
 }
@@ -373,17 +436,18 @@ function visit(star) {
 function galaxyChrome() {
   $('time').hidden = view === 'galaxy' && !focus;
   if (view === 'galaxy') $('help').textContent = focus
-    ? `Circling ${focus.name}. Click it again for details, or press Esc to fly back.`
+    ? `Circling ${focus.name}. Click it again ${cam.dist > 3 * arrival(focus) && !flight ? 'to fly in' : 'for details'}, or press Esc to fly back.`
     : 'Drag to turn, scroll to zoom, click a star to fly to it.';
+  if (view === 'galaxy' && trueScale) $('help').textContent += ' True scale: orbits only show very close up, so click a star to fly in.';
 }
 // Opens paused on the shared instant, with the galaxy's slow drift held until someone touches it.
 function restore(v) {
-  cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = Math.max(1, Math.min(300, v.dist)); flight = null;
+  setScale(v.trueScale);
+  cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = Math.max(1e-9, Math.min(2000, v.dist)); flight = null;
   if (view === 'galaxy') focus = stars.find(s => s.xyz && slug(s) === v.star) || null;
   cam.at = focus ? [...focus.xyz] : [0, 0, 0];
   flat.zoom = Math.max(0.3, Math.min(20, v.zoom)); flat.tilt = v.tilt % TAU;
   jd = v.jd; $('speed').value = v.speed; touched = Infinity;
-  trueScale = v.trueScale; $('scale').setAttribute('aria-pressed', trueScale);
   playing = false; $('play').textContent = 'Play';
   galaxyChrome();
 }
@@ -407,10 +471,9 @@ function route() {
   current = star; hover = null; flat.zoom = 1; flat.tilt = 0;
   if (star) {
     paceFor(star);
-    if (star.xyz) { focus = star; flight = null; cam.dist = 8; } // leaving the system lands beside this star
+    if (star.xyz) { focus = star; flight = null; cam.dist = arrival(star); } // leaving the system lands beside this star
   } else if (view === 'all') $('speed').value = 0.3;
   $('time').hidden = view === 'galaxy';
-  $('scale').hidden = view !== 'system';
   $('vGalaxy').setAttribute('aria-pressed', view === 'galaxy');
   $('vAll').setAttribute('aria-pressed', view === 'all');
   galaxyChrome();
@@ -441,13 +504,14 @@ cv.onpointerup = e => {
   const drag0 = drag ? drag.moved : Infinity, n = drag0 < 5 && nearest(e); drag = null;
   if (view === 'system') { if (drag0 < 5) pick(n?.planet ?? null); return; }
   if (!n) return;
-  if (view === 'galaxy' && n.star !== focus) fly(n.star); else { picked = n.planet ?? null; go('s-' + slug(n.star)); }
+  if (view === 'galaxy' && (n.star !== focus || cam.dist > 3 * arrival(focus))) fly(n.star); else { picked = n.planet ?? null; go('s-' + slug(n.star)); }
 };
 cv.onpointercancel = () => drag = null;
 function turn(yaw, pitch) { cam.yaw += yaw; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + pitch)); }
 function zoom(f) {
   touched = performance.now(); if (flight) flight.dist = null; // the viewer's zoom wins
-  if (view === 'galaxy') cam.dist = Math.max(4, Math.min(300, cam.dist * f));
+  // True scale has nine powers of ten to cross, so each scroll step goes three times as far.
+  if (view === 'galaxy') cam.dist = trueScale ? Math.max(1e-9, Math.min(2000, cam.dist * f ** 3)) : Math.max(1.5, Math.min(300, cam.dist * f));
   else flat.zoom = Math.max(0.3, Math.min(20, flat.zoom / f));
 }
 cv.onwheel = e => { e.preventDefault(); zoom(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); };
@@ -526,12 +590,14 @@ $('list').onclick = () => { fillTable(); $('table').showModal(); };
 $('close').onclick = () => $('table').close();
 $('aboutButton').onclick = () => $('about').showModal();
 $('aboutClose').onclick = () => $('about').close();
+$('helpButton').onclick = () => $('guide').showModal();
+$('guideClose').onclick = () => $('guide').close();
 $('least').onchange = $('inZone').onchange = () => { page = 0; fillTable(); };
 $('vGalaxy').onclick = () => view === 'galaxy' ? fly(null) : go('');
 $('vAll').onclick = () => go('all');
 $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
 $('now').onclick = () => jd = Date.now() / 86400000 + 2440587.5;
-$('scale').onclick = () => { trueScale = !trueScale; $('scale').setAttribute('aria-pressed', trueScale); };
+$('scale').onclick = () => setScale(!trueScale);
 
 function resize() {
   const d = devicePixelRatio || 1;

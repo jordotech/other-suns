@@ -41,7 +41,11 @@
   const NUMBERS = ['yaw', 'pitch', 'dist', 'zoom', 'tilt', 'jd', 'speed', 'trueScale', 'width', 'height'];
 
   O.encodeView = v => ['view', v.mode,
-    ...NUMBERS.map(k => String(Math.round(Number(v[k]) * 1000)).replace('-', 'n')), v.star].join('-')
+    ...NUMBERS.map(k => {
+      // A camera distance under 1 travels as its (negative) logarithm, so thousandths are enough.
+      const n = k === 'dist' && v[k] < 1 ? Math.log10(v[k]) : Number(v[k]);
+      return String(Math.round(n * 1000)).replace('-', 'n');
+    }), v.star].join('-')
     + (v.pick == null ? '' : `-pick${v.pick}`);
 
   O.decodeView = function (text) {
@@ -55,6 +59,7 @@
     const v = { mode, star, ...(pick && { pick: Number(pick[1]) }) };
     NUMBERS.forEach((k, i) => v[k] = Number(numbers[i].replace('n', '-')) / 1000);
     v.trueScale = v.trueScale === 1;
+    if (v.dist < 0) v.dist = 10 ** v.dist;
     return v;
   };
 
@@ -96,6 +101,18 @@
     const axes = star.planets.map(p => O.orbit(p, star.mass)?.axis);
     if (axes.some(a => a >= zone[0] && a <= zone[1])) return true;
     return axes.includes(undefined) ? null : false;
+  };
+
+  // Galaxy camera part way through a flight: what it looks at, and from how far.
+  // True scale spans nine powers of ten, so it zooms by ratio, pulls back mid-flight
+  // and closes on the target early enough to keep it on screen.
+  O.pose = function (from, goal, fromDist, toDist, done, trueScale) {
+    if (done >= 1) return { at: [...goal], dist: toDist };
+    const k = O.glide(done), left = trueScale ? (1 - k) ** 2 : 1 - k;
+    const at = goal.map((v, i) => v - (v - from[i]) * left);
+    if (!trueScale) return { at, dist: fromDist + (toDist - fromDist) * k };
+    const gap = Math.hypot(...goal.map((v, i) => v - from[i]));
+    return { at, dist: fromDist * (toDist / fromDist) ** (k * k) + gap * 0.8 * Math.sin(Math.PI * k) };
   };
 
   O.eccentricAnomaly = function (mean, e) {
