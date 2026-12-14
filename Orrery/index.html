@@ -23,10 +23,10 @@ button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);co
 #top{top:16px;left:16px;width:300px;max-height:calc(100% - 120px);overflow:auto}
 h1{font:600 22px/1.2 var(--display);margin:0 0 2px}
 #count{color:var(--dim);margin:0 0 10px}
-#views,#chips,#time,#sky{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-#sky{margin-top:8px}
-#sky[hidden],#legend[hidden]{display:none}
-#sky select{font:inherit;color:inherit;background:var(--void);border:1px solid var(--line);border-radius:6px;padding:4px}
+#views,#chips,#time,#sift{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#sift{margin-top:8px}
+#sift[hidden],#legend[hidden]{display:none}
+#sift select{font:inherit;color:inherit;background:var(--void);border:1px solid var(--line);border-radius:6px;padding:4px}
 #legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 6px}
 #link{width:100%;margin-top:8px;background:#070b14;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
 dialog{width:min(720px,calc(100% - 32px));height:min(80%,720px);padding:0;background:#0e1524;color:var(--ink);border:1px solid var(--line);border-radius:10px}
@@ -89,7 +89,7 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
     <button id="helpButton">Help</button>
     <button id="aboutButton">About</button>
   </div>
-  <div id="sky">
+  <div id="sift">
     <select id="show" aria-label="Stars to show"><option value="all">All stars</option><option value="planets">With planets</option><option value="bare">No known planets</option></select>
     <button id="tint" aria-pressed="false">Color by planets</button>
     <span class="dim" id="legend" hidden><i style="background:var(--has)"></i>has planets <i style="background:var(--none)"></i>none known</span>
@@ -487,7 +487,7 @@ function visit(star) {
 }
 function galaxyChrome() {
   $('time').hidden = view === 'galaxy' && !focus;
-  $('sky').hidden = view !== 'galaxy';
+  $('sift').hidden = view !== 'galaxy';
   if (view === 'galaxy') $('help').textContent = focus
     ? `Circling ${focus.name}. Click it again ${cam.dist > 3 * arrival(focus) && !flight ? 'to fly in' : 'for details'}, or press Esc to fly back.`
     : 'Drag to turn, scroll to zoom, click a star to fly to it.';

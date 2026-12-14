@@ -217,3 +217,9 @@ test('a shared view keeps the star filter and the color overlay, and old links s
   const plain = O.decodeView(O.encodeView(shared));
   assert.deepEqual([plain.show, plain.tint], [undefined, undefined]);
 });
+
+test('no two elements on the page share an id', () => {
+  const html = require('node:fs').readFileSync(__dirname + '/index.html', 'utf8');
+  const ids = [...html.matchAll(/<[a-z][^>]*?\sid="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
+});
