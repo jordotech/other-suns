@@ -40,10 +40,6 @@ This research has made use of the NASA Exoplanet Archive, which is operated by t
 - Galaxy distances are compressed so near and far stars both show.
 - Planets with no timing data get a made-up starting position, marked with a dashed orbit.
 
-## Original prototype
-
-`index.html` in the root is the star navigator this project grew from. It loads its star catalog from [frostoven/BSC5P-JSON-XYZ](https://github.com/frostoven/BSC5P-JSON-XYZ).
-
 ## License
 
 The code is under the [MIT License](LICENSE). The planet data comes from the NASA Exoplanet Archive and is not covered by it.
