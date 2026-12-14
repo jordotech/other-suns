@@ -37,18 +37,22 @@
   };
 
   // A shared view travels in the address as letters, digits and hyphens, the most an artifact link keeps.
-  // Order: view-mode-numbers-star. Numbers are in thousandths, "n" marks a negative one.
+  // Order: view-mode-numbers-star, then -pickN if a planet is highlighted. Numbers are in thousandths, "n" marks a negative one.
   const NUMBERS = ['yaw', 'pitch', 'dist', 'zoom', 'tilt', 'jd', 'speed', 'trueScale', 'width', 'height'];
 
   O.encodeView = v => ['view', v.mode,
-    ...NUMBERS.map(k => String(Math.round(Number(v[k]) * 1000)).replace('-', 'n')), v.star].join('-');
+    ...NUMBERS.map(k => String(Math.round(Number(v[k]) * 1000)).replace('-', 'n')), v.star].join('-')
+    + (v.pick == null ? '' : `-pick${v.pick}`);
 
   O.decodeView = function (text) {
     const [tag, mode, ...rest] = text.split('-');
     const numbers = rest.slice(0, NUMBERS.length);
     if (tag !== 'view' || !['g', 's', 'a'].includes(mode) || numbers.length < NUMBERS.length
       || !numbers.every(n => /^n?\d+$/.test(n))) return null;
-    const v = { mode, star: rest.slice(NUMBERS.length).join('-') };
+    let star = rest.slice(NUMBERS.length).join('-');
+    const pick = star.match(/-pick(\d+)$/);
+    if (pick) star = star.slice(0, pick.index);
+    const v = { mode, star, ...(pick && { pick: Number(pick[1]) }) };
     NUMBERS.forEach((k, i) => v[k] = Number(numbers[i].replace('n', '-')) / 1000);
     v.trueScale = v.trueScale === 1;
     return v;
@@ -56,6 +60,42 @@
 
   // Share of a flight covered after share p of its time: ease in, ease out.
   O.glide = p => p <= 0 ? 0 : p >= 1 ? 1 : p < 0.5 ? 4 * p ** 3 : 1 - 4 * (1 - p) ** 3;
+
+  // The Solar System, from JPL's approximate elements at J2000 (the archive lists only other stars' planets).
+  // name, year in days, orbit in AU, eccentricity, mean longitude, longitude of perihelion, size in Earths, K
+  const SOLAR = [
+    ['Mercury', 87.969, 0.38710, 0.20563, 252.251, 77.457, 0.383, 440],
+    ['Venus', 224.701, 0.72333, 0.00677, 181.980, 131.602, 0.949, 227],
+    ['Earth', 365.256, 1.00000, 0.01671, 100.466, 102.937, 1, 255],
+    ['Mars', 686.980, 1.52371, 0.09339, 355.453, 336.060, 0.532, 210],
+    ['Jupiter', 4332.59, 5.2029, 0.04839, 34.396, 14.728, 11.21, 110],
+    ['Saturn', 10759.22, 9.5367, 0.05386, 49.954, 92.599, 9.45, 81],
+    ['Uranus', 30688.5, 19.189, 0.04726, 313.238, 170.954, 4.01, 58],
+    ['Neptune', 60182, 30.070, 0.00859, 304.880, 44.965, 3.88, 46],
+  ];
+  O.sun = () => ({
+    name: 'Sun', distance: 0, ra: 0, dec: 0, teff: 5772, radius: 1, mass: 1,
+    planets: SOLAR.map(([name, period, axis, ecc, longitude, perihelion, radius, temp]) => ({
+      name, period, axis, ecc, radius, temp, incl: null, argPeri: perihelion, transitTime: null,
+      periastronTime: 2451545 - (((longitude - perihelion) % 360 + 360) % 360) / 360 * period,
+    })),
+  });
+
+  // Rough habitable zone as [inner, outer] in AU, or null when the star's size or heat is unknown.
+  O.zone = star => {
+    if (!star.radius || !star.teff) return null;
+    const root = star.radius * (star.teff / 5772) ** 2; // square root of the luminosity
+    return [0.95 * root, 1.67 * root];
+  };
+
+  // true or false, or null when it cannot be told.
+  O.hasZonePlanet = star => {
+    const zone = O.zone(star);
+    if (!zone) return null;
+    const axes = star.planets.map(p => O.orbit(p, star.mass)?.axis);
+    if (axes.some(a => a >= zone[0] && a <= zone[1])) return true;
+    return axes.includes(undefined) ? null : false;
+  };
 
   O.eccentricAnomaly = function (mean, e) {
     const m = mean - TAU * Math.round(mean / TAU);

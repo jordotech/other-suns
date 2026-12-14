@@ -101,3 +101,26 @@ test('a flight starts slowly, peaks midway, and brakes into its target', () => {
   assert.ok(step(0) < step(0.2) && step(0.2) < step(0.4));
   assert.ok(step(0.5) > step(0.7) && step(0.7) > step(0.9));
 });
+
+const J2000 = 2451545.0;
+
+test('the Sun has eight planets and Earth is where it was on 1 January 2000', () => {
+  const sun = O.sun();
+  assert.equal(sun.name, 'Sun');
+  assert.equal(sun.distance, 0);
+  assert.equal(sun.planets.length, 8);
+  const [x, y] = O.position(O.orbit(sun.planets[2], sun.mass), J2000);
+  assert.equal(sun.planets[2].name, 'Earth');
+  assert.ok(Math.abs(Math.atan2(y, x) * 180 / Math.PI - 100.4) < 0.3); // heliocentric longitude
+});
+
+test('a star has a planet in its habitable zone, none, or no way to tell', () => {
+  assert.equal(O.hasZonePlanet(O.sun()), true);
+  assert.equal(O.hasZonePlanet(load(hd80606)[0]), false);
+  assert.equal(O.hasZonePlanet(load(hd80606.replace('1.050000,1.050000', ',1.050000'))[0]), null);
+});
+
+test('a shared view remembers the highlighted planet', () => {
+  const picked = { ...shared, mode: 's', pick: 3 };
+  assert.deepEqual(O.decodeView(O.encodeView(picked)), picked);
+});

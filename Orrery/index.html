@@ -17,6 +17,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 button,input{font:inherit;color:inherit}
 button{background:none;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
 button:hover{border-color:var(--brass)}
+button:disabled{opacity:.4;cursor:default}
 button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--void)}
 :focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 #top{top:16px;left:16px;width:300px;max-height:calc(100% - 120px);overflow:auto}
@@ -24,6 +25,20 @@ h1{font:600 22px/1.2 var(--display);margin:0 0 2px}
 #count{color:var(--dim);margin:0 0 10px}
 #views,#chips,#time{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #link{width:100%;margin-top:8px;background:#070b14;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+dialog{width:min(720px,calc(100% - 32px));height:min(80%,720px);padding:0;background:#0e1524;color:var(--ink);border:1px solid var(--line);border-radius:10px}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#070b14b0}
+#filters{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:12px;border-bottom:1px solid var(--line)}
+#filters select{font:inherit;color:inherit;background:var(--void);border:1px solid var(--line);border-radius:6px;padding:3px}
+#matches{color:var(--dim);margin-right:auto}
+#rows{overflow:auto;flex:1}
+#pager{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:#0e1524;color:var(--dim);font-weight:400;text-align:left}
+th button{border:0;padding:0}
+th[aria-sort] button{color:var(--brass)}
+th,td{padding:5px 12px;border-bottom:1px solid var(--line)}
+td button{white-space:nowrap}
 #q{width:100%;margin:10px 0 6px;background:#070b14;border:1px solid var(--line);border-radius:6px;padding:7px 9px}
 #results button{display:flex;justify-content:space-between;width:100%;border:0;text-align:left;padding:5px 6px}
 #results button:hover{background:#1a2438}
@@ -31,6 +46,9 @@ h1{font:600 22px/1.2 var(--display);margin:0 0 2px}
 #info{top:16px;right:16px;width:320px;max-height:calc(100% - 120px);overflow:auto}
 #info h2{font:600 26px/1.2 var(--display);margin:0 0 4px;text-wrap:balance}
 #info h3{font:600 15px var(--display);margin:14px 0 4px;color:var(--brass)}
+#info section{margin:10px -8px 0;padding:0 8px 6px;border:1px solid transparent;border-radius:8px}
+#info section h3{margin-top:6px}
+#info section.picked{border-color:var(--brass);background:#e0b25c1f}
 dl{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;margin:0}
 dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 #time{left:16px;right:16px;bottom:16px}
@@ -49,6 +67,7 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
   <div id="views">
     <button id="vGalaxy">Galaxy</button><button id="vAll" hidden>All orbits</button>
     <button id="share">Share view</button>
+    <button id="list">Star table</button>
   </div>
   <div id="shared" hidden><input id="link" readonly aria-label="Link to this view"><span class="dim" id="copied" role="status"></span></div>
   <input id="q" type="search" placeholder="Search a star or planet" aria-label="Search a star or planet" autocomplete="off">
@@ -65,12 +84,24 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
   <span id="rate"></span>
   <button id="scale" aria-pressed="false">True scale</button>
 </div>
+<dialog id="table" aria-label="Stars with known planets">
+  <div id="filters">
+    <span id="matches"></span>
+    <label>Planets <select id="least"><option value="1">any number</option><option value="2">2 or more</option><option value="3">3 or more</option><option value="4">4 or more</option><option value="5">5 or more</option><option value="6">6 or more</option></select></label>
+    <label><input type="checkbox" id="inZone"> In habitable zone only</label>
+    <button id="close">Close</button>
+  </div>
+  <div id="rows"></div>
+  <div id="pager"><button id="prev">Previous</button><span id="pageno" role="status"></span><button id="next">Next</button></div>
+</dialog>
 <script src="orbit.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const cv = $('sky'), g = cv.getContext('2d');
 const TAU = Math.PI * 2;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let home; // the Sun
+let picked = null; // planet highlighted in the facts panel
 let W, H, stars = [], planets = [], view = 'galaxy', current = null, hover = null;
 let jd = Date.now() / 86400000 + 2440587.5, playing = true, trueScale = false;
 const cam = { yaw: 0.6, pitch: 0.35, dist: 70, at: [0, 0, 0] };
@@ -131,7 +162,8 @@ function drawGalaxy() {
   g.globalCompositeOperation = 'source-over';
   g.globalAlpha = 1;
   const sun = project([0, 0, 0]);
-  if (sun) {
+  if (sun && focus !== home) {
+    shown.push({ x: sun[0], y: sun[1], star: home });
     g.strokeStyle = '#e0b25c'; g.beginPath(); g.arc(sun[0], sun[1], 7, 0, TAU); g.stroke();
     g.fillStyle = '#070b14dd'; g.fillRect(sun[0] + 9, sun[1] - 9, 76, 18);
     label('Sun (you)', sun[0] + 11, sun[1] + 4, '#e0b25c');
@@ -167,7 +199,7 @@ function drawFocus() {
 // zoneReach: skip a habitable zone wider than this many times the outermost orbit.
 function drawOrbits(s, cx, cy, R, squash, spin, power, zoneReach = Infinity) {
   const orbits = s.planets.map(p => [p, O.orbit(p, s.mass)]).filter(([, o]) => o);
-  const lum = s.radius && s.teff ? s.radius ** 2 * (s.teff / 5772) ** 4 : null;
+  const zone = O.zone(s);
   const max = Math.max(1e-6, ...orbits.map(([, o]) => o.axis * (1 + o.e)));
   const c = Math.cos(spin), n = Math.sin(spin);
   const warp = ([x, y]) => {
@@ -175,14 +207,14 @@ function drawOrbits(s, cx, cy, R, squash, spin, power, zoneReach = Infinity) {
     return [cx + (x * c - y * n) * k, cy - (x * n + y * c) * k * squash];
   };
   const ring = (r, E) => warp([r * Math.cos(E), r * Math.sin(E)]);
-  if (lum && 1.67 * Math.sqrt(lum) <= max * zoneReach) {
+  if (zone && zone[1] <= max * zoneReach) {
     g.fillStyle = '#4fae8c22'; g.beginPath();
-    for (const [r, dir] of [[1.67, 1], [0.95, -1]])
-      for (let i = 0; i <= 120; i++) g.lineTo(...ring(r * Math.sqrt(lum), dir * i / 120 * TAU));
+    for (const [r, dir] of [[zone[1], 1], [zone[0], -1]])
+      for (let i = 0; i <= 120; i++) g.lineTo(...ring(r, dir * i / 120 * TAU));
     g.fill();
   }
   for (const [p, o] of orbits) {
-    g.strokeStyle = p === hover ? '#e0b25c' : '#3a4a6b';
+    g.strokeStyle = p === hover || p === picked ? '#e0b25c' : '#3a4a6b';
     g.setLineDash(o.phaseKnown ? [] : [4, 5]);
     g.beginPath();
     for (let i = 0; i <= 240; i++) g.lineTo(...warp(O.point(o, i / 240 * TAU)));
@@ -204,7 +236,7 @@ function drawSystem() {
   if (!drawOrbits(current, cx, cy, R, Math.cos(flat.tilt), 0, trueScale ? 1 : 0.45))
     label('No period or orbit size has been measured for this system.', cx - 200, cy - 40);
   const flipped = Math.cos(flat.tilt) < 0; // seen from the other side, Earth is downwards
-  label(flipped ? '↓ toward Earth' : '↑ toward Earth', cx - 48, flipped ? H - 100 : 28, '#8b97b0');
+  if (current !== home) label(flipped ? '↓ toward Earth' : '↑ toward Earth', cx - 48, flipped ? H - 100 : 28, '#8b97b0');
 }
 
 function drawAll() {
@@ -240,7 +272,8 @@ function frame(t) {
   if (view === 'galaxy') drawGalaxy(); else if (view === 'all') drawAll(); else drawSystem();
   if (hover) {
     const h = shown.find(p => p.planet ? p.planet === hover : p.star === hover);
-    if (h) label(h.planet ? h.planet.name : h.star.name, h.x + 12, h.y - 10);
+    // Planets and the circled star are already labelled outside the all-orbits view.
+    if (h && (view === 'all' || (!h.planet && h.star !== focus))) label(h.planet ? h.planet.name : h.star.name, h.x + 12, h.y - 10);
   }
   if (moving) {
     const d = new Date((jd - 2440587.5) * 86400000);
@@ -267,14 +300,26 @@ function showInfo(s) {
     list.append(...row('Year lasts', p.period ? num(p.period, ' days', 4) : o ? `about ${num(o.period, ' days')}` : 'not measured'),
       ...row('Orbit size', p.axis ? num(p.axis, ' AU') : o ? `about ${num(o.axis, ' AU')}` : 'not measured'),
       ...row('Eccentricity', num(p.ecc, '')), ...row('Size', num(p.radius, ' × Earth')),
-      ...row('Found', `${p.year ?? '?'}, ${p.method.toLowerCase()}`));
-    info.append(el('h3', p.name), list);
-    if (o && !o.phaseKnown) info.append(el('div', 'Position along the orbit is unknown (dashed).', 'dim'));
+      ...(p.method ? row('Found', `${p.year ?? '?'}, ${p.method.toLowerCase()}`) : []));
+    const section = document.createElement('section');
+    section.append(el('h3', p.name), list);
+    if (o && !o.phaseKnown) section.append(el('div', 'Position along the orbit is unknown (dashed).', 'dim'));
+    info.append(section);
   }
-  info.append(el('p', 'Orbits are drawn flat and face-on; how they tilt against each other is mostly unmeasured. Missing eccentricity is drawn as a circle. The green band is a rough habitable zone. Data: NASA Exoplanet Archive.', 'dim'));
+  info.append(el('p', `Orbits are drawn flat and face-on; how they tilt against each other is mostly unmeasured. Missing eccentricity is drawn as a circle. The green band is a rough habitable zone. Data: ${s === home ? 'NASA JPL' : 'NASA Exoplanet Archive'}.`, 'dim'));
 }
 
 const ARTIFACT = 'https://claude.ai/artifact/NbtNaYDYcGQC1SVRxaxQhN';
+// Sections of the panel are in the same order as the star's planets.
+function pick(planet) {
+  picked = planet;
+  const info = $('info');
+  info.querySelectorAll('section').forEach((section, i) => {
+    const on = current?.planets[i] === planet;
+    section.classList.toggle('picked', on);
+    if (on) info.scrollTo({ top: section.offsetTop - 8, behavior: still ? 'auto' : 'smooth' });
+  });
+}
 const slug = s => s.name.replace(/[^A-Za-z0-9]+/g, '-');
 // Speed that takes the innermost planet round in about four seconds.
 function paceFor(star) {
@@ -313,7 +358,8 @@ function restore(v) {
 $('share').onclick = () => {
   const star = view === 'system' ? current : view === 'galaxy' ? focus : null;
   const hash = O.encodeView({ mode: view[0], yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist,
-    zoom: flat.zoom, tilt: flat.tilt, jd, speed: $('speed').value, trueScale, width: W, height: H, star: star ? slug(star) : '' });
+    zoom: flat.zoom, tilt: flat.tilt, jd, speed: $('speed').value, trueScale, width: W, height: H, star: star ? slug(star) : '',
+    pick: view === 'system' && picked ? current.planets.indexOf(picked) : null });
   // Inside the artifact's frame this page's own address opens nothing, so link to the artifact.
   $('link').value = (window === top ? location.origin + location.pathname : ARTIFACT) + '#' + hash;
   $('shared').hidden = false; $('link').select(); $('copied').textContent = '';
@@ -339,7 +385,8 @@ function route() {
   if (view !== 'galaxy') $('help').textContent = view === 'all' ? 'Every orbit around one shared centre. Distance rings are logarithmic. Click a dot.'
     : 'Drag up or down to tilt. Esc returns to the galaxy.';
   showInfo(star);
-  if (v) restore(v);
+  pick(star?.planets.includes(picked) ? picked : null);
+  if (v) { restore(v); pick(current?.planets[v.pick] ?? null); }
 }
 const go = hash => { if (location.hash.slice(1) === hash) route(); else location.hash = hash; };
 
@@ -359,9 +406,10 @@ cv.onpointermove = e => {
   else if (view === 'system') flat.tilt = (flat.tilt + dy * 0.008) % TAU;
 };
 cv.onpointerup = e => {
-  const n = drag && drag.moved < 5 && nearest(e); drag = null;
-  if (!n || view === 'system') return;
-  if (view === 'galaxy' && n.star !== focus) fly(n.star); else go('s-' + slug(n.star));
+  const drag0 = drag ? drag.moved : Infinity, n = drag0 < 5 && nearest(e); drag = null;
+  if (view === 'system') { if (drag0 < 5) pick(n?.planet ?? null); return; }
+  if (!n) return;
+  if (view === 'galaxy' && n.star !== focus) fly(n.star); else { picked = n.planet ?? null; go('s-' + slug(n.star)); }
 };
 cv.onpointercancel = () => drag = null;
 function turn(yaw, pitch) { cam.yaw += yaw; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + pitch)); }
@@ -372,6 +420,7 @@ function zoom(f) {
 }
 cv.onwheel = e => { e.preventDefault(); zoom(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); };
 addEventListener('keydown', e => {
+  if ($('table').open) return;
   if (e.key === 'Escape') { $('q').value = ''; $('results').replaceChildren(); if (view === 'galaxy') fly(null); else go(''); }
   if (e.target !== cv && e.target !== document.body) return;
   touched = performance.now();
@@ -395,6 +444,55 @@ $('q').oninput = () => {
   if (q && !hits.length) $('results').append(el('p', 'No star with a known planet matches. Try a catalog name such as HD or Kepler.', 'dim'));
 };
 $('q').onkeydown = e => { if (e.key === 'Enter') $('results').querySelector('button')?.click(); };
+// Click a heading to sort; again to reverse. Ties go nearest first, unmeasured distances last.
+let sort = { key: 'distance', dir: 1 };
+const PAGE = 100; // rows built at a time, to keep the page light
+let ranked, page = 0;
+function fillTable() {
+  ranked ??= [...stars].sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity))
+    .map(star => ({ star, zone: O.hasZonePlanet(star) }));
+  const least = Number($('least').value), only = $('inZone').checked;
+  const hits = ranked.filter(r => r.star.planets.length >= least && (!only || r.zone));
+  // ranked is nearest first and sort() is stable, which settles the ties.
+  if (sort.key === 'planets') hits.sort((a, b) => sort.dir * (a.star.planets.length - b.star.planets.length));
+  else if (sort.dir < 0) hits.sort((a, b) => (b.star.distance ?? -1) - (a.star.distance ?? -1));
+  const table = document.createElement('table'), head = table.createTHead().insertRow(), body = table.createTBody();
+  for (const [title, key] of [['Star'], ['Light years', 'distance'], ['Planets', 'planets'], ['In habitable zone'], ['']]) {
+    const th = el('th', key ? '' : title);
+    if (key) {
+      const on = sort.key === key, b = el('button', title + (on ? (sort.dir > 0 ? ' ▲' : ' ▼') : ' ↕'));
+      if (on) th.setAttribute('aria-sort', sort.dir > 0 ? 'ascending' : 'descending');
+      b.onclick = () => {
+        // A first click shows the nearest, or the most planets.
+        sort = { key, dir: on ? -sort.dir : key === 'planets' ? -1 : 1 };
+        page = 0; fillTable();
+        $('rows').querySelector(`th[aria-sort] button`).focus();
+      };
+      th.append(b);
+    }
+    head.append(th);
+  }
+  const pages = Math.max(1, Math.ceil(hits.length / PAGE));
+  page = Math.max(0, Math.min(page, pages - 1));
+  for (const { star, zone } of hits.slice(page * PAGE, (page + 1) * PAGE)) {
+    const tr = body.insertRow(), button = el('button', 'Fly there');
+    const far = star.distance == null ? 'unknown' : (star.distance * 3.26156).toLocaleString(undefined, { maximumFractionDigits: 1 });
+    for (const text of [star.name, far, star.planets.length, zone == null ? 'unknown' : zone ? 'yes' : 'no']) tr.insertCell().textContent = text;
+    button.onclick = () => { $('table').close(); visit(star); };
+    tr.insertCell().append(button);
+  }
+  $('matches').textContent = `${hits.length.toLocaleString()} stars`;
+  $('rows').replaceChildren(table);
+  $('rows').scrollTop = 0;
+  $('pageno').textContent = `Page ${page + 1} of ${pages}`;
+  $('prev').disabled = page === 0;
+  $('next').disabled = page === pages - 1;
+}
+$('prev').onclick = () => { page--; fillTable(); };
+$('next').onclick = () => { page++; fillTable(); };
+$('list').onclick = () => { fillTable(); $('table').showModal(); };
+$('close').onclick = () => $('table').close();
+$('least').onchange = $('inZone').onchange = () => { page = 0; fillTable(); };
 $('vGalaxy').onclick = () => view === 'galaxy' ? fly(null) : go('');
 $('vAll').onclick = () => go('all');
 $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
@@ -411,12 +509,15 @@ resize();
 
 fetch('planets.csv').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(csv => {
   stars = O.load(csv);
+  home = O.sun();
+  stars.unshift(home);
   for (const s of stars) {
-    if (s.distance && s.ra != null && s.dec != null) s.xyz = place(s);
+    if (s.distance != null && s.ra != null && s.dec != null) s.xyz = place(s);
     for (const p of s.planets) { const orbit = O.orbit(p, s.mass); if (orbit) planets.push({ star: s, planet: p, orbit }); }
   }
-  $('count').textContent = `${stars.reduce((n, s) => n + s.planets.length, 0).toLocaleString()} planets around ${stars.length.toLocaleString()} stars`;
-  for (const name of ['TRAPPIST-1', 'Proxima Cen', 'Kepler-90', 'HD 80606', '55 Cnc']) {
+  const others = stars.slice(1);
+  $('count').textContent = `${others.reduce((n, s) => n + s.planets.length, 0).toLocaleString()} planets around ${others.length.toLocaleString()} stars`;
+  for (const name of ['Sun', 'TRAPPIST-1', 'Proxima Cen', 'Kepler-90', 'HD 80606', '55 Cnc']) {
     const s = stars.find(x => x.name === name);
     if (s) { const b = el('button', name); b.onclick = () => visit(s); $('chips').append(b); }
   }
