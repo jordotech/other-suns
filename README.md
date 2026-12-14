@@ -1,6 +1,6 @@
 # Other Suns
 
-A star map and orrery of the known exoplanets. Fly through the host stars, open a system to watch its planets orbit, or watch every orbit at once.
+A star map and orrery of the known exoplanets. Fly through the host stars and open a system to watch its planets orbit.
 
 ## Run it
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Other Suns</title>
-<meta name="claude:search" content="Other Suns is a star map and orrery of the known exoplanets from the NASA Exoplanet Archive. Fly through the host stars, open a system to watch its planets orbit with their measured periods and shapes, or watch every orbit at once. Dark space visualization with search and a time control.">
+<meta name="claude:search" content="Other Suns is a star map and orrery of the known exoplanets from the NASA Exoplanet Archive. Fly through the host stars, open a system to watch its planets orbit with their measured periods and shapes. Dark space visualization with search and a time control.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -46,7 +46,7 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
   <h1>Other Suns</h1>
   <p id="count">Loading the NASA archive…</p>
   <div id="views">
-    <button id="vGalaxy">Galaxy</button><button id="vAll">All orbits</button>
+    <button id="vGalaxy">Galaxy</button><button id="vAll" hidden>All orbits</button>
   </div>
   <input id="q" type="search" placeholder="Search a star or planet" aria-label="Search a star or planet" autocomplete="off">
   <div id="results"></div>
@@ -70,7 +70,8 @@ const TAU = Math.PI * 2;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let W, H, stars = [], planets = [], view = 'galaxy', current = null, hover = null;
 let jd = Date.now() / 86400000 + 2440587.5, playing = true, trueScale = false;
-const cam = { yaw: 0.6, pitch: 0.35, dist: 70 };
+const cam = { yaw: 0.6, pitch: 0.35, dist: 70, at: [0, 0, 0] };
+let focus = null, flyTo = null; // star the galaxy camera circles, and the zoom it is gliding to
 const flat = { zoom: 1, tilt: 0 };
 let shown = []; // clickable points of the last frame
 
@@ -102,7 +103,8 @@ function place(s) {
   const r = Math.sqrt(s.distance), ra = s.ra * Math.PI / 180, dec = s.dec * Math.PI / 180;
   return [r * Math.cos(dec) * Math.cos(ra), r * Math.sin(dec), r * Math.cos(dec) * Math.sin(ra)];
 }
-function project([x, y, z]) {
+function project(point) {
+  const [x, y, z] = point.map((v, i) => v - cam.at[i]);
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
   const y1 = y * cp - z1 * sp, depth = y * sp + z1 * cp + cam.dist;
@@ -113,8 +115,9 @@ function project([x, y, z]) {
 
 function drawGalaxy() {
   g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = focus ? 0.45 : 1;
   for (const s of stars) {
-    if (!s.xyz) continue;
+    if (!s.xyz || s === focus) continue;
     const p = project(s.xyz);
     if (!p || p[0] < -20 || p[0] > W + 20 || p[1] < -20 || p[1] > H + 20) continue;
     const size = Math.min(40, 4 + 220 / p[2] + s.planets.length);
@@ -122,27 +125,51 @@ function drawGalaxy() {
     shown.push({ x: p[0], y: p[1], star: s });
   }
   g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
   const sun = project([0, 0, 0]);
   if (sun) {
     g.strokeStyle = '#e0b25c'; g.beginPath(); g.arc(sun[0], sun[1], 7, 0, TAU); g.stroke();
     g.fillStyle = '#070b14dd'; g.fillRect(sun[0] + 9, sun[1] - 9, 76, 18);
     label('Sun (you)', sun[0] + 11, sun[1] + 4, '#e0b25c');
   }
+  if (focus) drawFocus();
 }
 
-function drawSystem() {
-  const s = current, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.37 * flat.zoom;
+// Orbits are hugely enlarged here: to scale they would be far smaller than a pixel.
+function drawFocus() {
+  const p = project(focus.xyz);
+  if (!p) return;
+  const [cx, cy] = p, R = Math.min(W, H) * 1.8 / cam.dist;
+  g.globalAlpha = Math.max(0, Math.min(1, (40 - cam.dist) / 25));
+  if (g.globalAlpha) {
+    const squash = Math.max(0.2, Math.abs(Math.sin(cam.pitch)));
+    const shade = g.createRadialGradient(cx, cy, 0, cx, cy, R * 1.25);
+    shade.addColorStop(0.75, '#070b14e6'); shade.addColorStop(1, '#070b1400');
+    dot(cx, cy, R * 1.25, shade);
+    shown = shown.filter(h => Math.hypot(h.x - cx, h.y - cy) > R); // hidden stars are not clickable
+    // The orbit plane lies level in the galaxy, so it turns and tilts with the camera.
+    drawOrbits(focus, cx, cy, R, squash, cam.yaw, 0.45, 1.5);
+  }
+  g.globalAlpha = 1;
+  sprite(focus.teff, cx, cy, 46);
+  shown.push({ x: cx, y: cy, star: focus });
+  g.textAlign = 'center';
+  label(focus.name, cx, cy + R * Math.max(0.2, Math.abs(Math.sin(cam.pitch))) + 24);
+  g.textAlign = 'left';
+}
+
+// zoneReach: skip a habitable zone wider than this many times the outermost orbit.
+function drawOrbits(s, cx, cy, R, squash, spin, power, zoneReach = Infinity) {
   const orbits = s.planets.map(p => [p, O.orbit(p, s.mass)]).filter(([, o]) => o);
-  if (!orbits.length) { label('No period or orbit size has been measured for this system.', cx - 200, cy - 40); }
   const lum = s.radius && s.teff ? s.radius ** 2 * (s.teff / 5772) ** 4 : null;
   const max = Math.max(1e-6, ...orbits.map(([, o]) => o.axis * (1 + o.e)));
-  const squash = Math.cos(flat.tilt);
+  const c = Math.cos(spin), n = Math.sin(spin);
   const warp = ([x, y]) => {
-    const r = Math.hypot(x, y) || 1e-12, k = R * (r / max) ** (trueScale ? 1 : 0.45) / r;
-    return [cx + x * k, cy - y * k * squash];
+    const r = Math.hypot(x, y) || 1e-12, k = R * (r / max) ** power / r;
+    return [cx + (x * c - y * n) * k, cy - (x * n + y * c) * k * squash];
   };
   const ring = (r, E) => warp([r * Math.cos(E), r * Math.sin(E)]);
-  if (lum) {
+  if (lum && 1.67 * Math.sqrt(lum) <= max * zoneReach) {
     g.fillStyle = '#4fae8c22'; g.beginPath();
     for (const [r, dir] of [[1.67, 1], [0.95, -1]])
       for (let i = 0; i <= 120; i++) g.lineTo(...ring(r * Math.sqrt(lum), dir * i / 120 * TAU));
@@ -155,7 +182,6 @@ function drawSystem() {
     for (let i = 0; i <= 240; i++) g.lineTo(...warp(O.point(o, i / 240 * TAU)));
     g.stroke(); g.setLineDash([]);
   }
-  sprite(s.teff, cx, cy, 46);
   for (const [p, o] of orbits) {
     const [x, y] = warp(O.position(o, jd));
     const size = Math.max(3, Math.min(11, 2.2 * Math.sqrt(p.radius || 1.5)));
@@ -163,6 +189,14 @@ function drawSystem() {
     label(p.name.replace(s.name, '').trim() || p.name, x + size + 4, y + 4);
     shown.push({ x, y, star: s, planet: p });
   }
+  return orbits.length;
+}
+
+function drawSystem() {
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.37 * flat.zoom;
+  sprite(current.teff, cx, cy, 46);
+  if (!drawOrbits(current, cx, cy, R, Math.cos(flat.tilt), 0, trueScale ? 1 : 0.45))
+    label('No period or orbit size has been measured for this system.', cx - 200, cy - 40);
   label('↑ toward Earth', cx - 48, 28, '#8b97b0');
 }
 
@@ -185,15 +219,20 @@ function drawAll() {
 let last = performance.now();
 function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000); last = t;
-  if (playing && view !== 'galaxy') jd += dt * 10 ** $('speed').value;
+  const moving = view !== 'galaxy' || focus;
+  if (playing && moving) jd += dt * 10 ** $('speed').value;
   if (view === 'galaxy' && !still && !drag && t - touched > 4000) cam.yaw += dt * 0.02;
+  const ease = still ? 1 : 1 - Math.exp(-dt * 5);
+  const goal = focus ? focus.xyz : [0, 0, 0];
+  cam.at = cam.at.map((v, i) => v + (goal[i] - v) * ease);
+  if (flyTo) { cam.dist += (flyTo - cam.dist) * ease; if (Math.abs(flyTo - cam.dist) < 0.05) flyTo = null; }
   g.clearRect(0, 0, W, H); shown = [];
   if (view === 'galaxy') drawGalaxy(); else if (view === 'all') drawAll(); else drawSystem();
   if (hover) {
     const h = shown.find(p => p.planet ? p.planet === hover : p.star === hover);
     if (h) label(h.planet ? h.planet.name : h.star.name, h.x + 12, h.y - 10);
   }
-  if (view !== 'galaxy') {
+  if (moving) {
     const d = new Date((jd - 2440587.5) * 86400000);
     $('date').textContent = isNaN(d) ? '' : d.toISOString().slice(0, 10);
     const v = 10 ** $('speed').value;
@@ -226,21 +265,37 @@ function showInfo(s) {
 }
 
 const slug = s => s.name.replace(/[^A-Za-z0-9]+/g, '-');
+// Speed that takes the innermost planet round in about four seconds.
+function paceFor(star) {
+  const periods = star.planets.map(p => O.orbit(p, star.mass)?.period).filter(Boolean);
+  if (periods.length) $('speed').value = Math.log10(Math.min(...periods) / 4);
+}
+function fly(star) {
+  focus = star; flyTo = star ? 8 : 70;
+  if (star) paceFor(star);
+  galaxyChrome();
+}
+function galaxyChrome() {
+  $('time').hidden = view === 'galaxy' && !focus;
+  if (view === 'galaxy') $('help').textContent = focus
+    ? `Circling ${focus.name}. Click it again for details, or press Esc to fly back.`
+    : 'Drag to turn, scroll to zoom, click a star to fly to it.';
+}
 function route() {
   const h = location.hash.slice(1);
   const star = h.startsWith('s-') ? stars.find(s => 's-' + slug(s) === h) : null;
   view = star ? 'system' : h === 'all' ? 'all' : 'galaxy';
   current = star; hover = null; flat.zoom = 1; flat.tilt = 0;
   if (star) {
-    const periods = star.planets.map(p => O.orbit(p, star.mass)?.period).filter(Boolean);
-    if (periods.length) $('speed').value = Math.log10(Math.min(...periods) / 4);
+    paceFor(star);
+    if (star.xyz) { focus = star; flyTo = 8; } // leaving the system lands beside this star
   } else if (view === 'all') $('speed').value = 0.3;
   $('time').hidden = view === 'galaxy';
   $('scale').hidden = view !== 'system';
   $('vGalaxy').setAttribute('aria-pressed', view === 'galaxy');
   $('vAll').setAttribute('aria-pressed', view === 'all');
-  $('help').textContent = view === 'galaxy' ? 'Drag to turn, scroll to zoom, click a star to visit it.'
-    : view === 'all' ? 'Every orbit around one shared centre. Distance rings are logarithmic. Click a dot.'
+  galaxyChrome();
+  if (view !== 'galaxy') $('help').textContent = view === 'all' ? 'Every orbit around one shared centre. Distance rings are logarithmic. Click a dot.'
     : 'Drag up or down to tilt. Esc returns to the galaxy.';
   showInfo(star);
 }
@@ -263,18 +318,19 @@ cv.onpointermove = e => {
 };
 cv.onpointerup = e => {
   const n = drag && drag.moved < 5 && nearest(e); drag = null;
-  if (n && (view !== 'system')) go('s-' + slug(n.star));
+  if (!n || view === 'system') return;
+  if (view === 'galaxy' && n.star !== focus) fly(n.star); else go('s-' + slug(n.star));
 };
 cv.onpointercancel = () => drag = null;
 function turn(yaw, pitch) { cam.yaw += yaw; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + pitch)); }
 function zoom(f) {
-  touched = performance.now();
+  touched = performance.now(); flyTo = null;
   if (view === 'galaxy') cam.dist = Math.max(4, Math.min(300, cam.dist * f));
   else flat.zoom = Math.max(0.3, Math.min(20, flat.zoom / f));
 }
 cv.onwheel = e => { e.preventDefault(); zoom(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); };
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { $('q').value = ''; $('results').replaceChildren(); go(''); }
+  if (e.key === 'Escape') { $('q').value = ''; $('results').replaceChildren(); if (view === 'galaxy') fly(null); else go(''); }
   if (e.target !== cv && e.target !== document.body) return;
   touched = performance.now();
   const step = { ArrowLeft: [-0.08, 0], ArrowRight: [0.08, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08] }[e.key];
@@ -297,7 +353,7 @@ $('q').oninput = () => {
   if (q && !hits.length) $('results').append(el('p', 'No star with a known planet matches. Try a catalog name such as HD or Kepler.', 'dim'));
 };
 $('q').onkeydown = e => { if (e.key === 'Enter') $('results').querySelector('button')?.click(); };
-$('vGalaxy').onclick = () => go('');
+$('vGalaxy').onclick = () => view === 'galaxy' ? fly(null) : go('');
 $('vAll').onclick = () => go('all');
 $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
 $('now').onclick = () => jd = Date.now() / 86400000 + 2440587.5;
