@@ -90,3 +90,14 @@ test('a damaged or unrelated address is not a view', () => {
   for (const bad of ['', 'all', 's-Kepler-90', 'view-g-1-2', O.encodeView(shared).replace('view-g', 'view-x'), O.encodeView(shared).replace('-8000-', '-abc-')])
     assert.equal(O.decodeView(bad), null, bad);
 });
+
+test('a flight starts slowly, peaks midway, and brakes into its target', () => {
+  assert.equal(O.glide(-1), 0);
+  assert.equal(O.glide(0), 0);
+  assert.equal(O.glide(0.5), 0.5);
+  assert.equal(O.glide(1), 1);
+  assert.equal(O.glide(2), 1);
+  const step = p => O.glide(p + 0.1) - O.glide(p);
+  assert.ok(step(0) < step(0.2) && step(0.2) < step(0.4));
+  assert.ok(step(0.5) > step(0.7) && step(0.7) > step(0.9));
+});

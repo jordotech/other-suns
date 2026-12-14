@@ -54,6 +54,9 @@
     return v;
   };
 
+  // Share of a flight covered after share p of its time: ease in, ease out.
+  O.glide = p => p <= 0 ? 0 : p >= 1 ? 1 : p < 0.5 ? 4 * p ** 3 : 1 - 4 * (1 - p) ** 3;
+
   O.eccentricAnomaly = function (mean, e) {
     const m = mean - TAU * Math.round(mean / TAU);
     // Bisection-guarded Newton: plain Newton can diverge near e = 1.
