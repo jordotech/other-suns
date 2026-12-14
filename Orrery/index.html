@@ -57,11 +57,19 @@ td button{white-space:nowrap}
 dl{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;margin:0}
 dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 #time{left:16px;right:16px;bottom:16px}
+#meter{right:16px;top:50%;transform:translateY(-50%);display:flex;gap:10px;align-items:center;width:220px;user-select:none}
+.zoom{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--dim)}
+#zoomBar{writing-mode:vertical-lr;width:20px;height:240px;margin:0;accent-color:var(--brass);cursor:ns-resize;touch-action:none}
+#meter[hidden]{display:none}
+#meter strong,#meter span{display:block}
+#meter span{color:var(--dim);font-size:11px}
+.ruler{width:9px;height:96px;flex:none;border:solid var(--brass);border-width:2px 0;background:linear-gradient(var(--brass),var(--brass)) center/2px 100% no-repeat}
 #speed{flex:1;min-width:120px;accent-color:var(--brass)}
 #date{min-width:15ch;font-variant-numeric:tabular-nums}
 #rate{min-width:17ch;color:var(--dim)}
 [hidden]{display:none!important}
-@media (max-width:760px){#top{right:16px;width:auto;max-height:38%}#info{top:auto;left:16px;width:auto;bottom:130px;max-height:30%}}
+@media (max-width:760px){#top{right:16px;width:auto;max-height:38%}#info{top:auto;left:16px;width:auto;bottom:130px;max-height:30%}
+  #meter{top:auto;bottom:130px;transform:none;width:170px;padding:8px}#zoomBar{height:120px}}
 </style>
 </head>
 <body>
@@ -84,6 +92,11 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
   <p class="dim" id="help"></p>
 </section>
 <aside class="panel" id="info" hidden></aside>
+<div class="panel" id="meter">
+  <label class="zoom">+<input id="zoomBar" type="range" step="0.01" aria-label="Zoom. Top is closest.">−</label>
+  <div class="ruler" aria-hidden="true"></div>
+  <div><span id="meterFrom"></span><strong id="meterText"></strong><span id="meterNote"></span></div>
+</div>
 <div class="panel" id="time" hidden>
   <button id="play">Pause</button>
   <button id="now">Today</button>
@@ -131,7 +144,7 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
     <h2 id="guideTitle">How to use Other Suns</h2>
     <h3>Moving around the galaxy</h3>
     <ul>
-      <li>Drag to turn. Scroll or pinch to zoom. Zoom in far enough and the planets of the Sun, or of the star you flew to, appear.</li>
+      <li>Drag to turn. Scroll, pinch or drag the slider on the right to zoom. The ruler beside it shows what an inch on screen is worth. Zoom in far enough and the planets of the Sun, or of the star you flew to, appear.</li>
       <li>Arrow keys turn, and + and &minus; zoom.</li>
       <li>Click a star to fly to it and see its planets moving. The ring marks the Sun.</li>
       <li>Press Esc or click Galaxy to fly back out.</li>
@@ -215,6 +228,21 @@ function project(point) {
   return [W / 2 + x1 * f, H / 2 - y1 * f, depth];
 }
 
+// The ruler is one CSS inch (96px), measured at what the camera is looking at.
+function meter() {
+  $('meter').hidden = view !== 'galaxy';
+  if (view !== 'galaxy') return;
+  // The slider is logarithmic, so every part of its length zooms by the same ratio.
+  const bar = $('zoomBar');
+  [bar.min, bar.max] = zoomRange().map(Math.log10);
+  bar.value = Math.log10(cam.dist);
+  const units = 96 * cam.dist / (Math.min(W, H) * 0.95);
+  // Compressed distances are square roots of the real ones, so an inch only has one meaning measured from the Sun.
+  $('meterFrom').textContent = trueScale ? '1 inch ≈' : 'First inch from the Sun ≈';
+  $('meterText').textContent = O.lengthText(trueScale ? units * PARSECS : units * units);
+  $('meterNote').textContent = trueScale ? '' : shown.some(h => h.planet)
+    ? 'Orbits are not to scale.' : 'Farther out, each inch covers more.';
+}
 function drawGalaxy() {
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = focus ? 0.45 : 1;
@@ -351,6 +379,7 @@ function frame(t) {
   } else cam.at = [...goal];
   g.clearRect(0, 0, W, H); shown = [];
   if (view === 'galaxy') drawGalaxy(); else if (view === 'all') drawAll(); else drawSystem();
+  meter();
   if (hover) {
     const h = shown.find(p => p.planet ? p.planet === hover : p.star === hover);
     // Planets and the circled star are already labelled outside the all-orbits view.
@@ -508,10 +537,12 @@ cv.onpointerup = e => {
 };
 cv.onpointercancel = () => drag = null;
 function turn(yaw, pitch) { cam.yaw += yaw; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + pitch)); }
+const zoomRange = () => trueScale ? [1e-9, 2000] : [1.5, 300];
+const clampDist = d => Math.max(zoomRange()[0], Math.min(zoomRange()[1], d));
 function zoom(f) {
   touched = performance.now(); if (flight) flight.dist = null; // the viewer's zoom wins
   // True scale has nine powers of ten to cross, so each scroll step goes three times as far.
-  if (view === 'galaxy') cam.dist = trueScale ? Math.max(1e-9, Math.min(2000, cam.dist * f ** 3)) : Math.max(1.5, Math.min(300, cam.dist * f));
+  if (view === 'galaxy') cam.dist = clampDist(cam.dist * (trueScale ? f ** 3 : f));
   else flat.zoom = Math.max(0.3, Math.min(20, flat.zoom / f));
 }
 cv.onwheel = e => { e.preventDefault(); zoom(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); };
@@ -598,6 +629,10 @@ $('vAll').onclick = () => go('all');
 $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
 $('now').onclick = () => jd = Date.now() / 86400000 + 2440587.5;
 $('scale').onclick = () => setScale(!trueScale);
+$('zoomBar').oninput = e => {
+  touched = performance.now(); if (flight) flight.dist = null;
+  cam.dist = clampDist(10 ** e.target.value);
+};
 
 function resize() {
   const d = devicePixelRatio || 1;

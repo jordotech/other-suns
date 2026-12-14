@@ -115,6 +115,13 @@
     return { at, dist: fromDist * (toDist / fromDist) ** (k * k) + gap * 0.8 * Math.sin(Math.PI * k) };
   };
 
+  // A length in parsecs as two significant figures of light years, or of AU when it is small.
+  O.lengthText = function (parsecs) {
+    const years = parsecs * 3.26156, small = years < 0.1;
+    const value = small ? parsecs * 206265 : years;
+    return `${Number(value.toPrecision(2)).toLocaleString('en-US', { maximumSignificantDigits: 2 })} ${small ? 'AU' : 'light years'}`;
+  };
+
   O.eccentricAnomaly = function (mean, e) {
     const m = mean - TAU * Math.round(mean / TAU);
     // Bisection-guarded Newton: plain Newton can diverge near e = 1.

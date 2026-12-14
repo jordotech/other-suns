@@ -177,3 +177,10 @@ test('a true-scale flight keeps its destination in sight and lands on it', () =>
 test('a compressed flight moves and zooms together', () => {
   assert.deepEqual(O.pose([0, 0, 0], [10, 0, 0], 70, 8, 0.5, false), { at: [5, 0, 0], dist: 39 });
 });
+test('a length reads in light years, or in AU when it is small', () => {
+  assert.equal(O.lengthText(100), '330 light years');
+  assert.equal(O.lengthText(4600), '15,000 light years');
+  assert.equal(O.lengthText(0.5), '1.6 light years');
+  assert.equal(O.lengthText(1 / 206265), '1 AU');
+  assert.equal(O.lengthText(30 / 206265), '30 AU');
+});
