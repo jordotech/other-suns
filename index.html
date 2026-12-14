@@ -50,7 +50,373 @@
             font-size: 14px;
             z-index: 2000;
             box-shadow: 0 0 10px rgba(0,0,0,0.5);
-            min-width: 180px;
+            min-width: 220px;
+            max-width: 280px;
+        }
+        .control-group {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+        .control-group label {
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        .theme-select {
+            background: rgba(30,30,40,0.8);
+            color: white;
+            border: 1px solid rgba(100,100,150,0.5);
+            border-radius: 4px;
+            padding: 5px;
+            width: 100%;
+            margin-top: 3px;
+            cursor: pointer;
+        }
+        .slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #444;
+            outline: none;
+            margin-top: 8px;
+            margin-bottom: 8px;
+        }
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #4F46E5;
+            cursor: pointer;
+        }
+        .slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #4F46E5;
+            cursor: pointer;
+        }
+        .theme-button {
+            background: #4F46E5;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 12px;
+            margin-top: 15px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+            transition: background 0.2s;
+        }
+        .theme-button:hover {
+            background: #3c35b5;
+        }
+        
+        /* Search bar styles */
+        .search-bar {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            z-index: 2000;
+            width: 300px;
+        }
+        
+        #starSearch {
+            flex: 1;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            border: 1px solid rgba(100,100,150,0.5);
+            border-radius: 4px 0 0 4px;
+            padding: 10px 15px;
+            font-family: 'Arial', sans-serif;
+            font-size: 14px;
+            outline: none;
+        }
+        
+        #starSearch::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+        
+        #searchButton {
+            background: #4F46E5;
+            color: white;
+            border: none;
+            border-radius: 0 4px 4px 0;
+            padding: 10px 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #searchButton:hover {
+            background: #3c35b5;
+        }
+        
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.9);
+            border: 1px solid rgba(100,100,150,0.5);
+            border-radius: 4px;
+            margin-top: 5px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+        }
+        
+        .search-result-item {
+            padding: 10px 15px;
+            color: white;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(100,100,150,0.3);
+        }
+        
+        .search-result-item:hover {
+            background: rgba(79, 70, 229, 0.3);
+        }
+        
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+        
+        .highlighted-star {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        /* Mini-map styles */
+        .mini-map-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 200px;
+            height: 200px;
+            background: rgba(0,0,0,0.7);
+            border: 1px solid rgba(79, 70, 229, 0.5);
+            border-radius: 50%;
+            overflow: hidden;
+            z-index: 1500;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+        }
+        
+        .mini-map-label {
+            position: absolute;
+            top: 10px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            text-shadow: 0 0 3px black;
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        .mini-map-toggle {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.5);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 3px 8px;
+            font-size: 10px;
+            cursor: pointer;
+            z-index: 2;
+        }
+        
+        .mini-map-toggle:hover {
+            background: rgba(79, 70, 229, 0.7);
+        }
+        
+        #miniMapCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        
+        /* Filter panel styles */
+        .filter-panel {
+            position: fixed;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0,0,0,0.85);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Arial', sans-serif;
+            font-size: 14px;
+            width: 250px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            border: 1px solid rgba(79, 70, 229, 0.3);
+            z-index: 1500;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        .filter-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            padding-bottom: 10px;
+        }
+        
+        .filter-header h3 {
+            margin: 0;
+            font-size: 16px;
+            color: #4F46E5;
+        }
+        
+        .filter-toggle {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .filter-toggle:hover {
+            color: #4F46E5;
+        }
+        
+        .filter-section {
+            margin-bottom: 20px;
+        }
+        
+        .filter-section h4 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #4F46E5;
+        }
+        
+        .filter-control {
+            margin-bottom: 15px;
+        }
+        
+        .filter-label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.7);
+        }
+        
+        .filter-value {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            margin-top: 5px;
+        }
+        
+        .filter-slider {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 6px;
+            border-radius: 3px;
+            background: #444;
+            outline: none;
+        }
+        
+        .filter-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #4F46E5;
+            cursor: pointer;
+        }
+        
+        .filter-slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #4F46E5;
+            cursor: pointer;
+        }
+        
+        .filter-checkbox-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        
+        .filter-checkbox-item {
+            display: flex;
+            align-items: center;
+        }
+        
+        .filter-checkbox {
+            margin-right: 5px;
+        }
+        
+        .filter-actions {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        
+        .filter-button {
+            background: #4F46E5;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+            flex: 1;
+            margin: 0 5px;
+        }
+        
+        .filter-button:hover {
+            background: #3c35b5;
+        }
+        
+        .filter-button.reset {
+            background: #666;
+        }
+        
+        .filter-button.reset:hover {
+            background: #555;
+        }
+        
+        .filter-count {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.7);
+        }
+        
+        .filter-collapsed {
+            width: auto;
+            padding: 10px;
+        }
+        
+        .filter-collapsed .filter-content {
+            display: none;
         }
         .theme-controls h3 {
             margin-top: 0;
@@ -106,16 +472,102 @@
         }
         .star-info {
             position: fixed;
-            top: 20px;
+            top: 80px;
             right: 20px;
-            background: rgba(0,0,0,0.7);
+            background: rgba(0,0,0,0.85);
             color: white;
-            padding: 15px;
+            padding: 20px;
             border-radius: 8px;
             font-family: 'Arial', sans-serif;
             font-size: 14px;
-            max-width: 300px;
+            width: 300px;
             display: none;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            border: 1px solid rgba(79, 70, 229, 0.3);
+            z-index: 1500;
+        }
+        
+        .star-info-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            padding-bottom: 10px;
+        }
+        
+        .star-info-header h3 {
+            margin: 0;
+            font-size: 18px;
+            color: #4F46E5;
+        }
+        
+        .star-info-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .star-info-btn {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .star-info-btn:hover {
+            color: #4F46E5;
+        }
+        
+        .star-info-section {
+            margin-bottom: 15px;
+        }
+        
+        .star-info-section h4 {
+            margin: 0 0 5px 0;
+            font-size: 14px;
+            color: #4F46E5;
+            font-weight: bold;
+        }
+        
+        .star-info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        
+        .star-info-property {
+            margin-bottom: 5px;
+        }
+        
+        .star-info-label {
+            font-weight: bold;
+            color: rgba(255,255,255,0.7);
+            font-size: 12px;
+            display: block;
+        }
+        
+        .star-info-value {
+            font-size: 14px;
+        }
+        
+        .star-info-description {
+            margin-top: 10px;
+            font-style: italic;
+            color: rgba(255,255,255,0.8);
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        
+        .bookmark-btn {
+            color: rgba(255,255,255,0.7);
+        }
+        
+        .bookmark-btn.active {
+            color: #FFD700;
         }
         .progress-bar {
             width: 300px;
@@ -141,23 +593,179 @@
             <div class="progress" id="progress"></div>
         </div>
     </div>
+    <button id="toggleTheme" class="toggle-theme-btn" title="Toggle Theme Controls">
+        <i data-feather="chevron-right"></i>
+    </button>
 
-    <div class="controls-info">
+    <div class="controls-info" id="controlsInfo">
         <p><strong>Controls:</strong></p>
         <p>↑↓←→ Arrow Keys - Navigate through space</p>
         <p>W/A/S/D - Fine movement control</p>
         <p>Mouse Drag - Look around</p>
         <p>Scroll - Zoom in/out</p>
     </div>
+    <button id="toggleControls" class="toggle-controls-btn" title="Toggle Controls">
+        <i data-feather="chevron-left"></i>
+    </button>
 
-    <div class="star-info" id="starInfo">
-        <h3 class="text-lg font-bold mb-2" id="starName">Star Name</h3>
-        <p id="starDistance">Distance: </p>
-        <p id="starMagnitude">Magnitude: </p>
-        <p id="starCoordinates">Coordinates: </p>
+    <div class="filter-panel" id="filterPanel">
+        <div class="filter-header">
+            <h3>Star Filters</h3>
+            <button class="filter-toggle" id="filterToggle" title="Collapse">
+                <i data-feather="chevrons-left"></i>
+            </button>
+        </div>
+        
+        <div class="filter-content">
+            <div class="filter-section">
+                <h4>Magnitude</h4>
+                <div class="filter-control">
+                    <label class="filter-label">Brightness Range:</label>
+                    <input type="range" min="-10" max="20" step="0.5" value="-10" class="filter-slider" id="magnitudeMin">
+                    <div class="filter-value">
+                        <span>Min: <span id="magnitudeMinValue">-10</span></span>
+                        <span>Max: <span id="magnitudeMaxValue">20</span></span>
+                    </div>
+                    <input type="range" min="-10" max="20" step="0.5" value="20" class="filter-slider" id="magnitudeMax">
+                </div>
+            </div>
+            
+            <div class="filter-section">
+                <h4>Distance</h4>
+                <div class="filter-control">
+                    <label class="filter-label">Distance Range (light years):</label>
+                    <input type="range" min="0" max="1000" step="10" value="0" class="filter-slider" id="distanceMin">
+                    <div class="filter-value">
+                        <span>Min: <span id="distanceMinValue">0</span></span>
+                        <span>Max: <span id="distanceMaxValue">1000</span></span>
+                    </div>
+                    <input type="range" min="0" max="1000" step="10" value="1000" class="filter-slider" id="distanceMax">
+                </div>
+            </div>
+            
+            <div class="filter-section">
+                <h4>Spectral Type</h4>
+                <div class="filter-control">
+                    <div class="filter-checkbox-group">
+                        <div class="filter-checkbox-item">
+                            <input type="checkbox" id="typeO" class="filter-checkbox spectral-type" checked>
+                            <label for="typeO">O (Blue)</label>
+                        </div>
+                        <div class="filter-checkbox-item">
+                            <input type="checkbox" id="typeB" class="filter-checkbox spectral-type" checked>
+                            <label for="typeB">B (Blue-white)</label>
+                        </div>
+                        <div class="filter-checkbox-item">
+                            <input type="checkbox" id="typeA" class="filter-checkbox spectral-type" checked>
+                            <label for="typeA">A (White)</label>
+                        </div>
+                        <div class="filter-checkbox-item">
+                            <input type="checkbox" id="typeF" class="filter-checkbox spectral-type" checked>
+                            <label for="typeF">F (Yellow-white)</label>
+                        </div>
+                        <div class="filter-checkbox-item">
+                            <input type="checkbox" id="typeG" class="filter-checkbox spectral-type" checked>
+                            <label for="typeG">G (Yellow)</label>
+                        </div>
+                        <div class="filter-checkbox-item">
+                            <input type="checkbox" id="typeK" class="filter-checkbox spectral-type" checked>
+                            <label for="typeK">K (Orange)</label>
+                        </div>
+                        <div class="filter-checkbox-item">
+                            <input type="checkbox" id="typeM" class="filter-checkbox spectral-type" checked>
+                            <label for="typeM">M (Red)</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="filter-section">
+                <h4>Special Filters</h4>
+                <div class="filter-control">
+                    <div class="filter-checkbox-item">
+                        <input type="checkbox" id="showBookmarked" class="filter-checkbox">
+                        <label for="showBookmarked">Show only bookmarked stars</label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="filter-actions">
+                <button class="filter-button reset" id="resetFilters">Reset</button>
+                <button class="filter-button" id="applyFilters">Apply Filters</button>
+            </div>
+            
+            <div class="filter-count" id="filterCount">
+                Showing all stars
+            </div>
+        </div>
     </div>
 
-    <div class="theme-controls">
+    <div class="mini-map-container" id="miniMapContainer">
+        <div class="mini-map-label">Navigation Map</div>
+        <canvas id="miniMapCanvas"></canvas>
+        <button class="mini-map-toggle" id="miniMapToggle">Hide Map</button>
+    </div>
+    
+    <div class="star-info" id="starInfo">
+        <div class="star-info-header">
+            <h3 id="starName">Star Name</h3>
+            <div class="star-info-actions">
+                <button class="star-info-btn bookmark-btn" id="bookmarkStar" title="Bookmark Star">
+                    <i data-feather="star"></i>
+                </button>
+                <button class="star-info-btn" id="closeStarInfo" title="Close">
+                    <i data-feather="x"></i>
+                </button>
+            </div>
+        </div>
+        
+        <div class="star-info-section">
+            <h4>Basic Properties</h4>
+            <div class="star-info-grid">
+                <div class="star-info-property">
+                    <span class="star-info-label">Distance</span>
+                    <span class="star-info-value" id="starDistance">0 light years</span>
+                </div>
+                <div class="star-info-property">
+                    <span class="star-info-label">Magnitude</span>
+                    <span class="star-info-value" id="starMagnitude">0</span>
+                </div>
+                <div class="star-info-property">
+                    <span class="star-info-label">Spectral Type</span>
+                    <span class="star-info-value" id="starSpectralType">Unknown</span>
+                </div>
+                <div class="star-info-property">
+                    <span class="star-info-label">Temperature</span>
+                    <span class="star-info-value" id="starTemperature">Unknown</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="star-info-section">
+            <h4>Coordinates</h4>
+            <div class="star-info-property">
+                <span class="star-info-label">Galactic</span>
+                <span class="star-info-value" id="starCoordinates">X: 0, Y: 0, Z: 0</span>
+            </div>
+        </div>
+        
+        <div class="star-info-section">
+            <h4>About</h4>
+            <div class="star-info-description" id="starDescription">
+                No additional information available for this star.
+            </div>
+        </div>
+    </div>
+
+    <div class="search-bar">
+        <input type="text" id="starSearch" placeholder="Search for stars...">
+        <button id="searchButton">
+            <i data-feather="search"></i>
+        </button>
+        <div id="searchResults" class="search-results"></div>
+    </div>
+
+    <div class="theme-controls" id="themeControls">
         <h3>Display Settings</h3>
         <div class="toggle-container">
             <label class="toggle-switch">
@@ -166,11 +774,124 @@
             </label>
             <label for="glowToggle">Star Glow Effect</label>
         </div>
+        
+        <div class="toggle-container">
+            <label class="toggle-switch">
+                <input type="checkbox" id="constellationToggle" checked>
+                <span class="toggle-slider"></span>
+            </label>
+            <label for="constellationToggle">Show Constellations</label>
+        </div>
+        
+        <div class="control-group">
+            <label for="colorScheme">Color Scheme:</label>
+            <select id="colorScheme" class="theme-select">
+                <option value="natural">Natural</option>
+                <option value="vibrant">Vibrant</option>
+                <option value="monochrome">Monochrome</option>
+                <option value="redshift">Redshift</option>
+                <option value="blueshift">Blueshift</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label for="starDensity">Star Density:</label>
+            <input type="range" id="starDensity" min="500" max="5000" step="500" value="5000" class="slider">
+            <span id="densityValue">5000</span>
+        </div>
+        
+        <div class="control-group">
+            <label for="starSize">Star Size Multiplier:</label>
+            <input type="range" id="starSize" min="0.5" max="2" step="0.1" value="1" class="slider">
+            <span id="sizeValue">1.0</span>
+        </div>
+        
+        <button id="applySettings" class="theme-button">Apply Settings</button>
     </div>
 
     <script>
         feather.replace();
+
+        // Toggle controls visibility
+        const controlsInfo = document.getElementById('controlsInfo');
+        const themeControls = document.getElementById('themeControls');
+        const toggleControlsBtn = document.getElementById('toggleControls');
+        const toggleThemeBtn = document.getElementById('toggleTheme');
+
+        // Set initial state from localStorage or default to visible
+        let controlsVisible = localStorage.getItem('controlsVisible') !== 'false';
+        let themeVisible = localStorage.getItem('themeVisible') !== 'false';
+
+        function updateControlsVisibility() {
+            controlsInfo.style.display = controlsVisible ? 'block' : 'none';
+            toggleControlsBtn.innerHTML = controlsVisible ? 
+                '<i data-feather="chevron-left"></i>' : 
+                '<i data-feather="chevron-right"></i>';
+            feather.replace();
+            localStorage.setItem('controlsVisible', controlsVisible);
+        }
+
+        function updateThemeVisibility() {
+            themeControls.style.display = themeVisible ? 'block' : 'none';
+            toggleThemeBtn.innerHTML = themeVisible ? 
+                '<i data-feather="chevron-right"></i>' : 
+                '<i data-feather="chevron-left"></i>';
+            feather.replace();
+            localStorage.setItem('themeVisible', themeVisible);
+        }
+
+        // Set initial visibility
+        updateControlsVisibility();
+        updateThemeVisibility();
+
+        // Add event listeners
+        toggleControlsBtn.addEventListener('click', () => {
+            controlsVisible = !controlsVisible;
+            updateControlsVisibility();
+        });
+
+        toggleThemeBtn.addEventListener('click', () => {
+            themeVisible = !themeVisible;
+            updateThemeVisibility();
+        });
         
+        // Add styles for toggle buttons
+        const style = document.createElement('style');
+        style.textContent = `
+            .toggle-controls-btn, .toggle-theme-btn {
+                position: fixed;
+                background: rgba(0,0,0,0.7);
+                color: white;
+                border: none;
+                border-radius: 50%;
+                width: 32px;
+                height: 32px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                z-index: 2000;
+                box-shadow: 0 0 5px rgba(0,0,0,0.5);
+                transition: all 0.2s;
+            }
+            .toggle-controls-btn:hover, .toggle-theme-btn:hover {
+                background: #4F46E5;
+            }
+            .toggle-controls-btn {
+                left: 10px;
+                bottom: 10px;
+            }
+            .toggle-theme-btn {
+                left: 10px;
+                top: 10px;
+            }
+            .toggle-controls-btn i, .toggle-theme-btn i {
+                width: 16px;
+                height: 16px;
+            }
+        `;
+        document.head.appendChild(style);
+
         // Scene setup
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000000);
@@ -210,8 +931,8 @@
                 console.log(`Total stars loaded: ${totalStars}`);
                 let loaded = 0;
                 
-                // Process only a subset of stars for better performance
-                const maxStars = 5000; // Limit to 5000 stars
+                // Process only a subset of stars based on density setting
+                const maxStars = currentStarDensity; // Use the current density setting
                 const processedData = data.slice(0, maxStars);
                 
                 processedData.forEach((star, index) => {
@@ -225,7 +946,23 @@
                     const y = star.y * starScale;
                     const z = star.z * starScale;
                     
-                    // Store star data with original coordinates
+                    // Determine spectral type based on color or temperature
+                    // This is a simplified approximation
+                    let spectralType = 'G'; // Default to G type like our Sun
+                    
+                    // Use color or temperature if available in the data
+                    // Or approximate based on magnitude
+                    if (star.mag) {
+                        if (star.mag < -5) spectralType = 'O';
+                        else if (star.mag < -2) spectralType = 'B';
+                        else if (star.mag < 0) spectralType = 'A';
+                        else if (star.mag < 2) spectralType = 'F';
+                        else if (star.mag < 4) spectralType = 'G';
+                        else if (star.mag < 6) spectralType = 'K';
+                        else spectralType = 'M';
+                    }
+                    
+                    // Store star data with original coordinates and additional info
                     stars.push({
                         position: new THREE.Vector3(x, y, z),
                         name: star.n || `Star ${index}`,
@@ -233,7 +970,9 @@
                         distance: Math.sqrt(x*x + y*y + z*z),
                         originalX: star.x,
                         originalY: star.y,
-                        originalZ: star.z
+                        originalZ: star.z,
+                        spectralType: spectralType,
+                        isBookmarked: false
                     });
                     
                     loaded++;
@@ -242,13 +981,273 @@
                 });
                 
                 createStarField();
+                
+                // Find and create constellations
+                findConstellationStars();
+                createConstellationLines();
+                createConstellationLabels();
+                
                 setupNavigation();
+                
+                // Set up search functionality
+                const searchInput = document.getElementById('starSearch');
+                const searchButton = document.getElementById('searchButton');
+                const searchResultsContainer = document.getElementById('searchResults');
+                
+                // Search for stars by name
+                function searchStars(query) {
+                    if (!query || query.trim() === '') {
+                        searchResultsContainer.style.display = 'none';
+                        return;
+                    }
+                    
+                    query = query.toLowerCase();
+                    searchResults = [];
+                    
+                    // Search through stars
+                    stars.forEach((star, index) => {
+                        if (star.name.toLowerCase().includes(query)) {
+                            searchResults.push({
+                                index: index,
+                                star: star
+                            });
+                        }
+                    });
+                    
+                    // Display results
+                    displaySearchResults();
+                }
+                
+                // Display search results
+                function displaySearchResults() {
+                    searchResultsContainer.innerHTML = '';
+                    
+                    if (searchResults.length === 0) {
+                        const noResults = document.createElement('div');
+                        noResults.className = 'search-result-item';
+                        noResults.textContent = 'No stars found';
+                        searchResultsContainer.appendChild(noResults);
+                    } else {
+                        searchResults.forEach(result => {
+                            const resultItem = document.createElement('div');
+                            resultItem.className = 'search-result-item';
+                            resultItem.textContent = `${result.star.name} - Distance: ${result.star.distance.toFixed(2)} ly`;
+                            
+                            resultItem.addEventListener('click', () => {
+                                navigateToStar(result.index);
+                                searchResultsContainer.style.display = 'none';
+                            });
+                            
+                            searchResultsContainer.appendChild(resultItem);
+                        });
+                    }
+                    
+                    searchResultsContainer.style.display = 'block';
+                }
+                
+                // Navigate to a star
+                function navigateToStar(starIndex) {
+                    const star = stars[starIndex];
+                    if (!star) return;
+                    
+                    // Remove previous highlight if any
+                    if (highlightedStar !== null && highlightedStarMaterial) {
+                        const sizes = starPoints.geometry.attributes.size.array;
+                        sizes[highlightedStar] = originalStarSizes[highlightedStar];
+                        starPoints.geometry.attributes.size.needsUpdate = true;
+                    }
+                    
+                    // Highlight the selected star
+                    highlightedStar = starIndex;
+                    const sizes = starPoints.geometry.attributes.size.array;
+                    sizes[starIndex] = originalStarSizes[starIndex] * 2; // Make it twice as big
+                    starPoints.geometry.attributes.size.needsUpdate = true;
+                    
+                    // Move camera to the star
+                    const targetPosition = new THREE.Vector3(
+                        star.position.x,
+                        star.position.y,
+                        star.position.z
+                    );
+                    
+                    // Position camera at a distance from the star
+                    const offset = 10;
+                    camera.position.set(
+                        targetPosition.x + offset,
+                        targetPosition.y + offset,
+                        targetPosition.z + offset
+                    );
+                    
+                    // Look at the star
+                    camera.lookAt(targetPosition);
+                    controls.target.copy(targetPosition);
+                    controls.update();
+                    
+                    // Get spectral type info
+                    const spectralInfo = spectralTypes[star.spectralType] ||
+                        { type: 'Unknown', temp: 'Unknown', description: 'No data available' };
+                    
+                    // Show star info
+                    const infoDiv = document.getElementById('starInfo');
+                    
+                    // Update basic info
+                    document.getElementById('starName').textContent = star.name;
+                    document.getElementById('starDistance').textContent = `${star.distance.toFixed(2)} light years`;
+                    document.getElementById('starMagnitude').textContent = star.magnitude.toFixed(2);
+                    document.getElementById('starSpectralType').textContent = `${star.spectralType}-type`;
+                    document.getElementById('starTemperature').textContent = spectralInfo.temp;
+                    
+                    // Update coordinates
+                    document.getElementById('starCoordinates').textContent =
+                        `X:${star.originalX.toFixed(2)}, Y:${star.originalY.toFixed(2)}, Z:${star.originalZ.toFixed(2)}`;
+                    
+                    // Update description
+                    document.getElementById('starDescription').textContent =
+                        `${star.name} is a ${spectralInfo.description.toLowerCase()} star. ` +
+                        `It has a magnitude of ${star.magnitude.toFixed(2)} and is located ` +
+                        `${star.distance.toFixed(2)} light years from the origin.`;
+                    
+                    // Update bookmark button
+                    const bookmarkBtn = document.getElementById('bookmarkStar');
+                    if (star.isBookmarked) {
+                        bookmarkBtn.classList.add('active');
+                    } else {
+                        bookmarkBtn.classList.remove('active');
+                    }
+                    
+                    // Set bookmark button click handler
+                    bookmarkBtn.onclick = function() {
+                        toggleBookmark(starIndex);
+                    };
+                    
+                    // Set close button click handler
+                    document.getElementById('closeStarInfo').onclick = function() {
+                        infoDiv.style.display = 'none';
+                    };
+                    
+                    // Show the info panel
+                    infoDiv.style.display = 'block';
+                    
+                    // Replace feather icons
+                    feather.replace();
+                }
+                
+                // Toggle bookmark for a star
+                function toggleBookmark(starIndex) {
+                    const star = stars[starIndex];
+                    if (!star) return;
+                    
+                    star.isBookmarked = !star.isBookmarked;
+                    
+                    const bookmarkBtn = document.getElementById('bookmarkStar');
+                    if (star.isBookmarked) {
+                        bookmarkBtn.classList.add('active');
+                        
+                        // Add to bookmarks if not already there
+                        if (!bookmarkedStars.includes(starIndex)) {
+                            bookmarkedStars.push(starIndex);
+                        }
+                    } else {
+                        bookmarkBtn.classList.remove('active');
+                        
+                        // Remove from bookmarks
+                        const index = bookmarkedStars.indexOf(starIndex);
+                        if (index > -1) {
+                            bookmarkedStars.splice(index, 1);
+                        }
+                    }
+                    
+                    // Save bookmarks to local storage
+                    localStorage.setItem('starBookmarks', JSON.stringify(bookmarkedStars));
+                }
+                
+                // Set up search event listeners
+                searchButton.addEventListener('click', () => {
+                    searchStars(searchInput.value);
+                });
+                
+                searchInput.addEventListener('keyup', (e) => {
+                    if (e.key === 'Enter') {
+                        searchStars(searchInput.value);
+                    }
+                });
+                
+                // Close search results when clicking outside
+                document.addEventListener('click', (e) => {
+                    if (!searchResultsContainer.contains(e.target) && e.target !== searchInput && e.target !== searchButton) {
+                        searchResultsContainer.style.display = 'none';
+                    }
+                });
+                
+                // Initialize Feather icons for search button
+                document.addEventListener('DOMContentLoaded', () => {
+                    feather.replace();
+                });
                 
                 // Set up theme controls
                 const glowToggle = document.getElementById('glowToggle');
+                const constellationToggle = document.getElementById('constellationToggle');
+                const colorSchemeSelect = document.getElementById('colorScheme');
+                const starDensitySlider = document.getElementById('starDensity');
+                const starSizeSlider = document.getElementById('starSize');
+                const densityValueDisplay = document.getElementById('densityValue');
+                const sizeValueDisplay = document.getElementById('sizeValue');
+                const applySettingsBtn = document.getElementById('applySettings');
+                
+                // Initialize displays
+                densityValueDisplay.textContent = starDensitySlider.value;
+                sizeValueDisplay.textContent = starSizeSlider.value;
+                
+                // Update displays when sliders change
+                starDensitySlider.addEventListener('input', function() {
+                    densityValueDisplay.textContent = this.value;
+                });
+                
+                starSizeSlider.addEventListener('input', function() {
+                    sizeValueDisplay.textContent = this.value;
+                });
+                
+                // Glow toggle has immediate effect
                 glowToggle.addEventListener('change', function() {
                     starGlowEnabled = this.checked;
                     createStarField(); // Recreate star field with new glow setting
+                });
+                
+                // Constellation toggle
+                constellationToggle.addEventListener('change', function() {
+                    showConstellations = this.checked;
+                    
+                    if (showConstellations) {
+                        // Show constellations
+                        createConstellationLines();
+                        createConstellationLabels();
+                    } else {
+                        // Hide constellations
+                        constellationLines.forEach(line => scene.remove(line));
+                        constellationLabels.forEach(label => scene.remove(label));
+                        constellationLines = [];
+                        constellationLabels = [];
+                    }
+                });
+                
+                // Apply button for settings that require reloading stars
+                applySettingsBtn.addEventListener('click', function() {
+                    // Get current values
+                    currentColorScheme = colorSchemeSelect.value;
+                    currentStarDensity = parseInt(starDensitySlider.value);
+                    currentSizeMultiplier = parseFloat(starSizeSlider.value);
+                    
+                    // Clear existing stars
+                    stars = [];
+                    
+                    // Show loading screen during reload
+                    document.querySelector('.loading-screen').style.display = 'flex';
+                    document.getElementById('progress').style.width = '0%';
+                    
+                    // Reload star data with new settings
+                    setTimeout(() => {
+                        loadStarData();
+                    }, 100);
                 });
                 
                 document.querySelector('.loading-screen').style.display = 'none';
@@ -264,8 +1263,135 @@
             }
         }
 
-        // Global variable to track glow state
+        // Global variables to track theme settings
         let starGlowEnabled = true;
+        let currentColorScheme = 'natural';
+        let currentStarDensity = 5000;
+        let currentSizeMultiplier = 1.0;
+        let showConstellations = true;
+        
+        // Constellation data - simplified version of major constellations
+        // Each constellation has a name and an array of star pairs forming lines
+        const constellationData = [
+            {
+                name: "Ursa Major (Big Dipper)",
+                center: { x: 0, y: 0, z: 0 }, // Will be calculated dynamically
+                lines: [
+                    // Star indices will be matched to the closest stars in our dataset
+                    // These are placeholder indices that will be replaced
+                    [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [3, 7]
+                ],
+                // Reference stars for identification (Bright stars in the constellation)
+                referenceStars: [
+                    { name: "Dubhe", x: 124.2, y: 341.5, z: -66.0 },
+                    { name: "Merak", x: 93.3, y: 294.2, z: -77.5 },
+                    { name: "Phecda", x: 42.1, y: 194.5, z: -46.9 },
+                    { name: "Megrez", x: 15.8, y: 128.9, z: -27.4 },
+                    { name: "Alioth", x: -13.0, y: 50.7, z: -15.4 },
+                    { name: "Mizar", x: -42.3, y: -27.2, z: -3.9 },
+                    { name: "Alkaid", x: -67.1, y: -95.5, z: 12.9 }
+                ]
+            },
+            {
+                name: "Orion",
+                center: { x: 0, y: 0, z: 0 },
+                lines: [
+                    [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0],  // Outline
+                    [6, 7], [7, 8], // Belt
+                    [0, 9], [5, 10] // Arms
+                ],
+                referenceStars: [
+                    { name: "Betelgeuse", x: 197.5, y: -212.8, z: -96.3 },
+                    { name: "Bellatrix", x: 74.5, y: -84.0, z: -22.8 },
+                    { name: "Mintaka", x: 77.8, y: -79.4, z: -33.8 },
+                    { name: "Alnilam", x: 106.5, y: -114.0, z: -42.2 },
+                    { name: "Alnitak", x: 141.1, y: -148.2, z: -57.1 },
+                    { name: "Saiph", x: 221.6, y: -216.0, z: -105.6 },
+                    { name: "Rigel", x: 236.0, y: -213.2, z: -86.7 }
+                ]
+            },
+            {
+                name: "Cassiopeia",
+                center: { x: 0, y: 0, z: 0 },
+                lines: [
+                    [0, 1], [1, 2], [2, 3], [3, 4]
+                ],
+                referenceStars: [
+                    { name: "Schedar", x: 34.0, y: -5.2, z: -10.2 },
+                    { name: "Caph", x: 19.5, y: 2.4, z: -3.4 },
+                    { name: "Gamma Cas", x: 45.0, y: -14.0, z: -5.6 },
+                    { name: "Ruchbah", x: 67.5, y: -30.0, z: -15.0 },
+                    { name: "Segin", x: 90.0, y: -45.0, z: -20.0 }
+                ]
+            }
+        ];
+        
+        // Variables to store constellation visualization objects
+        let constellationLines = [];
+        let constellationLabels = [];
+        let constellationStarIndices = {}; // Maps constellation reference stars to actual star indices
+        
+        // Variables for search functionality and bookmarks
+        let searchResults = [];
+        let highlightedStar = null;
+        let highlightedStarMaterial = null;
+        let bookmarkedStars = [];
+        
+        // Variables for mini-map
+        let miniMapScene, miniMapCamera, miniMapRenderer;
+        let miniMapCameraIndicator;
+        let miniMapEnabled = true;
+        
+        // Variables for star filtering
+        let starFilters = {
+            magnitudeMin: -10,
+            magnitudeMax: 20,
+            distanceMin: 0,
+            distanceMax: 1000,
+            spectralTypes: ['O', 'B', 'A', 'F', 'G', 'K', 'M'],
+            showOnlyBookmarked: false
+        };
+        
+        // Track which stars are currently visible based on filters
+        let visibleStars = [];
+        
+        // Star spectral types based on color
+        const spectralTypes = {
+            'O': { type: 'O', temp: '30,000+ K', description: 'Very hot, massive, blue stars' },
+            'B': { type: 'B', temp: '10,000-30,000 K', description: 'Hot, blue-white stars' },
+            'A': { type: 'A', temp: '7,500-10,000 K', description: 'White stars' },
+            'F': { type: 'F', temp: '6,000-7,500 K', description: 'Yellow-white stars' },
+            'G': { type: 'G', temp: '5,200-6,000 K', description: 'Yellow stars like our Sun' },
+            'K': { type: 'K', temp: '3,700-5,200 K', description: 'Orange stars' },
+            'M': { type: 'M', temp: '2,400-3,700 K', description: 'Red, coolest stars' }
+        };
+
+        // HSL to RGB conversion function for color schemes
+        function hslToRgb(h, s, l) {
+            let r, g, b;
+            
+            if (s === 0) {
+                r = g = b = l; // achromatic
+            } else {
+                const hue2rgb = (p, q, t) => {
+                    if (t < 0) t += 1;
+                    if (t > 1) t -= 1;
+                    if (t < 1/6) return p + (q - p) * 6 * t;
+                    if (t < 1/2) return q;
+                    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+                    return p;
+                };
+                
+                const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+                const p = 2 * l - q;
+                
+                r = hue2rgb(p, q, h + 1/3);
+                g = hue2rgb(p, q, h);
+                b = hue2rgb(p, q, h - 1/3);
+            }
+            
+            return [r, g, b];
+        }
 
         // Create a star texture with or without glow effect
         function createStarTexture(withGlow = true) {
@@ -315,6 +1441,159 @@
             return canvas;
         }
 
+        // Function to find the closest stars to our reference stars
+        function findConstellationStars() {
+            // Clear previous mappings
+            constellationStarIndices = {};
+            
+            // Process each constellation
+            constellationData.forEach((constellation, constellationIndex) => {
+                constellationStarIndices[constellationIndex] = [];
+                
+                // Find the closest star to each reference star
+                constellation.referenceStars.forEach((referenceStar, refIndex) => {
+                    let closestDistance = Infinity;
+                    let closestStarIndex = -1;
+                    
+                    // Scale reference coordinates to match our star scale
+                    const refX = referenceStar.x * starScale;
+                    const refY = referenceStar.y * starScale;
+                    const refZ = referenceStar.z * starScale;
+                    
+                    // Find the closest star in our dataset
+                    stars.forEach((star, starIndex) => {
+                        const dx = star.position.x - refX;
+                        const dy = star.position.y - refY;
+                        const dz = star.position.z - refZ;
+                        const distance = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                        
+                        if (distance < closestDistance) {
+                            closestDistance = distance;
+                            closestStarIndex = starIndex;
+                        }
+                    });
+                    
+                    // Store the mapping
+                    if (closestStarIndex !== -1) {
+                        constellationStarIndices[constellationIndex][refIndex] = closestStarIndex;
+                    }
+                });
+                
+                // Calculate constellation center
+                let centerX = 0, centerY = 0, centerZ = 0;
+                const indices = constellationStarIndices[constellationIndex];
+                indices.forEach(starIndex => {
+                    if (starIndex !== undefined && stars[starIndex]) {
+                        centerX += stars[starIndex].position.x;
+                        centerY += stars[starIndex].position.y;
+                        centerZ += stars[starIndex].position.z;
+                    }
+                });
+                
+                const validStarCount = indices.filter(idx => idx !== undefined).length;
+                if (validStarCount > 0) {
+                    constellation.center.x = centerX / validStarCount;
+                    constellation.center.y = centerY / validStarCount;
+                    constellation.center.z = centerZ / validStarCount;
+                }
+            });
+        }
+        
+        // Function to create constellation lines
+        function createConstellationLines() {
+            // Remove existing lines
+            constellationLines.forEach(line => scene.remove(line));
+            constellationLines = [];
+            
+            if (!showConstellations) return;
+            
+            // Create material for constellation lines
+            const lineMaterial = new THREE.LineBasicMaterial({
+                color: 0x4F46E5,
+                transparent: true,
+                opacity: 0.6,
+                linewidth: 1
+            });
+            
+            // Create lines for each constellation
+            constellationData.forEach((constellation, constellationIndex) => {
+                const indices = constellationStarIndices[constellationIndex];
+                if (!indices || indices.length === 0) return;
+                
+                constellation.lines.forEach(line => {
+                    const startIdx = indices[line[0]];
+                    const endIdx = indices[line[1]];
+                    
+                    if (startIdx !== undefined && endIdx !== undefined &&
+                        stars[startIdx] && stars[endIdx]) {
+                        
+                        const geometry = new THREE.BufferGeometry();
+                        const vertices = new Float32Array([
+                            stars[startIdx].position.x, stars[startIdx].position.y, stars[startIdx].position.z,
+                            stars[endIdx].position.x, stars[endIdx].position.y, stars[endIdx].position.z
+                        ]);
+                        
+                        geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+                        const constellationLine = new THREE.Line(geometry, lineMaterial);
+                        scene.add(constellationLine);
+                        constellationLines.push(constellationLine);
+                    }
+                });
+            });
+        }
+        
+        // Function to create constellation labels
+        function createConstellationLabels() {
+            // Remove existing labels
+            constellationLabels.forEach(label => scene.remove(label));
+            constellationLabels = [];
+            
+            if (!showConstellations) return;
+            
+            // Create labels for each constellation
+            constellationData.forEach((constellation) => {
+                if (constellation.center.x === 0 && constellation.center.y === 0 && constellation.center.z === 0) {
+                    return; // Skip if center wasn't calculated
+                }
+                
+                // Create canvas for the label
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.width = 256;
+                canvas.height = 64;
+                
+                // Draw text on canvas
+                context.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.font = 'Bold 24px Arial';
+                context.fillStyle = 'white';
+                context.textAlign = 'center';
+                context.textBaseline = 'middle';
+                context.fillText(constellation.name, canvas.width / 2, canvas.height / 2);
+                
+                // Create texture from canvas
+                const texture = new THREE.CanvasTexture(canvas);
+                
+                // Create sprite material
+                const material = new THREE.SpriteMaterial({
+                    map: texture,
+                    transparent: true
+                });
+                
+                // Create sprite
+                const sprite = new THREE.Sprite(material);
+                sprite.position.set(
+                    constellation.center.x,
+                    constellation.center.y + 0.5, // Offset slightly above center
+                    constellation.center.z
+                );
+                sprite.scale.set(5, 1.25, 1); // Adjust size
+                
+                scene.add(sprite);
+                constellationLabels.push(sprite);
+            });
+        }
+
         function createStarField() {
             // Remove existing stars
             if (starPoints) {
@@ -337,31 +1616,67 @@
                 positions[i * 3 + 1] = star.position.y;
                 positions[i * 3 + 2] = star.position.z;
                 
-                // Add variety to star colors based on magnitude
+                // Add variety to star colors based on magnitude and selected color scheme
                 const brightness = Math.max(0.5, 1 - (star.magnitude / 10));
-                
-                // Create variety in star colors - some golden, some blue-white, some reddish
                 const colorVariety = Math.random();
                 
-                if (colorVariety < 0.7) {
-                    // Golden/yellow stars (majority)
-                    colors[i * 3] = brightness * 1.0;      // R
-                    colors[i * 3 + 1] = brightness * 0.8;  // G
-                    colors[i * 3 + 2] = brightness * 0.4;  // B
-                } else if (colorVariety < 0.9) {
-                    // Blue-white stars
-                    colors[i * 3] = brightness * 0.8;      // R
-                    colors[i * 3 + 1] = brightness * 0.9;  // G
-                    colors[i * 3 + 2] = brightness * 1.0;  // B
-                } else {
-                    // Red stars
-                    colors[i * 3] = brightness * 1.0;      // R
-                    colors[i * 3 + 1] = brightness * 0.5;  // G
-                    colors[i * 3 + 2] = brightness * 0.5;  // B
+                // Apply color based on selected scheme
+                switch(currentColorScheme) {
+                    case 'natural':
+                        // Natural star colors - yellows, blues, and reds
+                        if (colorVariety < 0.7) {
+                            // Golden/yellow stars (majority)
+                            colors[i * 3] = brightness * 1.0;      // R
+                            colors[i * 3 + 1] = brightness * 0.8;  // G
+                            colors[i * 3 + 2] = brightness * 0.4;  // B
+                        } else if (colorVariety < 0.9) {
+                            // Blue-white stars
+                            colors[i * 3] = brightness * 0.8;      // R
+                            colors[i * 3 + 1] = brightness * 0.9;  // G
+                            colors[i * 3 + 2] = brightness * 1.0;  // B
+                        } else {
+                            // Red stars
+                            colors[i * 3] = brightness * 1.0;      // R
+                            colors[i * 3 + 1] = brightness * 0.5;  // G
+                            colors[i * 3 + 2] = brightness * 0.5;  // B
+                        }
+                        break;
+                        
+                    case 'vibrant':
+                        // Vibrant, colorful stars across the spectrum
+                        const hue = (i / stars.length) * 360; // Distribute hues across all stars
+                        const [r, g, b] = hslToRgb(hue/360, 0.8, brightness * 0.6);
+                        colors[i * 3] = r;      // R
+                        colors[i * 3 + 1] = g;  // G
+                        colors[i * 3 + 2] = b;  // B
+                        break;
+                        
+                    case 'monochrome':
+                        // White to blue monochrome
+                        const mono = brightness * 0.8;
+                        colors[i * 3] = mono;      // R
+                        colors[i * 3 + 1] = mono;  // G
+                        colors[i * 3 + 2] = mono;  // B
+                        break;
+                        
+                    case 'redshift':
+                        // Red-shifted universe
+                        colors[i * 3] = brightness * 1.0;                 // R
+                        colors[i * 3 + 1] = brightness * 0.4 * colorVariety;  // G
+                        colors[i * 3 + 2] = brightness * 0.2 * colorVariety;  // B
+                        break;
+                        
+                    case 'blueshift':
+                        // Blue-shifted universe
+                        colors[i * 3] = brightness * 0.2 * colorVariety;      // R
+                        colors[i * 3 + 1] = brightness * 0.5 * colorVariety;  // G
+                        colors[i * 3 + 2] = brightness * 1.0;                 // B
+                        break;
                 }
                 
                 // Size based on magnitude with glow effect - smaller base size
-                const baseSize = Math.max(2.0, 4 + (10 * (1 - star.magnitude / 10)));
+                // Apply the size multiplier from theme settings
+                const baseSize = Math.max(2.0, 4 + (10 * (1 - star.magnitude / 10))) * currentSizeMultiplier;
                 sizes[i] = baseSize;
                 
                 // Store original size for dynamic scaling
@@ -634,8 +1949,343 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
 
+        // Load bookmarks from local storage
+        function loadBookmarks() {
+            const savedBookmarks = localStorage.getItem('starBookmarks');
+            if (savedBookmarks) {
+                try {
+                    const bookmarkIndices = JSON.parse(savedBookmarks);
+                    bookmarkedStars = bookmarkIndices;
+                    
+                    // Mark stars as bookmarked
+                    bookmarkedStars.forEach(index => {
+                        if (stars[index]) {
+                            stars[index].isBookmarked = true;
+                        }
+                    });
+                } catch (e) {
+                    console.error('Error loading bookmarks:', e);
+                }
+            }
+        }
+        
         // Start loading
         loadStarData();
+        
+        // Initialize mini-map
+        function initMiniMap() {
+            // Create mini-map scene
+            miniMapScene = new THREE.Scene();
+            miniMapScene.background = new THREE.Color(0x000011);
+            
+            // Create mini-map camera
+            miniMapCamera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000000);
+            miniMapCamera.position.set(0, 0, 500); // Position far above the scene
+            miniMapCamera.lookAt(0, 0, 0);
+            
+            // Create mini-map renderer
+            const miniMapCanvas = document.getElementById('miniMapCanvas');
+            miniMapRenderer = new THREE.WebGLRenderer({
+                canvas: miniMapCanvas,
+                antialias: true,
+                alpha: true
+            });
+            miniMapRenderer.setSize(200, 200);
+            
+            // Add a grid for reference
+            const gridHelper = new THREE.GridHelper(1000, 10, 0x444444, 0x222222);
+            gridHelper.rotation.x = Math.PI / 2; // Rotate to XZ plane
+            miniMapScene.add(gridHelper);
+            
+            // Add axes for reference
+            const axesHelper = new THREE.AxesHelper(100);
+            miniMapScene.add(axesHelper);
+            
+            // Create camera position indicator (a cone pointing in camera direction)
+            const coneGeometry = new THREE.ConeGeometry(5, 15, 8);
+            const coneMaterial = new THREE.MeshBasicMaterial({ color: 0x4F46E5 });
+            miniMapCameraIndicator = new THREE.Mesh(coneGeometry, coneMaterial);
+            miniMapScene.add(miniMapCameraIndicator);
+            
+            // Add simplified star field to mini-map
+            addStarsToMiniMap();
+            
+            // Add mini-map toggle button event listener
+            document.getElementById('miniMapToggle').addEventListener('click', toggleMiniMap);
+            
+            // Start rendering the mini-map
+            updateMiniMap();
+        }
+        
+        // Add simplified stars to mini-map
+        function addStarsToMiniMap() {
+            // Create a simplified version of the star field for the mini-map
+            const geometry = new THREE.BufferGeometry();
+            const vertices = [];
+            const colors = [];
+            
+            // Add a subset of stars to the mini-map
+            const maxStars = Math.min(stars.length, 500); // Limit to 500 stars for performance
+            const step = Math.ceil(stars.length / maxStars);
+            
+            for (let i = 0; i < stars.length; i += step) {
+                const star = stars[i];
+                vertices.push(star.position.x, star.position.y, star.position.z);
+                
+                // Use star color or default to white
+                colors.push(1, 1, 1); // White by default
+            }
+            
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            
+            const material = new THREE.PointsMaterial({
+                size: 2,
+                vertexColors: true,
+                sizeAttenuation: false
+            });
+            
+            const points = new THREE.Points(geometry, material);
+            miniMapScene.add(points);
+        }
+        
+        // Update mini-map with current camera position
+        function updateMiniMap() {
+            if (!miniMapRenderer || !miniMapEnabled) return;
+            
+            // Update camera indicator position and rotation
+            miniMapCameraIndicator.position.copy(camera.position);
+            
+            // Get camera direction
+            const direction = new THREE.Vector3();
+            camera.getWorldDirection(direction);
+            
+            // Make the cone point in the camera direction
+            miniMapCameraIndicator.quaternion.setFromUnitVectors(
+                new THREE.Vector3(0, 1, 0), direction
+            );
+            
+            // Render mini-map
+            miniMapRenderer.render(miniMapScene, miniMapCamera);
+            
+            // Continue updating
+            requestAnimationFrame(updateMiniMap);
+        }
+        
+        // Toggle mini-map visibility
+        function toggleMiniMap() {
+            const miniMapContainer = document.getElementById('miniMapContainer');
+            const miniMapToggle = document.getElementById('miniMapToggle');
+            
+            if (miniMapEnabled) {
+                miniMapContainer.style.height = '30px';
+                miniMapToggle.textContent = 'Show Map';
+                document.getElementById('miniMapCanvas').style.display = 'none';
+                miniMapEnabled = false;
+            } else {
+                miniMapContainer.style.height = '200px';
+                miniMapToggle.textContent = 'Hide Map';
+                document.getElementById('miniMapCanvas').style.display = 'block';
+                miniMapEnabled = true;
+                updateMiniMap(); // Resume updating
+            }
+        }
+        
+        // Initialize filter controls
+        function initFilters() {
+            // Get filter elements
+            const magnitudeMinSlider = document.getElementById('magnitudeMin');
+            const magnitudeMaxSlider = document.getElementById('magnitudeMax');
+            const distanceMinSlider = document.getElementById('distanceMin');
+            const distanceMaxSlider = document.getElementById('distanceMax');
+            const spectralTypeCheckboxes = document.querySelectorAll('.spectral-type');
+            const showBookmarkedCheckbox = document.getElementById('showBookmarked');
+            const resetButton = document.getElementById('resetFilters');
+            const applyButton = document.getElementById('applyFilters');
+            const filterToggle = document.getElementById('filterToggle');
+            
+            // Set initial values
+            document.getElementById('magnitudeMinValue').textContent = magnitudeMinSlider.value;
+            document.getElementById('magnitudeMaxValue').textContent = magnitudeMaxSlider.value;
+            document.getElementById('distanceMinValue').textContent = distanceMinSlider.value;
+            document.getElementById('distanceMaxValue').textContent = distanceMaxSlider.value;
+            
+            // Update value displays when sliders change
+            magnitudeMinSlider.addEventListener('input', function() {
+                document.getElementById('magnitudeMinValue').textContent = this.value;
+                if (parseFloat(this.value) > parseFloat(magnitudeMaxSlider.value)) {
+                    magnitudeMaxSlider.value = this.value;
+                    document.getElementById('magnitudeMaxValue').textContent = this.value;
+                }
+            });
+            
+            magnitudeMaxSlider.addEventListener('input', function() {
+                document.getElementById('magnitudeMaxValue').textContent = this.value;
+                if (parseFloat(this.value) < parseFloat(magnitudeMinSlider.value)) {
+                    magnitudeMinSlider.value = this.value;
+                    document.getElementById('magnitudeMinValue').textContent = this.value;
+                }
+            });
+            
+            distanceMinSlider.addEventListener('input', function() {
+                document.getElementById('distanceMinValue').textContent = this.value;
+                if (parseFloat(this.value) > parseFloat(distanceMaxSlider.value)) {
+                    distanceMaxSlider.value = this.value;
+                    document.getElementById('distanceMaxValue').textContent = this.value;
+                }
+            });
+            
+            distanceMaxSlider.addEventListener('input', function() {
+                document.getElementById('distanceMaxValue').textContent = this.value;
+                if (parseFloat(this.value) < parseFloat(distanceMinSlider.value)) {
+                    distanceMinSlider.value = this.value;
+                    document.getElementById('distanceMinValue').textContent = this.value;
+                }
+            });
+            
+            // Apply filters button
+            applyButton.addEventListener('click', function() {
+                // Get current filter values
+                starFilters.magnitudeMin = parseFloat(magnitudeMinSlider.value);
+                starFilters.magnitudeMax = parseFloat(magnitudeMaxSlider.value);
+                starFilters.distanceMin = parseFloat(distanceMinSlider.value);
+                starFilters.distanceMax = parseFloat(distanceMaxSlider.value);
+                
+                // Get selected spectral types
+                starFilters.spectralTypes = [];
+                spectralTypeCheckboxes.forEach(checkbox => {
+                    if (checkbox.checked) {
+                        starFilters.spectralTypes.push(checkbox.id.replace('type', ''));
+                    }
+                });
+                
+                // Get bookmarked filter
+                starFilters.showOnlyBookmarked = showBookmarkedCheckbox.checked;
+                
+                // Apply filters
+                applyStarFilters();
+            });
+            
+            // Reset filters button
+            resetButton.addEventListener('click', function() {
+                // Reset sliders
+                magnitudeMinSlider.value = -10;
+                magnitudeMaxSlider.value = 20;
+                distanceMinSlider.value = 0;
+                distanceMaxSlider.value = 1000;
+                
+                // Update displays
+                document.getElementById('magnitudeMinValue').textContent = '-10';
+                document.getElementById('magnitudeMaxValue').textContent = '20';
+                document.getElementById('distanceMinValue').textContent = '0';
+                document.getElementById('distanceMaxValue').textContent = '1000';
+                
+                // Reset checkboxes
+                spectralTypeCheckboxes.forEach(checkbox => {
+                    checkbox.checked = true;
+                });
+                showBookmarkedCheckbox.checked = false;
+                
+                // Reset filter values
+                starFilters = {
+                    magnitudeMin: -10,
+                    magnitudeMax: 20,
+                    distanceMin: 0,
+                    distanceMax: 1000,
+                    spectralTypes: ['O', 'B', 'A', 'F', 'G', 'K', 'M'],
+                    showOnlyBookmarked: false
+                };
+                
+                // Apply reset filters
+                applyStarFilters();
+            });
+            
+            // Toggle filter panel
+            filterToggle.addEventListener('click', function() {
+                const filterPanel = document.getElementById('filterPanel');
+                const icon = filterToggle.querySelector('i');
+                
+                if (filterPanel.classList.contains('filter-collapsed')) {
+                    filterPanel.classList.remove('filter-collapsed');
+                    icon.setAttribute('data-feather', 'chevrons-left');
+                } else {
+                    filterPanel.classList.add('filter-collapsed');
+                    icon.setAttribute('data-feather', 'chevrons-right');
+                }
+                
+                feather.replace();
+            });
+        }
+        
+        // Apply filters to stars
+        function applyStarFilters() {
+            // Reset visibility
+            visibleStars = [];
+            
+            // Apply filters to each star
+            stars.forEach((star, index) => {
+                // Check if star passes all filters
+                const passesMagnitudeFilter =
+                    star.magnitude >= starFilters.magnitudeMin &&
+                    star.magnitude <= starFilters.magnitudeMax;
+                
+                const passesDistanceFilter =
+                    star.distance >= starFilters.distanceMin &&
+                    star.distance <= starFilters.distanceMax;
+                
+                const passesSpectralFilter =
+                    starFilters.spectralTypes.includes(star.spectralType);
+                
+                const passesBookmarkFilter =
+                    !starFilters.showOnlyBookmarked || star.isBookmarked;
+                
+                // If star passes all filters, make it visible
+                if (passesMagnitudeFilter && passesDistanceFilter &&
+                    passesSpectralFilter && passesBookmarkFilter) {
+                    visibleStars.push(index);
+                }
+            });
+            
+            // Update star visibility
+            updateStarVisibility();
+            
+            // Update filter count
+            document.getElementById('filterCount').textContent =
+                `Showing ${visibleStars.length} of ${stars.length} stars`;
+        }
+        
+        // Update star visibility based on filters
+        function updateStarVisibility() {
+            if (!starPoints || !starPoints.geometry) return;
+            
+            // Get size attribute
+            const sizeAttribute = starPoints.geometry.attributes.size;
+            
+            // Hide all stars first by setting size to 0
+            for (let i = 0; i < stars.length; i++) {
+                sizeAttribute.array[i] = 0;
+            }
+            
+            // Show only visible stars
+            visibleStars.forEach(index => {
+                sizeAttribute.array[index] = originalStarSizes[index];
+            });
+            
+            // Mark the attribute as needing update
+            sizeAttribute.needsUpdate = true;
+        }
+        
+        // Load bookmarks after stars are loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                loadBookmarks();
+                initMiniMap(); // Initialize mini-map after stars are loaded
+                initFilters(); // Initialize filters
+                
+                // Set all stars as visible initially
+                visibleStars = stars.map((_, index) => index);
+            }, 2000); // Give time for stars to load
+        });
     </script>
 </body>
 </html>
