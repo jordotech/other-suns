@@ -36,6 +36,23 @@
     return [...stars.values()];
   };
 
+  // Rough temperature of each spectral class, used only for a dot's colour.
+  const CLASS_TEMP = { O: 30000, B: 15000, A: 8800, F: 6800, G: 5600, K: 4500, M: 3200 };
+
+  // The bright-star catalog's stars that are not already in the list of planet hosts.
+  O.otherStars = function (hosts, csv) {
+    const [, ...lines] = csv.trim().split(/\r?\n/);
+    const near = (a, ra, dec) => Math.abs(a.dec - dec) < 0.02 && Math.abs(a.ra - ra) * Math.cos(dec * RAD) < 0.02;
+    return lines.flatMap(line => {
+      const [name, ra, dec, distance, spectral] = fields(line);
+      if (hosts.some(h => near(h, Number(ra), Number(dec)))) return [];
+      return [{
+        name, ra: Number(ra), dec: Number(dec), distance: distance ? Number(distance) : null, spectral,
+        teff: CLASS_TEMP[spectral.match(/[OBAFGKM]/)?.[0]] ?? 5500, radius: null, mass: null, planets: [],
+      }];
+    });
+  };
+
   // A shared view travels in the address as letters, digits and hyphens, the most an artifact link keeps.
   // Order: view-mode-numbers-star, then -pickN if a planet is highlighted. Numbers are in thousandths, "n" marks a negative one.
   const NUMBERS = ['yaw', 'pitch', 'dist', 'zoom', 'tilt', 'jd', 'speed', 'trueScale', 'width', 'height'];
@@ -96,6 +113,7 @@
 
   // true or false, or null when it cannot be told.
   O.hasZonePlanet = star => {
+    if (!star.planets.length) return false;
     const zone = O.zone(star);
     if (!zone) return null;
     const axes = star.planets.map(p => O.orbit(p, star.mass)?.axis);

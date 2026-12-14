@@ -40,6 +40,14 @@ This research has made use of the NASA Exoplanet Archive, which is operated by t
 - Galaxy distances are compressed and orbits enlarged, unless True scale is on.
 - Planets with no timing data get a made-up starting position, marked with a dashed orbit.
 
+## Stars without planets
+
+`Orrery/stars.csv` is built from the Yale Bright Star Catalog as packaged by [frostoven/BSC5P-JSON-XYZ](https://github.com/frostoven/BSC5P-JSON-XYZ), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced to name, position, distance and spectral type:
+
+```sh
+python3 -I tools/build-stars.py BSC5P-JSON-XYZ/catalogs Orrery/stars.csv
+```
+
 ## License
 
 The code is under the [MIT License](LICENSE). The planet data comes from the NASA Exoplanet Archive and is not covered by it.

@@ -184,3 +184,22 @@ test('a length reads in light years, or in AU when it is small', () => {
   assert.equal(O.lengthText(1 / 206265), '1 AU');
   assert.equal(O.lengthText(30 / 206265), '30 AU');
 });
+const catalog = [
+  'name,ra,dec,distance,spectral',
+  'Sirius,101.28716,-16.71612,2.64,A1V+DA',
+  'Host twin,10.001,20.001,30,G5III', // the same star as the host at 10, 20
+  'HD 9,200,-5,,K0III',
+].join('\n');
+
+test('catalog stars are added without planets, unless they already host some', () => {
+  const added = O.otherStars([{ ra: 10, dec: 20 }], catalog);
+  assert.deepEqual(added.map(s => s.name), ['Sirius', 'HD 9']);
+  assert.deepEqual(added[0].planets, []);
+  assert.equal(added[0].distance, 2.64);
+  assert.equal(added[1].distance, null);
+  assert.ok(added[0].teff > added[1].teff); // hot A is bluer than cool K
+});
+
+test('a star with no planets has none in its habitable zone', () => {
+  assert.equal(O.hasZonePlanet({ planets: [] }), false);
+});
