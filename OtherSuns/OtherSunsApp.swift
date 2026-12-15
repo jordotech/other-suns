@@ -29,7 +29,7 @@ struct OtherSunsApp: App {
         // the locked camera's distance, or how far from the Sun free roam starts; -scale compressed squeezes a locked
         // view once its flight is over.
         // -pose x,y,z,yaw,pitch starts free roam there: parsecs from the Sun and degrees, as `-debug` shows them.
-        var start = Sky.overview
+        var start = Camera.overview
         if dist > 0 { start.dist = dist }
         // Read from the raw arguments: UserDefaults drops a value that starts with a minus sign.
         let raw = ProcessInfo.processInfo.arguments, pose = raw.firstIndex(of: "-pose").flatMap { raw.dropFirst($0 + 1).first }

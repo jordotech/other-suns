@@ -4,7 +4,7 @@ import Foundation
 // lives here.
 
 /// How the galaxy is laid out.
-public enum Scale: String, Sendable {
+public enum Scale: String, Codable, Sendable {
     /// Real distances between stars and real orbit sizes. They span about nine powers of ten.
     case real
     /// Distances from the Sun square-rooted so near and far stars both show, and orbits hugely enlarged.

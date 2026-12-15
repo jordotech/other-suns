@@ -37,9 +37,6 @@ final class Sky {
         }
     }
 
-    /// Where free roam starts: outside the star cloud, looking at the Sun.
-    static let overview = Camera(yaw: 0.6, pitch: 0.35, dist: 70, target: .zero, scale: .real)
-
     let galaxy: Galaxy
     /// Where the viewer is, with the camera as it was last written down; `snapshot(at:)` adds drift and flight.
     private(set) var place: Place
@@ -60,7 +57,7 @@ final class Sky {
     /// its last step instead, since each step depends on where the eye has got to.
     private var pinchFrom: Double?
 
-    init(galaxy: Galaxy, from pose: Pose = overview.pose, now t: TimeInterval) {
+    init(galaxy: Galaxy, from pose: Pose = Camera.overview.pose, now t: TimeInterval) {
         self.galaxy = galaxy
         place = .roam(pose)
         clock = Clock(jd: Date(timeIntervalSinceReferenceDate: t).timeIntervalSince1970 / 86400 + 2440587.5, since: t)
@@ -178,7 +175,7 @@ final class Sky {
         flight = nil
         idleSince = t
         guard let at = galaxy.place(of: id, camera.scale) else {
-            place = .roam(camera.scale == .real ? camera.pose : Self.overview.pose) // a squeezed eye has no true place
+            place = .roam(camera.scale == .real ? camera.pose : Camera.overview.pose) // a squeezed eye has no true place
             return
         }
         camera.target = at

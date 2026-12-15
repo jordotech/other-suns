@@ -59,6 +59,9 @@ public struct Camera: Sendable, Equatable {
         self.yaw = yaw; self.pitch = pitch; self.dist = dist; self.target = target; self.scale = scale
     }
 
+    /// Where free roam starts: outside the star cloud, looking at the Sun.
+    public static let overview = Camera(yaw: 0.6, pitch: 0.35, dist: 70, target: .zero, scale: .real)
+
     /// The true-scale camera that sees what `pose` sees, circling the point `dist` ahead of the eye.
     public init(_ pose: Pose, dist: Double) {
         self.init(yaw: pose.yaw, pitch: pose.pitch, dist: dist, target: pose.position + pose.forward * dist, scale: .real)
