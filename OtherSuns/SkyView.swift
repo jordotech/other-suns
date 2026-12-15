@@ -35,6 +35,8 @@ struct SkyView: View {
                 .gesture(drag(viewport).simultaneously(with: pinch))
                 .accessibilityLabel("Star map")
                 .accessibilityHint(hint)
+                // Under the buttons and bars, so it never takes their taps.
+                if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
                 VStack(alignment: .leading, spacing: 8) {
                     Chrome(sky: sky)
                     if Self.debug { PoseReadout(sky: sky) }
@@ -64,6 +66,14 @@ struct SkyView: View {
             case .about: AboutSheet(sky: sky).presentationBackground(Theme.surface)
             case .saved: SavedSheet(sky: sky).presentationBackground(Theme.surface)
             }
+        }
+    }
+
+    /// Something the heart can keep: the star the view is locked on, or a planet picked in a system.
+    private var picked: Bool {
+        switch sky.place {
+        case .locked, .system(_, .some, _): true
+        case .roam, .system(_, nil, _): false
         }
     }
 
@@ -283,9 +293,15 @@ private struct RoundButton: View {
 final class FrameMeter {
     private let seconds: Double
     private var start: CFTimeInterval?, last: CFTimeInterval?
-    private var intervals: [Double] = [], work: [Double] = [], drawn: [Int] = []
+    private var intervals: [Double] = [], work: [Double] = [], drawn: [Int] = [], heart: [Double] = []
 
     init(seconds: Double) { self.seconds = seconds }
+
+    /// The heart's own canvas, which the sky's draw call work leaves out.
+    func record(heart w: Double) {
+        guard let start, CACurrentMediaTime() >= start else { return }
+        heart.append(w)
+    }
 
     func record(work w: Double, drawn d: Int) {
         let now = CACurrentMediaTime()
@@ -306,6 +322,7 @@ final class FrameMeter {
                 BENCH frames \(intervals.count) over \(seconds) s, stars drawn per frame median \(drawn.sorted()[drawn.count / 2])
                 BENCH frame interval: \(ms(intervals)), late (>25 ms) \(intervals.filter { $0 > 0.025 }.count)
                 BENCH draw call work: \(ms(work))
+                \(heart.isEmpty ? "BENCH no heart on screen" : "BENCH heart draw work: \(ms(heart)) over \(heart.count) draws")
 
                 """.utf8))
         }

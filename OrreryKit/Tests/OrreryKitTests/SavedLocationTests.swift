@@ -38,6 +38,24 @@ func temporaryFile() -> URL { FileManager.default.temporaryDirectory.appending(p
     }
 }
 
+// The heart sits beside what is picked: the star the locked view circles, or the planet picked in a system.
+
+@Test(arguments: scales) func theLockedViewsStarIsPickedWhereItIsDrawn(_ scale: Scale) throws {
+    let pick = try #require(small.selection(snap(.locked("Host", circling(scale))), phone))
+    #expect(pick.object == .star("Host") && gap(pick.at, screen(host, circling(scale))) < 1e-9)
+}
+
+@Test func aPickedPlanetIsPickedWhereItsDotIs() throws {
+    let s = snap(.system("Host", planet: "Host b", camera: overview(.real)))
+    let pick = try #require(small.selection(s, phone)), dot = try #require(small.system(s, phone)?.marks.first)
+    #expect(pick.object == .planet("Host b", star: "Host") && pick.at == dot.at)
+}
+
+@Test func nothingIsPickedInFreeRoamOrInASystemWithNoPlanetPicked() {
+    #expect(small.selection(snap(.roam(overview(.real).pose)), phone) == nil)
+    #expect(small.selection(snap(.system("Host", planet: nil, camera: overview(.real))), phone) == nil)
+}
+
 // Resolving: a saved view becomes a place in today's catalog again, or nothing if the catalog has lost it.
 
 @Test(arguments: scales) func aSavedStarResolvesToTheLockedViewItWasSavedFrom(_ scale: Scale) throws {

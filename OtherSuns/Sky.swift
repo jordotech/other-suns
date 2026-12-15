@@ -204,6 +204,12 @@ final class Sky {
         fly(to: id, at: t)
     }
 
+    /// The heart: keep the picked star or planet with where the viewer is now, or forget it.
+    func toggleSaved(at t: TimeInterval) {
+        guard let here = SavedLocation(snapshot(at: t), created: Date(timeIntervalSinceReferenceDate: t)) else { return }
+        favorites.toggle(here)
+    }
+
     func togglePlay(at t: TimeInterval) { clock.set(playing: !clock.playing, at: t) }
     func setSpeed(_ speed: Double, at t: TimeInterval) { clock.set(speed: speed, at: t) }
 
