@@ -96,6 +96,18 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
   #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:52px;box-sizing:border-box;gap:6px;padding:8px;background:#0e1524;border-top:1px solid var(--line)}
   #dock button{flex:1}
 }
+/* SPIKE: add ?retro to the address. One bit, paper and ink, chunky pixels. Own drawing, no borrowed assets. */
+.retro body{background:#f4f1e8}
+.retro canvas{filter:grayscale(1) brightness(1.9) contrast(4) invert(1) sepia(.18);image-rendering:pixelated}
+.retro{--ink:#111;--dim:#111;--line:#111;--panel:#fffdf5;--brass:#111;--void:#fffdf5;--body:Geneva,Verdana,sans-serif;--display:Chicago,"Charcoal",Geneva,sans-serif}
+.retro .panel{border:2px solid #111;border-radius:0;box-shadow:3px 3px 0 #111}
+.retro button,.retro input,.retro select{border-radius:5px!important;background:#fffdf5!important;color:#111;border:2px solid #111!important}
+.retro button[aria-pressed="true"],.retro button:hover{background:#111!important;color:#fffdf5}
+.retro .panel>header{border-radius:0;border-bottom:2px solid #111;background:repeating-linear-gradient(#111 0 1px,#fffdf5 1px 4px)}
+.retro .panel>header h1,.retro .panel>header h2{background:#fffdf5;padding:0 8px;font-size:15px;font-weight:700}
+.retro .panel.mini>header{background:none}
+.retro #dock{background:#fffdf5;border-top:2px solid #111}
+.retro #legend i{background:#111!important}
 </style>
 </head>
 <body>
@@ -211,6 +223,8 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
 <script>
 const $ = id => document.getElementById(id);
 const cv = $('sky'), g = cv.getContext('2d');
+const retro = new URLSearchParams(location.search).has('retro');
+document.documentElement.classList.toggle('retro', retro);
 const TAU = Math.PI * 2;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Every panel can shrink away. On a wide screen it leaves one button; on a phone it has a tab in the dock.
@@ -287,7 +301,8 @@ function glow(teff) {
   }
   return glows.get(key);
 }
-const sprite = (teff, x, y, size) => g.drawImage(glow(teff), x - size / 2, y - size / 2, size, size);
+const sprite = (teff, x, y, size) => retro ? dot(x, y, Math.max(1.5, size / 9), '#fff')
+  : g.drawImage(glow(teff), x - size / 2, y - size / 2, size, size);
 function dot(x, y, r, color) { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
 function label(text, x, y, color = '#e8ecf5') { g.fillStyle = color; g.font = '12px "IBM Plex Mono", monospace'; g.fillText(text, x, y); }
 
@@ -802,7 +817,7 @@ $('zoomBar').oninput = e => {
 };
 
 function resize() {
-  const d = devicePixelRatio || 1;
+  const d = retro ? 0.6 : devicePixelRatio || 1;
   W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
 }
 addEventListener('resize', resize);
