@@ -127,3 +127,19 @@ func spread(_ eye: Pose, _ ratio: Double, in galaxy: Galaxy = pair) -> Pose {
     #expect(small.tap(at: [20, 820], s, phone) == .nothing)
     #expect(small.focus(s, phone) == nil)
 }
+// The -pose launch argument and the debug readout share one form, so a screenshot's readout reopens that view.
+
+@Test func aPoseReadOutParsesBackToTheSameView() throws {
+    for eye in eyes + [Camera(yaw: 0.6, pitch: 0.35, dist: Scale.real.arrival(at: star("TRAPPIST-1"))!,
+                              target: galaxy.place(of: "TRAPPIST-1", .real)!, scale: .real).pose] {
+        let back = try #require(Pose(argument: eye.argument), "\(eye.argument)")
+        let star = eye.position + eye.forward * 1e-7 + [1e-8, 0, 0] // a planet's distance off, a little to the side
+        #expect(gap(try #require(onScreen(star, back)), try #require(onScreen(star, eye))) < 0.5, "\(eye.argument)")
+    }
+}
+
+@Test func aPoseIsParsecsFromTheSunAndDegrees() throws {
+    let pose = try #require(Pose(argument: "-30,60,90,180,-45"))
+    #expect(gap(pose.position, [-1, 2, 3]) < 1e-12 && close(pose.yaw, .pi) && close(pose.pitch, -.pi / 4))
+    #expect(Pose(argument: "1,2,3") == nil && Pose(argument: "1,2,x,4,5,6") == nil)
+}

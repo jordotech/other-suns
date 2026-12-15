@@ -56,6 +56,8 @@ final class Sky {
     private var idleSince: TimeInterval
     private var tilt = 0.0
     private var zoom = 1.0
+    /// What a pinch started from: the locked camera's distance or the system's zoom. In free roam, the magnification of
+    /// its last step instead, since each step depends on where the eye has got to.
     private var pinchFrom: Double?
 
     init(galaxy: Galaxy, from pose: Pose = overview.pose, now t: TimeInterval) {
@@ -79,10 +81,11 @@ final class Sky {
 
     // MARK: Intents
 
-    func drag(dx: Double, dy: Double, at t: TimeInterval) {
+    /// A drag of dx, dy points on a screen whose shorter side is `side`.
+    func drag(dx: Double, dy: Double, side: Double, at t: TimeInterval) {
         settle(t)
         switch place {
-        case .roam: break
+        case .roam(let pose): place = .roam(pose.turned(dx: dx, dy: dy, side: side))
         case .locked(let id, var camera):
             camera.yaw += dx * 0.005
             camera.pitch = max(-1.5, min(1.5, camera.pitch + dy * 0.005))
@@ -96,7 +99,9 @@ final class Sky {
     func pinch(_ scale: Double, at t: TimeInterval) {
         settle(t)
         switch place {
-        case .roam: break
+        case .roam(let pose):
+            place = .roam(galaxy.walked(pose, by: scale / (pinchFrom ?? 1)))
+            pinchFrom = scale
         case .locked(let id, var camera):
             if pinchFrom == nil { pinchFrom = camera.dist; flight?.toDist = nil }
             camera.dist = clamped(pinchFrom! / pow(scale, camera.scale.zoomSpeed), camera.scale)

@@ -33,6 +33,19 @@ public struct Pose: Sendable, Equatable {
         let focal = side * 0.95
         return Pose(position: position, yaw: yaw - dx / focal, pitch: max(-1.5, min(1.5, pitch + dy / focal)))
     }
+
+    /// "x,y,z,yaw,pitch": parsecs from the Sun and degrees, as the `-pose` launch argument takes it.
+    public init?(argument: String) {
+        let parts = argument.split(separator: ",", omittingEmptySubsequences: false)
+        let n = parts.compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard parts.count == 5, n.count == 5 else { return nil }
+        self.init(position: SIMD3(n[0], n[1], n[2]) / Scale.parsecs, yaw: n[3] * .pi / 180, pitch: n[4] * .pi / 180)
+    }
+
+    public var argument: String {
+        let p = position * Scale.parsecs, deg = 180 / Double.pi
+        return String(format: "%.15g,%.15g,%.15g,%.10g,%.10g", p.x, p.y, p.z, yaw * deg, pitch * deg)
+    }
 }
 
 /// The galaxy camera of index.html, which the locked view uses: it circles `target` at `dist`, turned by yaw and tilted

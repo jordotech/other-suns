@@ -5,6 +5,8 @@ import SwiftUI
 /// The whole screen: the sky, three round buttons over it, and at most one sheet.
 struct SkyView: View {
     static let factsHeight = 170.0
+    /// `-debug` shows where the eye is, in the form `-pose` takes.
+    static let debug = UserDefaults.standard.bool(forKey: "debug")
 
     @Bindable var sky: Sky
     var meter: FrameMeter?
@@ -30,8 +32,11 @@ struct SkyView: View {
                 .ignoresSafeArea()
                 .gesture(drag(viewport).simultaneously(with: pinch))
                 .accessibilityLabel("Star map")
-                .accessibilityHint("Drag to turn, pinch to zoom, tap a star to fly to it.")
-                Chrome(sky: sky)
+                .accessibilityHint(hint)
+                VStack(alignment: .leading, spacing: 8) {
+                    Chrome(sky: sky)
+                    if Self.debug { PoseReadout(sky: sky) }
+                }
                 if case .locked = sky.place {
                     ZoomBar(sky: sky, viewport: viewport).frame(maxHeight: .infinity, alignment: .bottom)
                 }
@@ -53,7 +58,12 @@ struct SkyView: View {
         }
     }
 
-    /// One finger turns the galaxy or tilts a system; a touch that barely moves is a tap.
+    private var hint: String {
+        if case .roam = sky.place { return "Drag to look around, spread to move forward, pinch to move back, tap a star to fly to it." }
+        return "Drag to turn, pinch to zoom, tap a star to fly to it."
+    }
+
+    /// One finger turns the view or tilts a system; a touch that barely moves is a tap.
     private func drag(_ viewport: Viewport) -> some Gesture {
         // Window space, like the full-screen canvas; local space starts below the top safe area.
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
@@ -61,7 +71,7 @@ struct SkyView: View {
                 let dx = value.translation.width - lastDrag.width, dy = value.translation.height - lastDrag.height
                 lastDrag = value.translation
                 moved += abs(dx) + abs(dy)
-                if !pinching { sky.drag(dx: dx, dy: dy, at: Date.timeIntervalSinceReferenceDate) }
+                if !pinching { sky.drag(dx: dx, dy: dy, side: min(viewport.width, viewport.height), at: Date.timeIntervalSinceReferenceDate) }
             }
             .onEnded { value in
                 if moved < 12 { sky.tap(at: SIMD2(value.location.x, value.location.y), in: viewport, at: Date.timeIntervalSinceReferenceDate) }
@@ -98,6 +108,22 @@ private struct Chrome: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
+    }
+}
+
+/// For `-debug`: the eye's place and facing, as `-pose` takes them, so a screenshot says where it was taken.
+private struct PoseReadout: View {
+    let sky: Sky
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let place = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate).place
+            Text(place.eye.map { "-pose \($0.pose.argument)" } ?? "")
+                .font(.caption.monospaced())
+                .foregroundStyle(Theme.dim)
+                .accessibilityIdentifier("pose")
+                .padding(.horizontal, 16)
+        }
     }
 }
 

@@ -21,7 +21,7 @@ public enum Place: Equatable, Sendable {
     }
 
     /// The eye the galaxy is drawn from, and how near it draws; nil inside a system.
-    var eye: (pose: Pose, near: Double)? {
+    public var eye: (pose: Pose, near: Double)? {
         switch self {
         case .roam(let pose): (pose, Pose.near)
         case .locked(_, let camera): (camera.pose, camera.scale.near(camera.dist))
