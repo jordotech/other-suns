@@ -121,7 +121,18 @@ struct SavedSheet: View {
         let saves = sky.favorites.found(in: sky.galaxy)
         NavigationStack {
             List(saves, id: \.object) { save in
-                Text(save.name).foregroundStyle(Theme.ink).listRowBackground(Color.clear)
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(save.name).foregroundStyle(Theme.ink)
+                        Text(detail(save)).font(.subheadline).foregroundStyle(Theme.dim)
+                    }
+                    HStack(spacing: 10) {
+                        pill("Fly to", for: save, filled: true) { sky.go(to: save, at: Date.timeIntervalSinceReferenceDate) }
+                        pill("Remove", for: save, filled: false) { sky.forget(save.object) }
+                    }
+                }
+                .padding(.vertical, 6)
+                .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -135,6 +146,27 @@ struct SavedSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { sky.overlay = nil } }
         }
+    }
+
+    /// How far it is, and for a planet, which star it circles.
+    private func detail(_ save: SavedLocation) -> String {
+        guard let star = sky.galaxy.star(save.star) else { return "" }
+        if case .planet = save.view { return "\(star.name) · \(Facts.away(star))" }
+        return Facts.away(star)
+    }
+
+    /// Both buttons stay in sight, so neither hides behind a swipe. Borderless, so a tap on the row presses neither.
+    private func pill(_ title: String, for save: SavedLocation, filled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .foregroundStyle(filled ? Theme.void : Theme.ink)
+                .background(filled ? Theme.pink : Theme.button, in: Capsule())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("\(title) \(save.name)")
     }
 }
 

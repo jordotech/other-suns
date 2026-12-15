@@ -19,6 +19,11 @@ final class Sky {
         let fromDist: Double
         /// nil once the viewer pinches: their zoom wins.
         var toDist: Double?
+        /// Yaw and pitch at the start and the end, for a flight to a saved view. nil once the viewer drags: their turn wins.
+        var turn: (from: SIMD2<Double>, to: SIMD2<Double>)?
+        /// Where the viewer is put once the flight is over, when flying cannot get there: a saved planet's system, or a
+        /// saved view at the other scale.
+        var landing: SavedLocation?
     }
 
     /// Julian date, running at 10^speed days a second while playing.
@@ -87,6 +92,7 @@ final class Sky {
         switch place {
         case .roam(let pose): place = .roam(pose.turned(dx: dx, dy: dy, side: side))
         case .locked(let id, var camera):
+            flight?.turn = nil
             camera.yaw += dx * 0.005
             camera.pitch = max(-1.5, min(1.5, camera.pitch + dy * 0.005))
             place = .locked(id, camera)
@@ -204,6 +210,27 @@ final class Sky {
         fly(to: id, at: t)
     }
 
+    /// From the saved list: fly to the star as Search does, turning and zooming to the saved camera on the way. A saved
+    /// planet's system, or a view at the other scale, is put in place as the flight lands.
+    func go(to saved: SavedLocation, at t: TimeInterval) {
+        guard let there = saved.place(in: galaxy) else { return }
+        visit(saved.star, at: t)
+        guard let start = flight?.start, case .locked(_, let camera) = place else { return land(saved) }
+        if case .locked(_, let goal) = there, goal.scale == camera.scale {
+            flight?.toDist = goal.dist
+            flight?.turn = (SIMD2(camera.yaw, camera.pitch), SIMD2(camera.yaw + remainder(goal.yaw - camera.yaw, 2 * .pi), goal.pitch))
+        } else {
+            flight?.landing = saved
+            let wait = reduceMotion ? 0 : Flight.duration
+            Task { [weak self] in // land even if nothing is touched, unless another trip has begun
+                try? await Task.sleep(for: .seconds(wait))
+                if let self, flight?.start == start { settle(Date.timeIntervalSinceReferenceDate) }
+            }
+        }
+    }
+
+    func forget(_ object: SavedLocation.Object) { favorites.remove(object) }
+
     /// The heart: keep the picked star or planet with where the viewer is now, or forget it.
     func toggleSaved(at t: TimeInterval) {
         guard let here = SavedLocation(snapshot(at: t), created: Date(timeIntervalSinceReferenceDate: t)) else { return }
@@ -217,16 +244,29 @@ final class Sky {
 
     private func progress(_ f: Flight, _ t: TimeInterval) -> Double { reduceMotion ? 1 : (t - f.start) / Flight.duration }
 
-    /// The place at time t: a locked view drifts round its star and follows its flight.
+    /// The place at time t: a locked view follows its flight and drifts round its star.
     private func place(at t: TimeInterval) -> Place {
         guard case .locked(let id, var c) = place else { return place }
-        if !reduceMotion { c.yaw += max(0, t - idleSince - driftDelay) * driftRate }
         if let f = flight {
-            let pose = flightPose(from: f.from, to: f.goal, fromDist: f.fromDist, toDist: f.toDist ?? c.dist, done: progress(f, t), scale: c.scale)
+            let done = progress(f, t)
+            let pose = flightPose(from: f.from, to: f.goal, fromDist: f.fromDist, toDist: f.toDist ?? c.dist, done: done, scale: c.scale)
             c.target = pose.target
             if f.toDist != nil { c.dist = pose.dist } // once the viewer zooms, the distance is theirs
+            if let turn = f.turn {
+                let angles = turn.from + (turn.to - turn.from) * glide(done)
+                c.yaw = angles.x
+                c.pitch = angles.y
+            }
         }
+        if !reduceMotion { c.yaw += max(0, t - idleSince - driftDelay) * driftRate }
         return .locked(id, c)
+    }
+
+    /// Puts the viewer exactly at a saved place, with a system's tilt and zoom.
+    private func land(_ saved: SavedLocation) {
+        guard let landing = saved.place(in: galaxy) else { return }
+        place = landing
+        if case .planet(_, _, let tilt, let zoom) = saved.view { self.tilt = tilt; self.zoom = zoom }
     }
 
     /// The galaxy camera now: the locked view's, or in free roam one circling the point ahead of the eye as far off as
@@ -253,7 +293,10 @@ final class Sky {
     private func settle(_ t: TimeInterval) {
         place = place(at: t)
         idleSince = t
-        if let f = flight, progress(f, t) >= 1 { flight = nil }
+        if let f = flight, progress(f, t) >= 1 {
+            flight = nil
+            if let landing = f.landing { land(landing) }
+        }
     }
 
     /// A speed that takes the innermost planet round in about four seconds.
