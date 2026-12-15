@@ -6,3 +6,14 @@ BSC5P-JSON-XYZ/
 .build/
 .swiftpm/
 build/
+
+# Local App Store Connect credentials
+.env
+private_keys/
+*.p8
+
+# Archive / IPA outputs
+*.xcarchive
+*.ipa
+
+__pycache__/
