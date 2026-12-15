@@ -1,0 +1,52 @@
+import Foundation
+
+// Port of index.html's trueScale switch and of O.lengthText in orbit.js. Every rule that differs between the two scales
+// lives here.
+
+/// How the galaxy is laid out.
+public enum Scale: String, Sendable {
+    /// Real distances between stars and real orbit sizes. They span about nine powers of ten.
+    case real
+    /// Distances from the Sun square-rooted so near and far stars both show, and orbits hugely enlarged.
+    case compressed
+
+    /// Parsecs per galaxy unit at true scale.
+    static let parsecs = 30.0
+    /// One Earth-Sun distance in galaxy units at true scale.
+    static let au = 1 / 206265 / parsecs
+
+    /// Galaxy camera distances the viewer can zoom between.
+    public var zoomRange: ClosedRange<Double> { self == .real ? 1e-9...2000 : 1.5...300 }
+
+    /// Power a pinch's ratio is raised to: true scale has nine powers of ten to cross, so it zooms three times as far.
+    public var zoomSpeed: Double { self == .real ? 3 : 1 }
+
+    /// Points nearer the camera than this are not drawn. At true scale the camera gets far closer than one unit.
+    func near(_ dist: Double) -> Double { self == .real ? dist * 0.05 : 0.2 }
+
+    /// Camera distance from a star on arriving there, where its widest orbit spans 60% of the screen's shorter side.
+    /// Compressed scale warps every system to the same size, so one distance fits them all. At true scale a star with
+    /// no known orbit size has nothing to fit: nil, and the camera keeps its distance.
+    public func arrival(at star: Star) -> Double? {
+        guard self == .real else { return 8 }
+        return star.reach.map { $0 * Self.au * 0.95 / 0.3 }
+    }
+
+    /// The zoom ruler's words for a bar `bar` points long, measured at the camera's target. `side` is the screen's
+    /// shorter side. Compressed distances are square roots of the real ones, so a bar only has one meaning from the Sun.
+    public func ruler(bar: Double, dist: Double, side: Double, orbitsShown: Bool) -> (from: String, length: String, note: String) {
+        let units = bar * dist / (side * 0.95)
+        if self == .real { return ("1 inch ≈", lengthText(parsecs: units * Self.parsecs), "") }
+        return ("First inch from the Sun ≈", lengthText(parsecs: units * units),
+                orbitsShown ? "Orbits are not to scale." : "Farther out, each inch covers more.")
+    }
+}
+
+/// A length as two significant figures of light years, or of AU when it is under a tenth of a light year.
+public func lengthText(parsecs: Double) -> String {
+    let years = parsecs * 3.26156, small = years < 0.1
+    // %.1e rounds the binary value to two figures, as JavaScript's toPrecision(2) does.
+    let value = Double(String(format: "%.1e", small ? parsecs * 206265 : years))!
+    return value.formatted(.number.precision(.significantDigits(1...2)).locale(Locale(identifier: "en_US")))
+        + (small ? " AU" : " light years")
+}

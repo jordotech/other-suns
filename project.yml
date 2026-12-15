@@ -1,0 +1,57 @@
+name: OtherSuns
+options:
+  bundleIdPrefix: com.jordotech
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  OrreryKit:
+    path: OrreryKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    # just release rewrites these two lines after each upload; keep them here at this indent.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: WJQ29B32ZT
+targets:
+  OtherSuns:
+    type: application
+    platform: iOS
+    sources:
+      - path: OtherSuns
+      # The web app's data, used in place: no copies to drift.
+      - path: Orrery/planets.csv
+        buildPhase: resources
+      - path: Orrery/stars.csv
+        buildPhase: resources
+    dependencies:
+      - package: OrreryKit
+    scheme:
+      testTargets: [OtherSunsUITests]
+    settings:
+      base:
+        PRODUCT_NAME: Other Suns
+        PRODUCT_BUNDLE_IDENTIFIER: com.jordotech.othersuns
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: OtherSuns/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Other Suns
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  OtherSunsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [OtherSunsUITests]
+    dependencies:
+      - target: OtherSuns
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jordotech.othersuns.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"

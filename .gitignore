@@ -1,2 +1,19 @@
 BSC5P-JSON-XYZ/
 .DS_Store
+
+# xcodegen writes this from project.yml
+*.xcodeproj/
+.build/
+.swiftpm/
+build/
+
+# Local App Store Connect credentials
+.env
+private_keys/
+*.p8
+
+# Archive / IPA outputs
+*.xcarchive
+*.ipa
+
+__pycache__/
