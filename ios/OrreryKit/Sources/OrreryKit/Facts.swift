@@ -1,0 +1,95 @@
+import Foundation
+
+/// A few plain sentences about a star or a planet, for people who want to feel the distances rather than study them.
+public enum Facts {
+    public static func of(_ s: Star, year: Int) -> [String] {
+        var lines: [String] = []
+        if s.distance == 0 {
+            lines.append("Home. Its light reaches Earth in about eight minutes.")
+        } else if let d = s.distance {
+            let ly = d * 3.26156
+            lines.append("\(rough(ly)) light years away. \(lightLeft(lightYears: ly, year: year))")
+            if let kind = kind(of: s) { lines.append(kind) }
+        } else {
+            lines.append("Its distance has not been measured.")
+        }
+        let n = s.planets.count
+        guard n > 0 else { return lines + ["No planets are known here."] }
+        var count = "\(n) known planet\(n == 1 ? "" : "s")."
+        if let zone = s.zone {
+            let warm = s.orbits.filter { zone.contains($0.orbit.axis) }.count
+            if warm > 0 { count += " \(warm) orbit\(warm == 1 ? "s" : "") where water could be liquid." }
+        }
+        return lines + [count]
+    }
+
+    public static func of(_ p: Planet, around s: Star) -> [String] {
+        var lines: [String] = []
+        let orbit = Orbit(p, starMass: s.mass)
+        if let o = orbit {
+            lines.append("A year there lasts \(p.period == nil ? "about " : "")\(duration(days: o.period)).")
+            let a = o.axis
+            lines.append(a < 0.8 ? "\(rough(1 / a)) times closer to its star than Earth is to the Sun."
+                : a <= 1.25 ? "About as far from its star as Earth is from the Sun."
+                : "\(rough(a)) times as far from its star as Earth is from the Sun.")
+        }
+        if let r = p.radius {
+            lines.append(r < 0.8 ? "\(Int((r * 100).rounded()))% as wide as Earth." : r <= 1.25 ? "About the size of Earth."
+                : "\(rough(r)) times as wide as Earth.")
+        }
+        if let k = p.temp {
+            let celsius = Int(((k - 273.15) / 10).rounded()) * 10
+            lines.append("Roughly \(celsius.formatted(english).replacingOccurrences(of: "-", with: "−")) °C.")
+        }
+        if let o = orbit, s.zone?.contains(o.axis) == true { lines.append("It orbits where water could be liquid.") }
+        if let method = p.method {
+            lines.append("Found\(p.year.map { " in \($0)," } ?? "") \(found[method] ?? "by " + method.lowercased()).")
+        }
+        if orbit?.phaseKnown == false { lines.append("Where it is along its orbit is a guess.") }
+        return lines
+    }
+
+    public static func lightLeft(lightYears ly: Double, year: Int) -> String {
+        if ly < 100 { return "Its light left in \(year - Int(ly.rounded()))." }
+        let left = Double(year) - ly
+        if left >= 100 { return "Its light left around \(Int((left / 10).rounded()) * 10)." }
+        return "Its light left about \(rough(ly)) years ago."
+    }
+
+    private static let english = IntegerFormatStyle<Int>.number.locale(Locale(identifier: "en_US"))
+
+    /// Two significant figures, grouped: 8.6, 41, 3,400.
+    private static func rough(_ x: Double) -> String {
+        x.formatted(.number.precision(.significantDigits(1...2)).locale(Locale(identifier: "en_US")))
+    }
+
+    private static func duration(days: Double) -> String {
+        if days < 2 { return "\(Int((days * 24).rounded())) hours" }
+        if days < 1000 { return days < 10 ? "\(rough(days)) days" : "\(Int(days.rounded())) days" }
+        let years = days / 365.25
+        return years < 10 ? "\(rough(years)) years" : "\(Int(years.rounded())) years"
+    }
+
+    private static func kind(of s: Star) -> String? {
+        guard let t = s.teff else { return nil }
+        let kind = t < 3900 ? "A cool red star" : t < 5300 ? "An orange star" : t < 6000 ? "A yellow star like the Sun"
+            : t < 7500 ? "A white star" : "A hot blue-white star"
+        guard let r = s.radius else { return kind + "." }
+        return kind + (r < 0.9 ? ", \(Int((r * 100).rounded()))% as wide as the Sun."
+            : r <= 1.1 ? ", about as wide as the Sun." : ", \(rough(r)) times as wide as the Sun.")
+    }
+
+    private static let found = [
+        "Radial Velocity": "by the wobble it gives its star",
+        "Transit": "as it dimmed its star's light",
+        "Imaging": "in a photograph",
+        "Microlensing": "by how it bent a distant star's light",
+        "Astrometry": "by the sway it gives its star",
+        "Transit Timing Variations": "by tiny shifts in its neighbours' timing",
+        "Eclipse Timing Variations": "by tiny shifts in its stars' eclipses",
+        "Pulsar Timing": "by tiny shifts in a pulsar's beat",
+        "Pulsation Timing Variations": "by tiny shifts in its star's pulse",
+        "Orbital Brightness Modulation": "by the light it reflects as it orbits",
+        "Disk Kinematics": "by the swirl it makes in a disk of gas",
+    ]
+}

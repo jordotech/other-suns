@@ -1,0 +1,85 @@
+import Testing
+@testable import OrreryKit
+
+// What the bottom sheet says, in plain words, for people who want to feel the distances rather than study them.
+
+@Test func nearLightLeftInAYearYouCanName() {
+    #expect(Facts.lightLeft(lightYears: 40.54, year: 2026) == "Its light left in 1985.")
+    #expect(Facts.lightLeft(lightYears: 4.24, year: 2026) == "Its light left in 2022.")
+}
+
+@Test func fartherLightLeftAroundARoundedYear() {
+    #expect(Facts.lightLeft(lightYears: 1500, year: 2026) == "Its light left around 530.")
+    #expect(Facts.lightLeft(lightYears: 110, year: 2026) == "Its light left around 1920.")
+}
+
+@Test func lightOlderThanTheCalendarIsCountedInYears() {
+    #expect(Facts.lightLeft(lightYears: 3_420, year: 2026) == "Its light left about 3,400 years ago.")
+}
+
+@Test func aStarReadsAsDistanceLightAgeKindAndPlanets() {
+    let trappist = Star(name: "TRAPPIST-1", distance: 12.4299, ra: 346.6, dec: -5.0, teff: 2566, radius: 0.12, mass: 0.09,
+                        spectral: nil, planets: [Planet(name: "TRAPPIST-1 e", period: 6.1, axis: 0.02925, temp: 250)])
+    #expect(Facts.of(trappist, year: 2026) == [
+        "41 light years away. Its light left in 1985.",
+        "A cool red star, 12% as wide as the Sun.",
+        "1 known planet. 1 orbits where water could be liquid.",
+    ])
+}
+
+@Test func aBrightStarWithoutPlanetsSaysNoneAreKnown() {
+    let sirius = Star(name: "Sirius", distance: 2.64, ra: 101.3, dec: -16.7, teff: 8800, radius: nil, mass: nil, spectral: "A1V+DA", planets: [])
+    #expect(Facts.of(sirius, year: 2026) == ["8.6 light years away. Its light left in 2017.", "A hot blue-white star.", "No planets are known here."])
+}
+
+@Test func theSunIsHome() {
+    #expect(Facts.of(Star.sun, year: 2026).first == "Home. Its light reaches Earth in about eight minutes.")
+}
+
+@Test func aPlanetReadsAsYearDistanceSizeWarmthAndDiscovery() {
+    let e = Planet(name: "TRAPPIST-1 e", period: 6.099, axis: 0.02925, transitTime: 2457660.38, radius: 0.92, temp: 250,
+                   year: 2017, method: "Transit")
+    let trappist = Star(name: "TRAPPIST-1", distance: 12.43, ra: 0, dec: 0, teff: 2566, radius: 0.12, mass: 0.09, spectral: nil, planets: [e])
+    #expect(Facts.of(e, around: trappist) == [
+        "A year there lasts 6.1 days.",
+        "34 times closer to its star than Earth is to the Sun.",
+        "About the size of Earth.",
+        "Roughly −20 °C.",
+        "It orbits where water could be liquid.",
+        "Found in 2017, as it dimmed its star's light.",
+    ])
+}
+
+@Test func aFastPlanetsYearIsInHoursAndAGuessedPlaceIsSaid() {
+    let b = Planet(name: "WASP-12 b", period: 1.0914, axis: 0.0234, radius: 22.0, temp: 2601, year: 2008, method: "Radial Velocity")
+    let wasp = Star(name: "WASP-12", distance: 427, ra: 0, dec: 0, teff: 6265, radius: 1.69, mass: 1.3, spectral: nil, planets: [b])
+    #expect(Facts.of(b, around: wasp) == [
+        "A year there lasts 26 hours.",
+        "43 times closer to its star than Earth is to the Sun.",
+        "22 times as wide as Earth.",
+        "Roughly 2,330 °C.",
+        "Found in 2008, by the wobble it gives its star.",
+        "Where it is along its orbit is a guess.",
+    ])
+}
+
+@Test func earthIsMeasuredInDaysAndOuterPlanetsInYears() {
+    #expect(Facts.of(Star.sun.planets[4], around: Star.sun).first == "A year there lasts 12 years.")
+    #expect(Facts.of(Star.sun.planets[2], around: Star.sun) == [
+        "A year there lasts 365 days.",
+        "About as far from its star as Earth is from the Sun.",
+        "About the size of Earth.",
+        "Roughly −20 °C.",
+        "It orbits where water could be liquid.",
+    ])
+}
+
+@Test func searchFindsStarsByTheirOwnOrTheirPlanetsNamesPrefixFirst() {
+    let star = { (name: String, planets: [String]) in
+        Star(name: name, distance: 1, ra: 0, dec: 0, teff: nil, radius: nil, mass: nil, spectral: nil, planets: planets.map { Planet(name: $0) })
+    }
+    let c = Catalog(stars: [star("HD 1", ["HD 1 b"]), star("Alpha Cen", []), star("Proxima Cen", ["Proxima Cen b"]), star("Cen X", [])])
+    #expect(c.search("cen").map(\.name) == ["Cen X", "Alpha Cen", "Proxima Cen"])
+    #expect(c.search("proxima cen b").map(\.name) == ["Proxima Cen"])
+    #expect(c.search("  ").isEmpty)
+}
