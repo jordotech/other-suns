@@ -205,4 +205,7 @@
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
     return Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy));
   }, Infinity);
+
+  // How strongly to show the orbits of a star the camera is passing: by its real distance, faded out before the near limit at 1.
+  O.flyby = (distance, depth) => Math.max(0, Math.min(1, 3 - distance, (depth - 1) * 2));
 })(typeof module === 'object' ? module.exports : (window.O = {}));

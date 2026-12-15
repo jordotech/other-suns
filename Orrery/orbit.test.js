@@ -231,3 +231,12 @@ test('a tap is measured to the orbit line itself, between its points too', () =>
   assert.equal(O.pathDistance(square, 5, 5), 5);
   assert.equal(O.pathDistance([[2, 2], [2, 2]], 5, 6), 5);
 });
+
+test('flying close past a star fades its orbits in, then out as the camera goes by', () => {
+  assert.equal(O.flyby(8, 8), 0);
+  assert.equal(O.flyby(2.5, 2.5), 0.5);
+  assert.equal(O.flyby(1.8, 1.8), 1);
+  assert.equal(O.flyby(1.25, 1.25), 0.5);
+  assert.equal(O.flyby(2, 0.5), 0); // alongside or behind the camera
+  assert.equal(O.flyby(9, 2), 0); // level with the camera but far off to one side
+});

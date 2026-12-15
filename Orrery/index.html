@@ -180,6 +180,7 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
       <li>Drag to turn. Scroll, pinch or drag the slider on the right to zoom. The ruler beside it shows what an inch on screen is worth. Zoom in far enough and the planets of the Sun, or of the star you flew to, appear.</li>
       <li>Arrow keys turn, and + and &minus; zoom.</li>
       <li>Click a star to fly to it and see its planets moving. The ring marks the Sun.</li>
+      <li>Zoom so that you pass close by a star and its orbits appear as you go past. Not at true scale, where they would be too small to see.</li>
       <li>Press Esc or click Galaxy to fly back out.</li>
       <li>The &minus; button on any panel tucks it away. On a phone, the tabs at the bottom open one panel at a time, &#8597; makes it taller, and a tap on the sky closes it.</li>
     </ul>
@@ -348,12 +349,41 @@ function drawGalaxy() {
   const sun = project([0, 0, 0]);
   sunOrbits = false;
   drawFocus();
-  if (sun && focus !== home && !sunOrbits) {
+  const sunPassed = drawFlyby(show);
+  if (sun && focus !== home && !sunOrbits && !sunPassed) {
     shown.push({ x: sun[0], y: sun[1], star: home });
     g.strokeStyle = '#e0b25c'; g.beginPath(); g.arc(sun[0], sun[1], 7, 0, TAU); g.stroke();
     g.fillStyle = '#070b14dd'; g.fillRect(sun[0] + 9, sun[1] - 9, 76, 18);
     label('Sun (you)', sun[0] + 11, sun[1] + 4, '#e0b25c');
   }
+}
+
+// Orbits also appear around any star the camera passes close to, chosen or not. The two nearest, to stay readable.
+function drawFlyby(show) {
+  // At true scale a passing system is far smaller than a pixel.
+  if (trueScale) return false;
+  const f = Math.min(W, H) * 0.95, close = [];
+  for (const s of stars) {
+    if (!s.xyz || s === focus || !s.planets.length || !O.shows(s, show)) continue;
+    const p = project(s.xyz);
+    if (!p) continue;
+    const [x, y, depth] = p;
+    const R = Math.min(W, H) * 1.8 / depth;
+    const alpha = O.flyby(depth * Math.hypot(1, (x - W / 2) / f, (y - H / 2) / f), depth);
+    if (alpha && x > 0 && x < W && y > 0 && y < H) close.push({ s, x, y, depth, R, alpha });
+  }
+  close.sort((a, b) => a.depth - b.depth);
+  let sunPassed = false;
+  for (const { s, x, y, R, alpha } of close.slice(0, 2)) {
+    g.globalAlpha = alpha;
+    drawOrbits(s, x, y, R, Math.max(0.2, Math.abs(Math.sin(cam.pitch))), Math.cos(cam.pitch), cam.yaw, 0.45, 1.5);
+    sprite(s.teff, x, y, 46);
+    g.textAlign = 'center'; label(s === home ? 'Sun (you)' : s.name, x, y + 34, '#e0b25c'); g.textAlign = 'left';
+    sunOrbits ||= !focus; // lets time run when nothing is chosen
+    sunPassed ||= s === home;
+  }
+  g.globalAlpha = 1;
+  return sunPassed;
 }
 
 // Orbits are hugely enlarged here: to scale they would be far smaller than a pixel.
