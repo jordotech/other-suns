@@ -1,0 +1,50 @@
+import Foundation
+
+// Screen geometry shared by drawing and tapping, so a tap finds exactly what was drawn.
+
+/// A planet as drawn: its orbit line, its dot at a date, and how the dot looks.
+public struct PlanetMark: Sendable {
+    public let planet: Planet
+    public let path: [SIMD2<Double>]
+    public let at: SIMD2<Double>
+    public let radius: Double
+    public let color: UInt32
+    /// Its place along the orbit is made up, so the line is dashed.
+    public let dashed: Bool
+}
+
+extension Warp {
+    public func marks(for star: Star, at jd: Double) -> [PlanetMark] {
+        star.orbits.map { planet, orbit in
+            PlanetMark(planet: planet, path: (0...240).map { self(orbit.point(at: Double($0) / 240 * 2 * .pi)) },
+                       at: self(orbit.position(at: jd)), radius: max(3, min(11, 2.2 * (planet.radius ?? 1.5).squareRoot())),
+                       color: planetColor(temp: planet.temp), dashed: !orbit.phaseKnown)
+        }
+    }
+
+    /// Outer and inner edges of the habitable zone, or nil when it is unknown or wider than `limit` times the outermost orbit.
+    public func zone(of star: Star, limit: Double = .infinity) -> (outer: [SIMD2<Double>], inner: [SIMD2<Double>])? {
+        guard let zone = star.zone, zone.upperBound <= reach * limit else { return nil }
+        let edge = { (r: Double) in (0...120).map { i in self(SIMD3(r * cos(Double(i) / 120 * 2 * .pi), r * sin(Double(i) / 120 * 2 * .pi), 0)) } }
+        return (edge(zone.upperBound), edge(zone.lowerBound))
+    }
+}
+
+public enum Hit: Equatable, Sendable {
+    case star
+    case planet(Planet.ID)
+}
+
+/// The nearest dot within reach, the star's among them; failing that, the nearest orbit line within reach.
+public func hit(_ marks: [PlanetMark], star: SIMD2<Double>?, at point: SIMD2<Double>, within reach: Double = 22) -> Hit? {
+    let length = { (v: SIMD2<Double>) in (v * v).sum().squareRoot() }
+    let dots = marks.map { (Hit.planet($0.planet.id), length($0.at - point)) } + (star.map { [(Hit.star, length($0 - point))] } ?? [])
+    if let dot = dots.filter({ $0.1 < reach }).min(by: { $0.1 < $1.1 }) { return dot.0 }
+    let lines = marks.map { (Hit.planet($0.planet.id), pathDistance($0.path, to: point)) }
+    return lines.filter { $0.1 < reach }.min { $0.1 < $1.1 }?.0
+}
+
+/// A galaxy star's dot: nearer stars and those with more planets are bigger.
+public func galaxyDotDiameter(depth: Double, planets: Int) -> Double {
+    min(40, 4 + 220 / depth + Double(planets)) / 3
+}
