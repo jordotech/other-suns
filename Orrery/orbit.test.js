@@ -223,3 +223,11 @@ test('no two elements on the page share an id', () => {
   const ids = [...html.matchAll(/<[a-z][^>]*?\sid="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
 });
+
+test('a tap is measured to the orbit line itself, between its points too', () => {
+  const square = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
+  assert.equal(O.pathDistance(square, 5, -3), 3);
+  assert.equal(O.pathDistance(square, 13, 14), 5);
+  assert.equal(O.pathDistance(square, 5, 5), 5);
+  assert.equal(O.pathDistance([[2, 2], [2, 2]], 5, 6), 5);
+});

@@ -198,4 +198,11 @@
   };
 
   O.position = (o, jd) => O.point(o, O.eccentricAnomaly(TAU * ((jd - o.periastronTime) % o.period) / o.period, o.e));
+
+  // How far a screen point is from a line drawn through these points.
+  O.pathDistance = (path, x, y) => path.slice(1).reduce((best, [bx, by], i) => {
+    const [ax, ay] = path[i], dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+  }, Infinity);
 })(typeof module === 'object' ? module.exports : (window.O = {}));
