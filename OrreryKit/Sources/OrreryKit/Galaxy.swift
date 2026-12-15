@@ -257,12 +257,21 @@ extension Galaxy {
     /// nearest star, so it is slow beside a star and fast in the void, and it stays within the locked view's zoom range
     /// of the Sun. A ratio under 1 walks backward.
     public func walked(_ pose: Pose, by ratio: Double) -> Pose {
-        var nearest = Double.infinity
-        for case let at? in real { nearest = min(nearest, ((at - pose.position) * (at - pose.position)).sum()) }
         var moved = pose
-        moved.position += pose.forward * max(Self.walkFloor, nearest.squareRoot()) * (1 - pow(ratio, -Self.walkSpeed))
+        moved.position += pose.forward * max(Self.walkFloor, nearest(to: pose.position)?.distance ?? .infinity) * (1 - pow(ratio, -Self.walkSpeed))
         let edge = Scale.real.zoomRange.upperBound, out = (moved.position * moved.position).sum().squareRoot()
         if out > edge { moved.position *= edge / out }
         return moved
+    }
+
+    /// The star nearest a place in the galaxy at true scale, and how far it is.
+    public func nearest(to point: SIMD3<Double>) -> (id: Star.ID, distance: Double)? {
+        var best: (index: Int, squared: Double)?
+        for (i, at) in real.enumerated() {
+            guard let at else { continue }
+            let squared = ((at - point) * (at - point)).sum()
+            if squared < best?.squared ?? .infinity { best = (i, squared) }
+        }
+        return best.map { (catalog.stars[$0.index].id, $0.squared.squareRoot()) }
     }
 }

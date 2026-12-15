@@ -14,6 +14,8 @@ public enum Scale: String, Codable, Sendable {
     static let parsecs = 30.0
     /// One Earth-Sun distance in galaxy units at true scale.
     static let au = 1 / 206265 / parsecs
+    /// One light year in galaxy units at true scale, with the parsec `lengthText` uses.
+    static let lightYear = 1 / 3.26156 / parsecs
 
     /// Galaxy camera distances the viewer can zoom between.
     public var zoomRange: ClosedRange<Double> { self == .real ? 1e-9...2000 : 1.5...300 }
