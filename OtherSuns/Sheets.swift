@@ -7,7 +7,7 @@ struct FactsSheet: View {
     private let year = Calendar.current.component(.year, from: .now)
 
     var body: some View {
-        if case .system(let id, let planetID) = sky.place, let star = sky.galaxy.star(id) {
+        if case .system(let id, let planetID, _) = sky.place, let star = sky.galaxy.star(id) {
             let planet = star.planets.first { $0.id == planetID }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {

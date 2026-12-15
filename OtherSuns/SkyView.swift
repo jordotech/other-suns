@@ -5,6 +5,8 @@ import SwiftUI
 /// The whole screen: the sky, three round buttons over it, and at most one sheet.
 struct SkyView: View {
     static let factsHeight = 170.0
+    /// `-debug` shows where the eye is, in the form `-pose` takes.
+    static let debug = ProcessInfo.processInfo.arguments.contains("-debug")
 
     @Bindable var sky: Sky
     var meter: FrameMeter?
@@ -30,9 +32,12 @@ struct SkyView: View {
                 .ignoresSafeArea()
                 .gesture(drag(viewport).simultaneously(with: pinch))
                 .accessibilityLabel("Star map")
-                .accessibilityHint("Drag to turn, pinch to zoom, tap a star to fly to it.")
-                Chrome(sky: sky)
-                if case .galaxy = sky.place {
+                .accessibilityHint(hint)
+                VStack(alignment: .leading, spacing: 8) {
+                    Chrome(sky: sky)
+                    if Self.debug { PoseReadout(sky: sky) }
+                }
+                if case .locked = sky.place {
                     ZoomBar(sky: sky, viewport: viewport).frame(maxHeight: .infinity, alignment: .bottom)
                 }
             }
@@ -53,7 +58,12 @@ struct SkyView: View {
         }
     }
 
-    /// One finger turns the galaxy or tilts a system; a touch that barely moves is a tap.
+    private var hint: String {
+        if case .roam = sky.place { return "Drag to look around, spread to move forward, pinch to move back, tap a star to fly to it." }
+        return "Drag to turn, pinch to zoom, tap a star to fly to it."
+    }
+
+    /// One finger turns the view or tilts a system; a touch that barely moves is a tap.
     private func drag(_ viewport: Viewport) -> some Gesture {
         // Window space, like the full-screen canvas; local space starts below the top safe area.
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
@@ -61,7 +71,7 @@ struct SkyView: View {
                 let dx = value.translation.width - lastDrag.width, dy = value.translation.height - lastDrag.height
                 lastDrag = value.translation
                 moved += abs(dx) + abs(dy)
-                if !pinching { sky.drag(dx: dx, dy: dy, at: Date.timeIntervalSinceReferenceDate) }
+                if !pinching { sky.drag(dx: dx, dy: dy, side: min(viewport.width, viewport.height), at: Date.timeIntervalSinceReferenceDate) }
             }
             .onEnded { value in
                 if moved < 12 { sky.tap(at: SIMD2(value.location.x, value.location.y), in: viewport, at: Date.timeIntervalSinceReferenceDate) }
@@ -88,21 +98,66 @@ private struct Chrome: View {
     let sky: Sky
 
     var body: some View {
-        HStack(spacing: 12) {
-            if case .galaxy(focus: nil) = sky.place {} else {
-                RoundButton(symbol: "chevron.backward", label: backLabel) { sky.back(at: Date.timeIntervalSinceReferenceDate) }
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                if case .system = sky.place {
+                    RoundButton(symbol: "chevron.backward", label: "Back to the galaxy") { sky.back(at: Date.timeIntervalSinceReferenceDate) }
+                }
+                Spacer()
+                RoundButton(symbol: "magnifyingglass", label: "Search") { sky.overlay = .search }
+                RoundButton(symbol: "info", label: "About") { sky.overlay = .about }
             }
-            Spacer()
-            RoundButton(symbol: "magnifyingglass", label: "Search") { sky.overlay = .search }
-            RoundButton(symbol: "info", label: "About") { sky.overlay = .about }
+            if case .locked(let id, _) = sky.place {
+                LockedBanner(name: id) { sky.roam(at: Date.timeIntervalSinceReferenceDate) }
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
     }
+}
 
-    private var backLabel: String {
-        if case .system = sky.place { return "Back to the galaxy" }
-        return "Fly back to the Sun"
+/// The locked view's banner: the star the view circles, and the way back to free roam.
+private struct LockedBanner: View {
+    let name: String
+    let roam: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Viewing \(Text(name).foregroundStyle(Theme.ink))")
+                .foregroundStyle(Theme.dim)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .accessibilityIdentifier("viewing")
+            Button(action: roam) {
+                Text("Roam")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Theme.button, in: Capsule())
+            }
+            .foregroundStyle(Theme.ink)
+        }
+        .font(.subheadline)
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
+        .frame(minHeight: 44)
+        .background(Theme.surface.opacity(0.85), in: Capsule())
+    }
+}
+
+/// For `-debug`: the eye's place and facing, as `-pose` takes them, so a screenshot says where it was taken.
+private struct PoseReadout: View {
+    let sky: Sky
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let place = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate).place
+            Text(place.eye.map { "-pose \($0.pose.argument)" } ?? "")
+                .font(.caption.monospaced())
+                .foregroundStyle(Theme.dim)
+                .accessibilityIdentifier("pose")
+                .padding(.horizontal, 16)
+        }
     }
 }
 
@@ -116,46 +171,48 @@ private struct ZoomBar: View {
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate), camera = snap.camera
-            let orbits = camera.scale == .compressed && sky.galaxy.focus(snap, viewport)?.marks.isEmpty == false
-            let ruler = camera.scale.ruler(bar: inch, dist: camera.dist, side: min(viewport.width, viewport.height), orbitsShown: orbits)
-            let range = camera.scale.zoomRange
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(Text(ruler.from).foregroundStyle(Theme.dim))\n\(Text(ruler.length).font(.headline))")
-                            .accessibilityIdentifier("ruler")
-                        if !ruler.note.isEmpty { Text(ruler.note).font(.caption).foregroundStyle(Theme.dim) }
+            let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate)
+            if case .locked(_, let camera) = snap.place {
+                let orbits = camera.scale == .compressed && sky.galaxy.focus(snap, viewport)?.marks.isEmpty == false
+                let ruler = camera.scale.ruler(bar: inch, dist: camera.dist, side: min(viewport.width, viewport.height), orbitsShown: orbits)
+                let range = camera.scale.zoomRange
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(Text(ruler.from).foregroundStyle(Theme.dim))\n\(Text(ruler.length).font(.headline))")
+                                .accessibilityIdentifier("ruler")
+                            if !ruler.note.isEmpty { Text(ruler.note).font(.caption).foregroundStyle(Theme.dim) }
+                        }
+                        Spacer()
+                        scaleButton(on: camera.scale == .real)
                     }
-                    Spacer()
-                    scaleButton(on: camera.scale == .real)
+                    HStack(spacing: 0) { // one inch, capped at both ends
+                        Rectangle().frame(width: 2, height: 9)
+                        Rectangle().frame(height: 2)
+                        Rectangle().frame(width: 2, height: 9)
+                    }
+                    .frame(width: inch)
+                    .foregroundStyle(Theme.pink)
+                    .accessibilityHidden(true)
+                    // Logarithmic, so every part of its length zooms by the same ratio. Right is nearer.
+                    Slider(value: Binding(get: { -log10(camera.dist) }, set: { sky.zoom(to: pow(10, -$0), at: Date.timeIntervalSinceReferenceDate) }),
+                           in: -log10(range.upperBound)...(-log10(range.lowerBound))) {
+                        Text("Zoom")
+                    } minimumValueLabel: {
+                        Image(systemName: "minus").foregroundStyle(Theme.dim)
+                    } maximumValueLabel: {
+                        Image(systemName: "plus").foregroundStyle(Theme.dim)
+                    }
+                    .tint(Theme.pink)
+                    .accessibilityValue("\(ruler.from) \(ruler.length)")
                 }
-                HStack(spacing: 0) { // one inch, capped at both ends
-                    Rectangle().frame(width: 2, height: 9)
-                    Rectangle().frame(height: 2)
-                    Rectangle().frame(width: 2, height: 9)
-                }
-                .frame(width: inch)
-                .foregroundStyle(Theme.pink)
-                .accessibilityHidden(true)
-                // Logarithmic, so every part of its length zooms by the same ratio. Right is nearer.
-                Slider(value: Binding(get: { -log10(camera.dist) }, set: { sky.zoom(to: pow(10, -$0), at: Date.timeIntervalSinceReferenceDate) }),
-                       in: -log10(range.upperBound)...(-log10(range.lowerBound))) {
-                    Text("Zoom")
-                } minimumValueLabel: {
-                    Image(systemName: "minus").foregroundStyle(Theme.dim)
-                } maximumValueLabel: {
-                    Image(systemName: "plus").foregroundStyle(Theme.dim)
-                }
-                .tint(Theme.pink)
-                .accessibilityValue("\(ruler.from) \(ruler.length)")
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink)
+                .padding(14)
+                .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
             }
-            .font(.subheadline)
-            .foregroundStyle(Theme.ink)
-            .padding(14)
-            .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
         }
     }
 

@@ -230,7 +230,7 @@ func arrivalMatchesTheWeb(_ want: Web.Fitted) throws {
     #expect(close(dist, want.arrival, 1e-12))
     // drawFocus() at that moment, with the camera on the star: the orbits' size on screen, and their fade.
     let camera = Camera(yaw: 0.6, pitch: 0.35, dist: dist, target: try #require(st.place(s)), scale: s)
-    let snap = Snapshot(place: .galaxy(focus: st.id), camera: camera, arrived: 1, jd: web.jd, tilt: 0, zoom: 1)
+    let snap = Snapshot(place: .locked(st.id, camera), arrived: 1, jd: web.jd, tilt: 0, zoom: 1)
     let layout = try #require(galaxy.focus(snap, Viewport(width: 393, height: 852, top: 0, bottom: 0)))
     #expect(close(layout.radius, want.R))
     #expect(close(layout.alpha, want.alpha))

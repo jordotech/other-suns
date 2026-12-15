@@ -24,19 +24,39 @@ struct OtherSunsApp: App {
             let text = { (name: String) in try! String(contentsOf: Bundle.main.url(forResource: name, withExtension: "csv")!, encoding: .utf8) }
             return Galaxy(Catalog(planets: text("planets"), brightStars: text("stars")))
         }.value
-        let now = Date.timeIntervalSinceReferenceDate, sky = Sky(galaxy: galaxy, now: now), args = UserDefaults.standard
-        // -scale compressed starts squeezed; -star NAME [-planet NAME] opens a system; -focus NAME flies to a star;
-        // -dist N sets the galaxy camera distance.
-        if let scale = Scale(rawValue: args.string(forKey: "scale") ?? "") { sky.setScale(scale, at: now) }
+        let now = Date.timeIntervalSinceReferenceDate, args = UserDefaults.standard, dist = args.double(forKey: "dist")
+        // -star NAME [-planet NAME] opens a system; -focus NAME flies to a star and locks the view on it; -dist N sets
+        // the locked camera's distance, or how far from the Sun free roam starts; -scale compressed squeezes a locked
+        // view once its flight is over.
+        // -pose x,y,z,yaw,pitch starts free roam there: parsecs from the Sun and degrees, as `-debug` shows them.
+        var start = Sky.overview
+        if dist > 0 { start.dist = dist }
+        // Read from the raw arguments: UserDefaults drops a value that starts with a minus sign.
+        let raw = ProcessInfo.processInfo.arguments, pose = raw.firstIndex(of: "-pose").flatMap { raw.dropFirst($0 + 1).first }
+        let sky = Sky(galaxy: galaxy, from: pose.flatMap(Pose.init(argument:)) ?? start.pose, now: now)
         if let name = args.string(forKey: "star"), galaxy.star(name) != nil {
             sky.open(name, planet: args.string(forKey: "planet"), at: now)
         } else if let name = args.string(forKey: "focus"), galaxy.star(name) != nil {
             sky.fly(to: name, at: now)
         }
-        if args.double(forKey: "dist") > 0 { sky.zoom(to: args.double(forKey: "dist"), at: now) }
+        if dist > 0 { sky.zoom(to: dist, at: now) }
+        if let scale = Scale(rawValue: args.string(forKey: "scale") ?? "") { sky.setScale(scale, at: now + Sky.Flight.duration) }
+        // -roam leaves the locked view for free roam once the flight is over: free roam beside that star.
+        if raw.contains("-roam") { sky.roam(at: now + Sky.Flight.duration) }
         // -sheet search or -sheet about opens that sheet over the sky.
         if let sheet = Sky.Sheet(rawValue: args.string(forKey: "sheet") ?? ""), sheet != .facts { sky.overlay = sheet }
-        if benching { sky.driftRate = 0.5; sky.driftDelay = 0 } // keep turning, for the frame-time measurement
+        if benching { // keep turning, for the frame-time measurement
+            sky.driftRate = 0.5
+            sky.driftDelay = 0
+            if case .roam = sky.place { // free roam never drifts: look half a radian side to side, 125 drags a second
+                Task {
+                    for tick in 0... {
+                        try? await Task.sleep(for: .milliseconds(8))
+                        sky.drag(dx: tick / 94 % 2 == 0 ? 2 : -2, dy: 0, side: 393, at: Date.timeIntervalSinceReferenceDate)
+                    }
+                }
+            }
+        }
         return sky
     }
 }

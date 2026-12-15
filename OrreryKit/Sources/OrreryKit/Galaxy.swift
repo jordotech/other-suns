@@ -3,24 +3,49 @@ import Foundation
 // What is where on screen for one frame, and what a tap there means. Port of drawGalaxy(), drawFocus(), drawSystem()
 // and the pointer handler in index.html.
 
-/// Where the viewer is: out among the stars, perhaps circling one, or inside one star's system.
+/// Where the viewer is, and the camera that goes with it.
 public enum Place: Equatable, Sendable {
-    case galaxy(focus: Star.ID?)
-    case system(Star.ID, planet: Planet.ID?)
+    /// Free roam: an eye anywhere in the galaxy at true scale, tied to nothing.
+    case roam(Pose)
+    /// Locked view: the camera circles one star, and turns and zooms about it.
+    case locked(Star.ID, Camera)
+    /// Inside one star's system. `camera` is the galaxy camera behind it: it sets the scale and the way back.
+    case system(Star.ID, planet: Planet.ID?, camera: Camera)
+
+    /// How the galaxy is laid out. Free roam is always true scale.
+    public var scale: Scale {
+        switch self {
+        case .roam: .real
+        case .locked(_, let camera), .system(_, _, let camera): camera.scale
+        }
+    }
+
+    /// The eye the galaxy is drawn from, and how near it draws; nil inside a system.
+    public var eye: (pose: Pose, near: Double)? {
+        switch self {
+        case .roam(let pose): (pose, Pose.near)
+        case .locked(_, let camera): (camera.pose, camera.scale.near(camera.dist))
+        case .system: nil
+        }
+    }
+
+    /// Screen x and y in points, and depth, of a place in the galaxy; nil when it is not drawn.
+    public func project(_ point: SIMD3<Double>, _ vp: Viewport) -> SIMD3<Double>? {
+        eye.flatMap { $0.pose.project(point, width: vp.width, height: vp.height, near: $0.near) }
+    }
 }
 
 /// The view state at one moment, as the renderer and the tap handler both read it.
 public struct Snapshot: Sendable {
     public let place: Place
-    public let camera: Camera
     /// How far a flight has come toward showing its star's orbits, 0 to 1.
     public let arrived: Double
     public let jd: Double
     /// The system view's tilt in radians and zoom factor.
     public let tilt, zoom: Double
 
-    public init(place: Place, camera: Camera, arrived: Double, jd: Double, tilt: Double, zoom: Double) {
-        self.place = place; self.camera = camera; self.arrived = arrived; self.jd = jd; self.tilt = tilt; self.zoom = zoom
+    public init(place: Place, arrived: Double, jd: Double, tilt: Double, zoom: Double) {
+        self.place = place; self.arrived = arrived; self.jd = jd; self.tilt = tilt; self.zoom = zoom
     }
 }
 
@@ -81,24 +106,23 @@ public struct Galaxy: Sendable {
     }
 
     /// Calls `body` with each star's index and screen position (x, y, depth) that lands on or near the screen.
-    public func forEachDot(_ camera: Camera, _ vp: Viewport, skipping skip: Int?, _ body: (Int, SIMD3<Double>) -> Void) {
-        for (i, place) in places(camera.scale).enumerated() where i != skip {
-            guard let place, let p = camera.project(place, width: vp.width, height: vp.height),
+    public func forEachDot(_ place: Place, _ vp: Viewport, skipping skip: Int?, _ body: (Int, SIMD3<Double>) -> Void) {
+        guard let eye = place.eye else { return }
+        for (i, at) in places(place.scale).enumerated() where i != skip {
+            guard let at, let p = eye.pose.project(at, width: vp.width, height: vp.height, near: eye.near),
                   p.x > -20, p.x < vp.width + 20, p.y > -20, p.y < vp.height + 20 else { continue }
             body(i, p)
         }
     }
 
-    /// The circled star, or with nothing chosen the Sun once the camera is close and centred on it.
+    /// The star the locked view circles, with its orbits as they fade in. Free roam shows no orbits.
     public func focus(_ snap: Snapshot, _ vp: Viewport) -> FocusLayout? {
-        guard case .galaxy(let focus) = snap.place else { return nil }
-        let i = focus.flatMap { index[$0] } ?? 0 // the Sun is the catalog's first star
-        let camera = snap.camera, real = camera.scale == .real, star = catalog.stars[i], side = min(vp.width, vp.height)
+        guard case .locked(let id, let camera) = snap.place, let i = index[id] else { return nil }
+        let real = camera.scale == .real, star = catalog.stars[i], side = min(vp.width, vp.height)
         guard let place = places(camera.scale)[i], let p = camera.project(place, width: vp.width, height: vp.height) else { return nil }
         // At true scale the orbits are as big on screen as their real size makes them. Compressed, they are enlarged.
         let radius = real ? (star.reach ?? 1) * Scale.au * side * 0.95 / camera.dist : side * 1.8 / camera.dist
         let alpha = max(0, min(1, real ? (radius - 4) / 30 : (40 - camera.dist) / 25, snap.arrived))
-        if focus == nil, alpha == 0 || (camera.target * camera.target).sum() > 0.0001 { return nil }
         let center = SIMD2(p.x, p.y)
         // The orbit plane lies level in the galaxy, so it turns and tilts with the camera.
         let warp = Warp(star: star, center: center, radius: radius, squash: max(0.2, abs(sin(camera.pitch))),
@@ -109,33 +133,66 @@ public struct Galaxy: Sendable {
 
     /// The opened system, face-on at tilt 0, filling the sky above the sheet.
     public func system(_ snap: Snapshot, _ vp: Viewport) -> (star: Star, warp: Warp, marks: [PlanetMark])? {
-        guard case .system(let id, _) = snap.place, let star = star(id) else { return nil }
+        guard case .system(let id, _, _) = snap.place, let star = star(id) else { return nil }
         let warp = Warp(star: star, center: vp.systemCenter, radius: vp.systemRadius * snap.zoom,
-                        squash: cos(snap.tilt), lift: sin(snap.tilt), spin: 0, power: snap.camera.scale == .real ? 1 : 0.45)
+                        squash: cos(snap.tilt), lift: sin(snap.tilt), spin: 0, power: snap.place.scale == .real ? 1 : 0.45)
         return (star, warp, warp.marks(for: star, at: snap.jd))
     }
 
+    /// How near the Sun a tap goes to it: its 7-point ring, and a fingertip.
+    static let sunRing = 12.0
+
     public func tap(at point: SIMD2<Double>, _ snap: Snapshot, _ vp: Viewport, within reach: Double = 22) -> TapResult {
+        let layout = focus(snap, vp)
+        var circled: Star.ID?
         switch snap.place {
         case .system:
             guard let system = system(snap, vp), case .planet(let p)? = hit(system.marks, star: vp.systemCenter, at: point, within: reach)
             else { return .select(nil) }
             return .select(p)
-        case .galaxy(let focus):
-            let layout = self.focus(snap, vp)
+        case .roam: break
+        case .locked(let id, let camera):
+            circled = id
             if let layout, let target = hit(layout.marks, star: layout.center, at: point, within: reach) {
-                guard focus == layout.star.id, isClose(to: layout.star, snap.camera) else { return .fly(layout.star.id) }
-                if case .planet(let p) = target { return .open(layout.star.id, planet: p) }
-                return .open(layout.star.id, planet: nil)
+                guard isClose(to: layout.star, camera) else { return .fly(id) }
+                if case .planet(let p) = target { return .open(id, planet: p) }
+                return .open(id, planet: nil)
             }
-            var best: (index: Int, distance: Double)?
-            forEachDot(snap.camera, vp, skipping: focus.flatMap { index[$0] }) { i, p in
-                let at = SIMD2(p.x, p.y), d = ((at - point) * (at - point)).sum().squareRoot()
-                // Enlarged orbits cover the stars behind them, which are dimmed and cannot be tapped.
-                if let layout, layout.alpha > 0, snap.camera.scale == .compressed, ((at - layout.center) * (at - layout.center)).sum().squareRoot() <= layout.radius { return }
-                if d < best?.distance ?? reach { best = (i, d) }
-            }
-            return best.map { .fly(catalog.stars[$0.index].id) } ?? .nothing
         }
+        // The Sun's labelled ring wins over the crowd of stars that surround it on screen from afar.
+        if circled != "Sun", let sun = snap.place.project(.zero, vp) {
+            let off = SIMD2(sun.x, sun.y) - point
+            if (off * off).sum() <= Self.sunRing * Self.sunRing { return .fly("Sun") }
+        }
+        // Enlarged orbits cover the stars behind them, which are dimmed and cannot be tapped.
+        let cover = layout.flatMap { $0.alpha > 0 && snap.place.scale == .compressed ? $0 : nil }
+        var best: (index: Int, distance: Double)?
+        forEachDot(snap.place, vp, skipping: circled.flatMap { index[$0] }) { i, p in
+            let at = SIMD2(p.x, p.y), d = ((at - point) * (at - point)).sum().squareRoot()
+            if let cover, ((at - cover.center) * (at - cover.center)).sum().squareRoot() <= cover.radius { return }
+            if d < best?.distance ?? reach { best = (i, d) }
+        }
+        return best.map { .fly(catalog.stars[$0.index].id) } ?? .nothing
+    }
+}
+
+extension Galaxy {
+    /// A spread by `ratio` brings the eye ratio^6 times nearer a star dead ahead: twice the locked view's true-scale zoom,
+    /// so a walk crosses the star cloud in tens of pinches rather than hundreds.
+    static let walkSpeed = 6.0
+    /// Beside a star, a step is as long as if the star were this far: a tenth of an AU, so a spread still moves.
+    static let walkFloor = 0.1 * Scale.au
+
+    /// Free roam's pinch, one touch event at a time. The eye moves the way it faces by a share of the distance to the
+    /// nearest star, so it is slow beside a star and fast in the void, and it stays within the locked view's zoom range
+    /// of the Sun. A ratio under 1 walks backward.
+    public func walked(_ pose: Pose, by ratio: Double) -> Pose {
+        var nearest = Double.infinity
+        for case let at? in real { nearest = min(nearest, ((at - pose.position) * (at - pose.position)).sum()) }
+        var moved = pose
+        moved.position += pose.forward * max(Self.walkFloor, nearest.squareRoot()) * (1 - pow(ratio, -Self.walkSpeed))
+        let edge = Scale.real.zoomRange.upperBound, out = (moved.position * moved.position).sum().squareRoot()
+        if out > edge { moved.position *= edge / out }
+        return moved
     }
 }

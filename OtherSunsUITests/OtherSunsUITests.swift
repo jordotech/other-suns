@@ -43,7 +43,7 @@ final class OtherSunsUITests: XCTestCase {
     }
 
     func testTrueScaleIsTheDefaultAndOneTapSwitchesToCompressedAndBack() {
-        let app = launch()
+        let app = launch("-focus", "Sun", "-dist", "70")
         let ruler = app.staticTexts["ruler"], trueScale = app.buttons["True scale"]
         XCTAssertTrue(ruler.waitForExistence(timeout: 5))
         XCTAssertTrue(ruler.label.hasPrefix("1 inch ≈"), ruler.label)
@@ -71,7 +71,7 @@ final class OtherSunsUITests: XCTestCase {
     }
 
     func testTheZoomSliderCrossesFromLightYearsToAU() {
-        let app = launch()
+        let app = launch("-focus", "Sun", "-dist", "70")
         let ruler = app.staticTexts["ruler"], slider = app.sliders["Zoom"]
         XCTAssertTrue(ruler.waitForExistence(timeout: 5))
         XCTAssertTrue(ruler.label.hasSuffix("light years"), ruler.label)
@@ -81,11 +81,74 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(ruler.label.hasSuffix("light years"), ruler.label)
     }
 
-    func testBackLeavesTheSystemForTheGalaxy() {
+    func testBackLeavesTheSystemForTheLockedViewOfItsStar() {
         let app = launch("-star", "TRAPPIST-1")
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
         app.buttons["Back to the galaxy"].tap()
         XCTAssertTrue(trappistFacts(app).waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Fly back to the Sun"].exists)
+        XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing TRAPPIST-1")
+        XCTAssertTrue(app.buttons["Roam"].exists)
+    }
+
+    // MARK: Free roam
+
+    private func zoomBar(_ app: XCUIApplication) -> [XCUIElement] {
+        [app.sliders["Zoom"], app.buttons["True scale"], app.staticTexts["ruler"]]
+    }
+
+    /// The `-debug` readout: x, y, z in parsecs from the Sun, then yaw and pitch in degrees.
+    private func pose(_ app: XCUIApplication) -> [Double] {
+        let readout = app.staticTexts["pose"]
+        XCTAssertTrue(readout.waitForExistence(timeout: 5))
+        return readout.label.dropFirst("-pose ".count).split(separator: ",").compactMap { Double($0) }
+    }
+
+    func testFreeRoamIsWhereItStartsAndHasNoZoomSlider() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Search"].waitForExistence(timeout: 5))
+        for control in zoomBar(app) + [app.buttons["Roam"], app.staticTexts["viewing"]] { XCTAssertFalse(control.exists) }
+    }
+
+    func testTappingAStarFliesThereAndLocksTheView() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Search"].waitForExistence(timeout: 5))
+        tapCentre(app) // the Sun, which free roam starts out looking at
+        XCTAssertTrue(app.buttons["Roam"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing Sun")
+        for control in zoomBar(app) { XCTAssertTrue(control.exists) }
+    }
+
+    func testRoamLeavesTheLockedViewWhereItIs() {
+        let app = launch("-focus", "TRAPPIST-1", "-debug")
+        XCTAssertTrue(app.buttons["Roam"].waitForExistence(timeout: 5))
+        sleep(UInt32(flight))
+        app.buttons["Roam"].tap()
+        XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
+        for control in zoomBar(app) + [app.buttons["Roam"]] { XCTAssertFalse(control.exists) }
+        let left = pose(app), distance = sqrt(left.prefix(3).map { $0 * $0 }.reduce(0, +))
+        XCTAssertEqual(distance, 12.4, accuracy: 0.1, "\(left)") // still beside TRAPPIST-1, 12.4 parsecs out
+        sleep(2)
+        XCTAssertEqual(pose(app), left) // and free roam stays still
+    }
+
+    func testADragTurnsTheViewWhereItStands() {
+        let app = launch("-debug")
+        let before = pose(app)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
+        from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7)))
+        let after = pose(app)
+        XCTAssertEqual(Array(after.prefix(3)), Array(before.prefix(3)))
+        XCTAssertLessThan(after[3], before[3] - 10, "\(before) \(after)") // a drag to the right turns the view left
+    }
+
+    func testASpreadWalksForwardAndAPinchWalksBack() {
+        let app = launch("-debug", "-pose", "0,0,-20,0,0") // 20 parsecs from the Sun, facing it
+        XCTAssertEqual(pose(app), [0, 0, -20, 0, 0])
+        app.pinch(withScale: 2, velocity: 1)
+        let forward = pose(app)
+        XCTAssertGreaterThan(forward[2], -19, "\(forward)")
+        XCTAssertEqual(Array(forward[0...1] + forward[3...4]), [0, 0, 0, 0])
+        app.pinch(withScale: 0.5, velocity: -1)
+        XCTAssertLessThan(pose(app)[2], forward[2] - 1)
     }
 }
