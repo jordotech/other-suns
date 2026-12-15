@@ -4,7 +4,8 @@
 # A case is a camera distance, for the locked view of the Sun at that distance, or "roam", for free
 # roam from where it starts. Each run launches the app with -bench 8, which turns the locked view
 # round the Sun at 0.5 rad/s, or turns free roam half a radian side to side with 125 drags a second,
-# and prints frame intervals and Canvas draw times after a one-second warm-up.
+# and prints frame intervals and Canvas draw times after a one-second warm-up. The locked view has
+# the heart beside the Sun, so it also prints the heart's own draw times.
 set -eu
 udid=$1 runs=${2:-3}
 shift $(( $# < 2 ? $# : 2 ))
