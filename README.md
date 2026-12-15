@@ -42,12 +42,12 @@ The app starts in free roam, outside the star cloud and looking at the Sun. Free
 - Drag with one finger to look around. The sky moves with your finger.
 - Spread two fingers to move the way you face, and pinch to move back. Each step is a share of the distance to the nearest star, so you slow down beside a star and speed up in the empty space between them.
 - Tap a star or the Sun's ring to fly there, or choose a star in Search. The view then locks on that star: a banner says which star you are viewing, the view circles it, pinching zooms, and the ruler, zoom slider and scale switch appear. Tap the star again to open its system.
-- Tap **Roam** to float free again from exactly where you are. Back from a system returns to the locked view of its star.
+- Tap **Roam**, the pink outlined button beside the banner, to float free again from exactly where you are. Back from a system returns to the locked view of its star.
 - The bar at the foot of the screen holds the menu and **Home**. Home flies to the Sun and locks the view on it, from wherever you are.
 
 ### Save a place
 
-- A heart floats beside the star the view is locked on, and beside the planet you pick in a system. Tap it to save that place with the view you have of it. The heart fills in. Tap it again to forget the place.
+- A heart floats beside the star the view is locked on once you are close to it, where a tap on the star opens it, and beside the planet you pick in a system. From farther away there is no heart: fly in to save a star. Tap the heart to save that place with the view you have of it. The heart fills in. Tap it again to forget the place.
 - Open **Saved locations** from the menu. The list shows each place, newest first, with how far away it is. **Fly to** flies there and ends on the view you saved. A saved planet opens its system with the planet picked. **Remove** forgets the place.
 - Saved places stay on this device, in a file in the app's Application Support folder. There is no account and nothing is sent anywhere.
 
@@ -79,7 +79,7 @@ The math lives in `OrreryKit`, a Swift package with no UI code. Its tests compar
 just test-package
 ```
 
-The UI tests in `OtherSunsUITests` tap the real screen. They look around and walk in free roam, fly to a star, open it, go back, and roam again. They save a star and a planet with the heart, fly back to them from free roam, and remove them. `just test` runs the OrreryKit tests, then the UI tests on the iPhone 17e simulator. Run them on a simulator that no other test run is using, because two runners on one simulator interrupt each other's taps.
+The UI tests in `OtherSunsUITests` tap the real screen. They look around and walk in free roam, fly to a star, open it, go back, and roam again. They save a star and a planet with the heart, check that a star seen from far away has no heart until you fly in, fly back to them from free roam, and remove them. `just test` runs the OrreryKit tests, then the UI tests on the iPhone 17e simulator. Run them on a simulator that no other test run is using, because two runners on one simulator interrupt each other's taps.
 
 After you change `Orrery/orbit.js`, `Orrery/index.html` or the CSVs, regenerate the fixture and run the tests again:
 
@@ -87,7 +87,7 @@ After you change `Orrery/orbit.js`, `Orrery/index.html` or the CSVs, regenerate 
 node tools/fixtures.mjs > OrreryKit/Tests/OrreryKitTests/web.json
 ```
 
-To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then circles the Sun in the locked view at camera distances 70 and 250, and looks side to side in free roam. It prints the frame intervals, the sky's Canvas draw times, and the heart's own draw times when a heart is on screen (in the locked view, beside the Sun). The locked view runs at true scale; set `SCALE=compressed` for the other.
+To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then circles the Sun in the locked view at camera distances 70 and 250 and at 1.5e-5, where it arrives, and looks side to side in free roam. It prints the frame intervals, the sky's Canvas draw times, and the heart's own draw times when a heart is on screen (in the locked view close to the Sun, so at 1.5e-5). The locked view runs at true scale; set `SCALE=compressed` for the other.
 
 ### Ship it to TestFlight
 
