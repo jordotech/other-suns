@@ -45,5 +45,7 @@ func mark(_ name: String, at: SIMD2<Double>, path: [SIMD2<Double>] = ring) -> Pl
 @Test func farStarsAreSmallerDotsAndPlanetHostsBigger() {
     #expect(galaxyDotDiameter(depth: 70, planets: 0) < galaxyDotDiameter(depth: 10, planets: 0))
     #expect(galaxyDotDiameter(depth: 70, planets: 7) > galaxyDotDiameter(depth: 70, planets: 0))
-    #expect(galaxyDotDiameter(depth: 0.3, planets: 9) == 40.0 / 3) // capped
+    // Close up the web draws a glow sprite whose solid core is 12/64 of its size; the dot is that core.
+    #expect(galaxyDotDiameter(depth: 0.3, planets: 9) == 40.0 * 12 / 64)
+    #expect(galaxyDotDiameter(depth: 20, planets: 0) == 14.0 / 3) // a sprite never shrinks below the largest square
 }
