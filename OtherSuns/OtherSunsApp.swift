@@ -29,11 +29,13 @@ struct OtherSunsApp: App {
         // the locked camera's distance, or how far from the Sun free roam starts; -scale compressed squeezes a locked
         // view once its flight is over.
         // -pose x,y,z,yaw,pitch starts free roam there: parsecs from the Sun and degrees, as `-debug` shows them.
-        var start = Sky.overview
+        var start = Camera.overview
         if dist > 0 { start.dist = dist }
         // Read from the raw arguments: UserDefaults drops a value that starts with a minus sign.
         let raw = ProcessInfo.processInfo.arguments, pose = raw.firstIndex(of: "-pose").flatMap { raw.dropFirst($0 + 1).first }
-        let sky = Sky(galaxy: galaxy, from: pose.flatMap(Pose.init(argument:)) ?? start.pose, now: now)
+        // -forget keeps saved locations in memory, so a UI test starts with none and leaves none behind.
+        let favorites = Favorites(file: raw.contains("-forget") ? nil : .applicationSupportDirectory.appending(path: "saved-locations.json"))
+        let sky = Sky(galaxy: galaxy, favorites: favorites, from: pose.flatMap(Pose.init(argument:)) ?? start.pose, now: now)
         if let name = args.string(forKey: "star"), galaxy.star(name) != nil {
             sky.open(name, planet: args.string(forKey: "planet"), at: now)
         } else if let name = args.string(forKey: "focus"), galaxy.star(name) != nil {
@@ -43,7 +45,7 @@ struct OtherSunsApp: App {
         if let scale = Scale(rawValue: args.string(forKey: "scale") ?? "") { sky.setScale(scale, at: now + Sky.Flight.duration) }
         // -roam leaves the locked view for free roam once the flight is over: free roam beside that star.
         if raw.contains("-roam") { sky.roam(at: now + Sky.Flight.duration) }
-        // -sheet search or -sheet about opens that sheet over the sky.
+        // -sheet search, -sheet about or -sheet saved opens that sheet over the sky.
         if let sheet = Sky.Sheet(rawValue: args.string(forKey: "sheet") ?? ""), sheet != .facts { sky.overlay = sheet }
         if benching { // keep turning, for the frame-time measurement
             sky.driftRate = 0.5

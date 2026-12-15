@@ -27,6 +27,13 @@ import Testing
     ])
 }
 
+@Test func aSavedPlaceSaysHowFarAwayItsStarIs() {
+    #expect(Facts.away(star("TRAPPIST-1")) == "41 light years away")
+    #expect(Facts.away(.sun) == "Home")
+    #expect(Facts.away(Star(name: "Lost", distance: nil, ra: 0, dec: 0, teff: nil, radius: nil, mass: nil, spectral: nil, planets: []))
+        == "Distance not measured")
+}
+
 @Test func aBrightStarWithoutPlanetsSaysNoneAreKnown() {
     let sirius = Star(name: "Sirius", distance: 2.64, ra: 101.3, dec: -16.7, teff: 8800, radius: nil, mass: nil, spectral: "A1V+DA", planets: [])
     #expect(Facts.of(sirius, year: 2026) == ["8.6 light years away. Its light left in 2017.", "A hot blue-white star.", "No planets are known here."])

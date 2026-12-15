@@ -14,6 +14,8 @@ struct SkyView: View {
     @State private var lastDrag = CGSize.zero
     @State private var moved = 0.0
     @State private var pinching = false
+    /// Where the facts sheet starts, in window points.
+    @State private var sheetTop = Double.infinity
 
     var body: some View {
         GeometryReader { geo in
@@ -33,13 +35,20 @@ struct SkyView: View {
                 .gesture(drag(viewport).simultaneously(with: pinch))
                 .accessibilityLabel("Star map")
                 .accessibilityHint(hint)
+                // Under the buttons and bars, so it never takes their taps.
+                if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
                 VStack(alignment: .leading, spacing: 8) {
                     Chrome(sky: sky)
                     if Self.debug { PoseReadout(sky: sky) }
                 }
-                if case .locked = sky.place {
-                    ZoomBar(sky: sky, viewport: viewport).frame(maxHeight: .infinity, alignment: .bottom)
+                // The menu bar keeps to the foot of the sky: under the zoom bar, or riding just above the facts sheet
+                // through its medium height (a little over half the screen), after which the large sheet covers it.
+                VStack(alignment: .leading, spacing: 8) {
+                    if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
+                    MenuBar(sky: sky).padding(.horizontal, 16)
                 }
+                .padding(.bottom, sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
         }
         .background(Theme.void)
@@ -48,13 +57,23 @@ struct SkyView: View {
             switch sheet {
             case .facts:
                 FactsSheet(sky: sky)
+                    .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { sheetTop = $0 }
                     .presentationDetents([.height(Self.factsHeight), .medium, .large])
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .interactiveDismissDisabled()
                     .presentationBackground(Theme.surface)
             case .search: SearchSheet(sky: sky).presentationBackground(Theme.surface)
             case .about: AboutSheet(sky: sky).presentationBackground(Theme.surface)
+            case .saved: SavedSheet(sky: sky).presentationBackground(Theme.surface)
             }
+        }
+    }
+
+    /// Something the heart can keep: the star the view is locked on, or a planet picked in a system.
+    private var picked: Bool {
+        switch sky.place {
+        case .locked, .system(_, .some, _): true
+        case .roam, .system(_, nil, _): false
         }
     }
 
@@ -113,6 +132,30 @@ private struct Chrome: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
+    }
+}
+
+/// The foot of the screen: the menu, which holds the saved locations, and the way home to the Sun.
+private struct MenuBar: View {
+    let sky: Sky
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Menu {
+                Button("Saved locations", systemImage: "heart") { sky.overlay = .saved }
+            } label: {
+                icon("line.3.horizontal")
+            }
+            .accessibilityLabel("Menu")
+            Button { sky.visit("Sun", at: Date.timeIntervalSinceReferenceDate) } label: { icon("house") }
+                .accessibilityLabel("Home")
+        }
+        .foregroundStyle(Theme.ink)
+        .background(Theme.surface.opacity(0.85), in: Capsule())
+    }
+
+    private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 52, height: 44).contentShape(Rectangle())
     }
 }
 
@@ -211,7 +254,6 @@ private struct ZoomBar: View {
                 .padding(14)
                 .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
                 .padding(.horizontal, 16)
-                .padding(.bottom, 8)
             }
         }
     }
@@ -251,9 +293,15 @@ private struct RoundButton: View {
 final class FrameMeter {
     private let seconds: Double
     private var start: CFTimeInterval?, last: CFTimeInterval?
-    private var intervals: [Double] = [], work: [Double] = [], drawn: [Int] = []
+    private var intervals: [Double] = [], work: [Double] = [], drawn: [Int] = [], heart: [Double] = []
 
     init(seconds: Double) { self.seconds = seconds }
+
+    /// The heart's own canvas, which the sky's draw call work leaves out.
+    func record(heart w: Double) {
+        guard let start, CACurrentMediaTime() >= start else { return }
+        heart.append(w)
+    }
 
     func record(work w: Double, drawn d: Int) {
         let now = CACurrentMediaTime()
@@ -274,6 +322,7 @@ final class FrameMeter {
                 BENCH frames \(intervals.count) over \(seconds) s, stars drawn per frame median \(drawn.sorted()[drawn.count / 2])
                 BENCH frame interval: \(ms(intervals)), late (>25 ms) \(intervals.filter { $0 > 0.025 }.count)
                 BENCH draw call work: \(ms(work))
+                \(heart.isEmpty ? "BENCH no heart on screen" : "BENCH heart draw work: \(ms(heart)) over \(heart.count) draws")
 
                 """.utf8))
         }

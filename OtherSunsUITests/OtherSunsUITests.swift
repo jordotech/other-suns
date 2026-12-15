@@ -141,6 +141,91 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertLessThan(after[3], before[3] - 10, "\(before) \(after)") // a drag to the right turns the view left
     }
 
+    // MARK: Saved locations. Each launch passes -forget, so it starts with none saved and leaves none behind.
+
+    private func heart(_ app: XCUIApplication) -> XCUIElement { app.buttons["heart"] }
+
+    private func openSaved(_ app: XCUIApplication) {
+        app.buttons["Menu"].tap()
+        app.buttons["Saved locations"].tap()
+    }
+
+    private func waitFor(_ element: XCUIElement, value: String) -> Bool {
+        let shown = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: element)
+        return XCTWaiter().wait(for: [shown], timeout: 5) == .completed
+    }
+
+    func testTheMenuBarIsThereInFreeRoamAndHomeFliesToTheSun() {
+        let app = launch("-forget", "-pose", "0,0,-20,0,0")
+        XCTAssertTrue(app.buttons["Menu"].waitForExistence(timeout: 5))
+        XCTAssertFalse(heart(app).exists) // nothing is picked in free roam
+        app.buttons["Home"].tap()
+        XCTAssertTrue(app.staticTexts["viewing"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing Sun")
+    }
+
+    func testTheHeartBesideTheLockedStarStartsEmptyAndATapFillsIt() {
+        let app = launch("-forget", "-focus", "TRAPPIST-1")
+        XCTAssertTrue(heart(app).waitForExistence(timeout: 5))
+        sleep(UInt32(flight))
+        XCTAssertEqual(heart(app).value as? String, "not saved")
+        heart(app).tap()
+        XCTAssertTrue(waitFor(heart(app), value: "saved"))
+        tapCentre(app) // the heart leaves the star its own tap
+        XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
+
+    func testTheListShowsASaveWithFlyToAndRemoveAndRemoveEmptiesIt() {
+        let app = launch("-forget", "-focus", "TRAPPIST-1")
+        sleep(UInt32(flight))
+        heart(app).tap()
+        openSaved(app)
+        XCTAssertTrue(app.staticTexts["41 light years away"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["TRAPPIST-1"].exists)
+        XCTAssertTrue(app.buttons["Fly to TRAPPIST-1"].exists)
+        app.buttons["Remove TRAPPIST-1"].tap()
+        XCTAssertTrue(app.staticTexts["Tap the heart beside a star or a planet to keep it here."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Fly to TRAPPIST-1"].exists)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitFor(heart(app), value: "not saved"))
+    }
+
+    func testFlyToFromFreeRoamLandsInTheLockedView() {
+        let app = launch("-forget", "-focus", "TRAPPIST-1")
+        sleep(UInt32(flight))
+        heart(app).tap()
+        app.buttons["Roam"].tap()
+        XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(heart(app).exists)
+        app.swipeLeft() // look away first
+        openSaved(app)
+        app.buttons["Fly to TRAPPIST-1"].tap()
+        XCTAssertTrue(app.staticTexts["viewing"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing TRAPPIST-1")
+        sleep(UInt32(flight))
+        XCTAssertEqual(heart(app).value as? String, "saved")
+        tapCentre(app) // and it ends circling the star, close enough to open it
+        XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
+
+    func testAPickedPlanetHasAHeartAndFlyToOpensItsSystemOnIt() {
+        let app = launch("-forget", "-star", "TRAPPIST-1", "-planet", "TRAPPIST-1 e")
+        XCTAssertTrue(heart(app).waitForExistence(timeout: 5))
+        app.buttons["Pause"].tap() // the heart moves with the planet
+        XCTAssertEqual(heart(app).value as? String, "not saved")
+        heart(app).tap()
+        XCTAssertTrue(waitFor(heart(app), value: "saved"))
+        app.buttons["Back to the galaxy"].tap()
+        app.buttons["Roam"].tap()
+        XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
+        openSaved(app)
+        XCTAssertTrue(app.staticTexts["TRAPPIST-1 · 41 light years away"].waitForExistence(timeout: 5))
+        app.buttons["Fly to TRAPPIST-1 e"].tap()
+        let facts = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A year there lasts 6.1 days'")).firstMatch
+        XCTAssertTrue(facts.waitForExistence(timeout: 5))
+        XCTAssertEqual(heart(app).value as? String, "saved")
+    }
+
     func testASpreadWalksForwardAndAPinchWalksBack() {
         let app = launch("-debug", "-pose", "0,0,-20,0,0") // 20 parsecs from the Sun, facing it
         XCTAssertEqual(pose(app), [0, 0, -20, 0, 0])

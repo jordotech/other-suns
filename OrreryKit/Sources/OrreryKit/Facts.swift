@@ -8,7 +8,7 @@ public enum Facts {
             lines.append("Home. Its light reaches Earth in about eight minutes.")
         } else if let d = s.distance {
             let ly = d * 3.26156
-            lines.append("\(rough(ly)) light years away. \(lightLeft(lightYears: ly, year: year))")
+            lines.append("\(away(s)). \(lightLeft(lightYears: ly, year: year))")
             if let kind = kind(of: s) { lines.append(kind) }
         } else {
             lines.append("Its distance has not been measured.")
@@ -47,6 +47,12 @@ public enum Facts {
         }
         if orbit?.phaseKnown == false { lines.append("Where it is along its orbit is a guess.") }
         return lines
+    }
+
+    /// How far away a star is, in a few words.
+    public static func away(_ s: Star) -> String {
+        guard let d = s.distance else { return "Distance not measured" }
+        return d == 0 ? "Home" : "\(rough(d * 3.26156)) light years away"
     }
 
     public static func lightLeft(lightYears ly: Double, year: Int) -> String {

@@ -139,6 +139,21 @@ public struct Galaxy: Sendable {
         return (star, warp, warp.marks(for: star, at: snap.jd))
     }
 
+    /// What the heart sits beside and where it is drawn: the star the locked view circles, or the planet picked in a
+    /// system. nil when nothing is picked, or when it is not drawn.
+    public func selection(_ snap: Snapshot, _ vp: Viewport) -> (object: SavedLocation.Object, at: SIMD2<Double>)? {
+        switch snap.place {
+        case .locked(let id, _):
+            guard let at = place(of: id, snap.place.scale), let p = snap.place.project(at, vp) else { return nil }
+            return (.star(id), SIMD2(p.x, p.y))
+        case .system(let id, let planet?, _):
+            guard let dot = system(snap, vp)?.marks.first(where: { $0.planet.id == planet }) else { return nil }
+            return (.planet(planet, star: id), dot.at)
+        case .roam, .system(_, nil, _):
+            return nil
+        }
+    }
+
     /// How near the Sun a tap goes to it: its 7-point ring, and a fingertip.
     static let sunRing = 12.0
 
