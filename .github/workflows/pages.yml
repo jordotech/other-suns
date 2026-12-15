@@ -2,6 +2,10 @@ name: Publish to GitHub Pages
 on:
   push:
     branches: [main]
+    # The site is Orrery/ alone, so iOS-only changes do not redeploy it.
+    paths:
+      - 'Orrery/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 permissions:
   contents: read

@@ -26,21 +26,14 @@ A native SwiftUI version of the web star map for iPhone and iPad. It reads the s
 
 ### Run it
 
-You need Xcode 27 with an iOS 18 or later simulator, [XcodeGen](https://github.com/yonaskolb/XcodeGen), and Node.js 22 for the fixture tool.
+You need Xcode 27 with an iOS 18 or later simulator, [XcodeGen](https://github.com/yonaskolb/XcodeGen), [just](https://github.com/casey/just), and Node.js 22 for the fixture tool. Run `just` to list every recipe.
 
-1. Generate the Xcode project. The project is not checked in.
+```sh
+just generate   # writes OtherSuns.xcodeproj from project.yml; the project is not checked in
+just sim        # builds Debug, then installs and launches it on the iPhone 17e simulator
+```
 
-   ```sh
-   xcodegen generate
-   ```
-
-2. Open `OtherSuns.xcodeproj` and run the **OtherSuns** scheme. To build from the command line instead, run this with your simulator's UDID:
-
-   ```sh
-   xcodebuild -project OtherSuns.xcodeproj -scheme OtherSuns -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath build build
-   xcrun simctl install <udid> "build/Build/Products/Debug-iphonesimulator/Other Suns.app"
-   xcrun simctl launch <udid> com.jordotech.othersuns
-   ```
+Or open `OtherSuns.xcodeproj` and run the **OtherSuns** scheme.
 
 ### Open on a given view
 
@@ -63,14 +56,10 @@ For example: `xcrun simctl launch <udid> com.jordotech.othersuns -star TRAPPIST-
 The math lives in `OrreryKit`, a Swift package with no UI code. Its tests compare the Swift port against values that the web app's own JavaScript computes.
 
 ```sh
-cd OrreryKit && swift test
+just test-package
 ```
 
-The UI tests in `OtherSunsUITests` tap the real screen. They fly to a star, open it, and go back. Run them on a simulator that no other test run is using, because two runners on one simulator interrupt each other's taps:
-
-```sh
-xcodebuild test -project OtherSuns.xcodeproj -scheme OtherSuns -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath build
-```
+The UI tests in `OtherSunsUITests` tap the real screen. They fly to a star, open it, and go back. `just test` runs the OrreryKit tests, then the UI tests on the iPhone 17e simulator. Run them on a simulator that no other test run is using, because two runners on one simulator interrupt each other's taps.
 
 After you change `Orrery/orbit.js`, `Orrery/index.html` or the CSVs, regenerate the fixture and run the tests again:
 
@@ -79,6 +68,10 @@ node tools/fixtures.mjs > OrreryKit/Tests/OrreryKitTests/web.json
 ```
 
 To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then turns the galaxy at camera distances 70 and 250 and prints the frame intervals and Canvas draw times. It measures true scale; set `SCALE=compressed` for the other.
+
+### Ship it to TestFlight
+
+`just testflight` uploads a clean, pushed branch to internal TestFlight from this Mac. `just release` does the same from main, bumps the version, and records the build. Both need the App Store Connect key in `.env`; see `.env.example` and [docs/release-checklist.md](docs/release-checklist.md).
 
 ### Where things are
 
