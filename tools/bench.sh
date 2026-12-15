@@ -4,12 +4,12 @@
 # A case is a camera distance, for the locked view of the Sun at that distance, or "roam", for free
 # roam from where it starts. Each run launches the app with -bench 8, which turns the locked view
 # round the Sun at 0.5 rad/s, or turns free roam half a radian side to side with 125 drags a second,
-# and prints frame intervals and Canvas draw times after a one-second warm-up. The locked view has
-# the heart beside the Sun, so it also prints the heart's own draw times.
+# and prints frame intervals and Canvas draw times after a one-second warm-up. The heart shows only
+# close to the Sun, as at 1.5e-5 where a flight there ends, so that case also prints its draw times.
 set -eu
 udid=$1 runs=${2:-3}
 shift $(( $# < 2 ? $# : 2 ))
-cases=${*:-70 250 roam}
+cases=${*:-70 250 1.5e-5 roam}
 root=$(cd "$(dirname "$0")/.." && pwd)
 xcodebuild -project "$root/OtherSuns.xcodeproj" -scheme OtherSuns -configuration Release \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$root/build" build -quiet

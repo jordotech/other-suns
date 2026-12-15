@@ -159,32 +159,37 @@ private struct MenuBar: View {
     }
 }
 
-/// The locked view's banner: the star the view circles, and the way back to free roam.
+/// The locked view's banner: the star the view circles, and apart from it the button back to free roam. Roam is outlined
+/// in pink, not filled, because a filled pink pill here means a switch that is on, as True scale is.
 private struct LockedBanner: View {
     let name: String
     let roam: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text("Viewing \(Text(name).foregroundStyle(Theme.ink))")
+        // At accessibility text sizes one row leaves the name a few letters wide, so Roam goes below it.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            Text("Viewing \(Text(name).foregroundStyle(Theme.ink).fontWeight(.semibold))")
                 .foregroundStyle(Theme.dim)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .accessibilityIdentifier("viewing")
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(Theme.surface.opacity(0.85), in: Capsule())
             Button(action: roam) {
-                Text("Roam")
+                Label("Roam", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Theme.button, in: Capsule())
+                    .frame(minHeight: 44)
+                    .background(Theme.surface.opacity(0.85), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
             }
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(Theme.pink)
+            .fixedSize() // the name gives way first
         }
         .font(.subheadline)
-        .padding(.leading, 16)
-        .padding(.trailing, 4)
-        .frame(minHeight: 44)
-        .background(Theme.surface.opacity(0.85), in: Capsule())
     }
 }
 

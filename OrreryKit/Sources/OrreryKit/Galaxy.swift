@@ -154,6 +154,17 @@ public struct Galaxy: Sendable {
         }
     }
 
+    /// How strongly the heart shows, 0 to 1. Beside a circled star it is for the star you are close to, where a tap opens
+    /// it: full within two arrival distances, gone at three, where `isClose` ends. A star with nothing to fit always has it.
+    public func heartAlpha(_ snap: Snapshot) -> Double {
+        switch snap.place {
+        case .roam: 0
+        case .system: 1
+        case .locked(let id, let camera):
+            star(id).flatMap(camera.scale.arrival(at:)).map { max(0, min(1, 3 - camera.dist / $0)) } ?? 1
+        }
+    }
+
     /// How near the Sun a tap goes to it: its 7-point ring, and a fingertip.
     static let sunRing = 12.0
 

@@ -131,6 +131,20 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertEqual(pose(app), left) // and free roam stays still
     }
 
+    func testALongStarNameKeepsRoamWholeAndRoamStillLeavesForFreeRoam() {
+        let name = "WISEP J121756.91+162640.2 A" // the longest name in the catalog
+        let app = launch("-focus", name)
+        let roam = app.buttons["Roam"], viewing = app.staticTexts["viewing"]
+        XCTAssertTrue(roam.waitForExistence(timeout: 5))
+        XCTAssertEqual(viewing.label, "Viewing \(name)") // the whole name for VoiceOver, even when the screen cuts it short
+        XCTAssertTrue(roam.isHittable)
+        XCTAssertTrue(app.frame.contains(roam.frame), "\(roam.frame)")
+        XCTAssertTrue(app.frame.contains(viewing.frame), "\(viewing.frame)")
+        roam.tap()
+        XCTAssertTrue(viewing.waitForNonExistence(timeout: 5))
+        for control in zoomBar(app) + [roam] { XCTAssertFalse(control.exists) }
+    }
+
     func testADragTurnsTheViewWhereItStands() {
         let app = launch("-debug")
         let before = pose(app)
@@ -173,6 +187,19 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(waitFor(heart(app), value: "saved"))
         tapCentre(app) // the heart leaves the star its own tap
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
+
+    func testFromFarAwayTheLockedStarHasNoHeartUntilYouFlyIn() {
+        let app = launch("-forget", "-focus", "Sun", "-dist", "70") // the Sun a speck in the star cloud
+        XCTAssertTrue(app.staticTexts["viewing"].waitForExistence(timeout: 5))
+        sleep(UInt32(flight))
+        XCTAssertFalse(heart(app).exists)
+        tapCentre(app) // from afar, a tap on the circled star flies in to it
+        XCTAssertTrue(heart(app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Roam"].isHittable)
+        app.buttons["Roam"].tap()
+        XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(heart(app).exists)
     }
 
     func testTheListShowsASaveWithFlyToAndRemoveAndRemoveEmptiesIt() {
