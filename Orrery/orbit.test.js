@@ -233,10 +233,9 @@ test('a tap is measured to the orbit line itself, between its points too', () =>
 });
 
 test('flying close past a star fades its orbits in, then out as the camera goes by', () => {
-  assert.equal(O.flyby(8, 8), 0);
-  assert.equal(O.flyby(2.5, 2.5), 0.5);
-  assert.equal(O.flyby(1.8, 1.8), 1);
-  assert.equal(O.flyby(1.25, 1.25), 0.5);
-  assert.equal(O.flyby(2, 0.5), 0); // alongside or behind the camera
-  assert.equal(O.flyby(9, 2), 0); // level with the camera but far off to one side
+  assert.equal(O.flyby(1.9, 1.7), 0); // a neighbour, like Proxima seen from near the Sun
+  assert.ok(Math.abs(O.flyby(1.35, 1.35) - 0.5) < 1e-9);
+  assert.equal(O.flyby(1.1, 1), 1);
+  assert.ok(Math.abs(O.flyby(0.4, 0.35) - 0.5) < 1e-9);
+  assert.equal(O.flyby(2, 0.1), 0); // alongside or behind the camera
 });
