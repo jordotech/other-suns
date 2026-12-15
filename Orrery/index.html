@@ -108,6 +108,17 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
 .retro .panel.mini>header{background:none}
 .retro #dock{background:#fffdf5;border-top:2px solid #111}
 .retro #legend i{background:#111!important}
+/* SPIKE: add ?toon to the address. Bright, thick outlines, chunky buttons. All drawing is our own. */
+.toon body{background:linear-gradient(#1d1b5e,#4b2e9e 55%,#b7559c) fixed}
+.toon{--ink:#2b1b4d;--dim:#6a5a8c;--line:#2b1b4d;--panel:#fff6e0;--brass:#ff8a3d;--void:#fff6e0;--has:#38b94a;--none:#2f8fff;--body:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Trebuchet MS",sans-serif;--display:ui-rounded,"Chalkboard SE","Arial Rounded MT Bold",sans-serif}
+.toon .panel{border:3px solid #2b1b4d;border-radius:18px;box-shadow:0 5px 0 #2b1b4d;background:#fff6e0}
+.toon button,.toon input,.toon select{border:3px solid #2b1b4d!important;border-radius:12px!important;background:#ffd93d!important;color:#2b1b4d;font-weight:700;box-shadow:0 3px 0 #2b1b4d}
+.toon input,.toon select{background:#fff!important}
+.toon button[aria-pressed="true"]{background:#ff8a3d!important;transform:translateY(2px);box-shadow:0 1px 0 #2b1b4d}
+.toon .panel>header{background:#6ec6ff;border-bottom:3px solid #2b1b4d;border-radius:14px 14px 0 0}
+.toon .panel.mini>header{background:none}
+.toon #info h3{color:#e8590c}
+.toon #dock{background:#6ec6ff;border-top:3px solid #2b1b4d;height:52px}
 </style>
 </head>
 <body>
@@ -225,6 +236,8 @@ const $ = id => document.getElementById(id);
 const cv = $('sky'), g = cv.getContext('2d');
 const retro = new URLSearchParams(location.search).has('retro');
 document.documentElement.classList.toggle('retro', retro);
+const toon = new URLSearchParams(location.search).has('toon');
+document.documentElement.classList.toggle('toon', toon);
 const TAU = Math.PI * 2;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Every panel can shrink away. On a wide screen it leaves one button; on a phone it has a tab in the dock.
@@ -283,18 +296,33 @@ const flat = { zoom: 1, tilt: 0 };
 let shown = []; // clickable points of the last frame
 
 function colorOf(teff) {
+  if (toon) { const k = teff || 5500; return k < 3700 ? '#ff6b5e' : k < 5200 ? '#ff9f43' : k < 6000 ? '#ffd93d' : k < 7500 ? '#fff1a8' : '#6ec6ff'; }
   const t = (teff || 5500) / 100, c = v => Math.max(0, Math.min(255, v)) | 0;
   const r = t <= 66 ? 255 : 329.7 * (t - 60) ** -0.1332;
   const gr = t <= 66 ? 99.47 * Math.log(t) - 161.1 : 288.1 * (t - 60) ** -0.0755;
   const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5 * Math.log(t - 10) - 305;
   return `rgb(${c(r)},${c(gr)},${c(b)})`;
 }
+// A round character: outline, shine, eyes and a mouth that says how hot it is.
+function buddy(c, x, y, r, color, mood = 'happy') {
+  const disc = (dx, dy, k, fill) => { c.fillStyle = fill; c.beginPath(); c.arc(x + dx * r, y + dy * r, k * r, 0, TAU); c.fill(); };
+  disc(0, 0, 1.18, '#2b1b4d'); disc(0, 0, 1, color); disc(-0.42, -0.45, 0.2, '#ffffffaa');
+  if (r < 4) return;
+  for (const side of [-1, 1]) { disc(side * 0.36, -0.1, 0.26, '#fff'); disc(side * 0.36 + 0.05, -0.07, 0.13, '#2b1b4d'); }
+  c.strokeStyle = c.fillStyle = '#2b1b4d'; c.lineWidth = Math.max(1, r * 0.13); c.lineCap = 'round'; c.beginPath();
+  if (mood === 'hot') { c.arc(x, y + r * 0.45, r * 0.22, 0, TAU); c.fill(); disc(0.9, -0.55, 0.2, '#8fe3ff'); }
+  else if (mood === 'cold') { c.moveTo(x - r * 0.35, y + r * 0.45); for (let i = 1; i <= 4; i++) c.lineTo(x + r * (-0.35 + i * 0.175), y + r * (i % 2 ? 0.36 : 0.45)); c.stroke(); }
+  else { c.arc(x, y + r * 0.22, r * 0.36, 0.2, Math.PI - 0.2); c.stroke(); }
+  c.lineWidth = 1; c.lineCap = 'butt';
+}
 const glows = new Map();
 function glow(teff) {
   const key = Math.round((teff || 5500) / 500) * 500;
   if (!glows.has(key)) {
     const s = document.createElement('canvas'); s.width = s.height = 64;
-    const x = s.getContext('2d'), col = colorOf(key), grad = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    const x = s.getContext('2d');
+    if (toon) { buddy(x, 32, 32, 22, colorOf(key)); glows.set(key, s); return s; }
+    const col = colorOf(key), grad = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     grad.addColorStop(0, '#fff'); grad.addColorStop(0.07, col); grad.addColorStop(0.16, col);
     grad.addColorStop(0.3, col.replace('rgb', 'rgba').replace(')', ',.22)')); grad.addColorStop(1, 'transparent');
     x.fillStyle = grad; x.fillRect(0, 0, 64, 64); glows.set(key, s);
@@ -304,7 +332,11 @@ function glow(teff) {
 const sprite = (teff, x, y, size) => retro ? dot(x, y, Math.max(1.5, size / 9), '#fff')
   : g.drawImage(glow(teff), x - size / 2, y - size / 2, size, size);
 function dot(x, y, r, color) { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
-function label(text, x, y, color = '#e8ecf5') { g.fillStyle = color; g.font = '12px "IBM Plex Mono", monospace'; g.fillText(text, x, y); }
+function label(text, x, y, color = '#e8ecf5') {
+  g.fillStyle = color; g.font = toon ? '700 14px ui-rounded, "Arial Rounded MT Bold", sans-serif' : '12px "IBM Plex Mono", monospace';
+  if (toon) { g.strokeStyle = '#2b1b4d'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeText(text, x, y); g.lineWidth = 1; }
+  g.fillText(text, x, y);
+}
 
 const PARSECS = 30; // parsecs per galaxy unit at true scale
 const AU = 1 / 206265 / PARSECS; // one Earth-Sun distance in galaxy units at true scale
@@ -342,7 +374,7 @@ function meter() {
 function drawGalaxy() {
   // Glows add up to white where stars crowd, which would hide the two colors.
   const show = $('show').value, tint = $('tint').getAttribute('aria-pressed') === 'true';
-  g.globalCompositeOperation = tint ? 'source-over' : 'lighter';
+  g.globalCompositeOperation = tint || toon ? 'source-over' : 'lighter';
   g.globalAlpha = focus ? 0.45 : 1;
   // Back to front through the list, so planet hosts are painted over the rest.
   for (let i = stars.length - 1; i >= 0; i--) {
@@ -455,18 +487,23 @@ function drawOrbits(s, cx, cy, R, squash, lift, spin, power, zoneReach = Infinit
   }
   const paths = new Map(); // kept so a tap on an orbit line finds its planet
   for (const [p, o] of orbits) {
-    g.strokeStyle = p === hover || p === picked ? '#e0b25c' : '#3a4a6b';
+    g.strokeStyle = p === hover || p === picked ? (toon ? '#ffd93d' : '#e0b25c') : toon ? '#ffffff99' : '#3a4a6b';
+    g.lineWidth = toon ? 3 : 1;
     g.setLineDash(o.phaseKnown ? [] : [4, 5]);
     g.beginPath();
     const path = Array.from({ length: 241 }, (_, i) => warp(O.point(o, i / 240 * TAU)));
     paths.set(p, path);
     for (const point of path) g.lineTo(...point);
-    g.stroke(); g.setLineDash([]);
+    g.stroke(); g.setLineDash([]); g.lineWidth = 1;
   }
   for (const [p, o] of orbits) {
     const [x, y] = warp(O.position(o, jd));
     const size = Math.max(3, Math.min(11, 2.2 * Math.sqrt(p.radius || 1.5)));
-    dot(x, y, size, p.temp > 1000 ? '#ff9466' : p.temp > 320 ? '#e0b25c' : '#8fc7ff');
+    if (toon) { // Earth, at 255 K, should be the happy one.
+      const mood = p.temp > 400 ? 'hot' : !p.temp || p.temp >= 220 ? 'happy' : 'cold';
+      buddy(g, x, y, size * 1.6 + 3, { hot: '#ff6b5e', happy: '#5fd35f', cold: '#6ec6ff' }[mood], mood);
+    }
+    else dot(x, y, size, p.temp > 1000 ? '#ff9466' : p.temp > 320 ? '#e0b25c' : '#8fc7ff');
     label(O.shortName(p.name), x + size + 4, y + 4);
     shown.push({ x, y, star: s, planet: p, path: paths.get(p) });
   }
