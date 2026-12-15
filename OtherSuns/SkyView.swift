@@ -127,6 +127,7 @@ private struct LockedBanner: View {
                 .foregroundStyle(Theme.dim)
                 .lineLimit(1)
                 .truncationMode(.middle)
+                .accessibilityIdentifier("viewing")
             Button(action: roam) {
                 Text("Roam")
                     .font(.subheadline.weight(.semibold))

@@ -48,8 +48,13 @@ struct OtherSunsApp: App {
         if benching { // keep turning, for the frame-time measurement
             sky.driftRate = 0.5
             sky.driftDelay = 0
-            if case .roam = sky.place { // free roam never drifts, so turn it as a finger would, 125 times a second
-                Task { while true { try? await Task.sleep(for: .milliseconds(8)); sky.drag(dx: 2, dy: 0, side: 393, at: Date.timeIntervalSinceReferenceDate) } }
+            if case .roam = sky.place { // free roam never drifts: look half a radian side to side, 125 drags a second
+                Task {
+                    for tick in 0... {
+                        try? await Task.sleep(for: .milliseconds(8))
+                        sky.drag(dx: tick / 94 % 2 == 0 ? 2 : -2, dy: 0, side: 393, at: Date.timeIntervalSinceReferenceDate)
+                    }
+                }
             }
         }
         return sky
