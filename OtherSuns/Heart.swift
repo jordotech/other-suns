@@ -3,7 +3,8 @@ import QuartzCore
 import SwiftUI
 
 /// A heart beside the picked star or planet, swaying gently so it reads as solid: filled pink once that object is saved,
-/// a dim outline before. A tap keeps the object with where the viewer is now, or forgets it.
+/// a dim outline before. Beside a star it shows only once you are close. A tap keeps the object with where the viewer is
+/// now, or forgets it.
 struct HeartButton: View {
     let sky: Sky
     let viewport: Viewport
@@ -12,8 +13,9 @@ struct HeartButton: View {
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            if let pick = sky.galaxy.selection(sky.snapshot(at: t), viewport) {
+            let t = timeline.date.timeIntervalSinceReferenceDate, snap = sky.snapshot(at: t), alpha = sky.galaxy.heartAlpha(snap)
+            // Not drawn at all when hidden, so it never takes a tap meant for the sky.
+            if alpha > 0, let pick = sky.galaxy.selection(snap, viewport) {
                 let saved = sky.favorites.contains(pick.object)
                 Button {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -31,6 +33,7 @@ struct HeartButton: View {
                 .accessibilityLabel(Text(verbatim: { switch pick.object { case .star(let name), .planet(let name, _): "Save \(name)" } }()))
                 .accessibilityValue(saved ? "saved" : "not saved")
                 .accessibilityIdentifier("heart")
+                .opacity(alpha)
                 .position(beside(pick.at))
             }
         }

@@ -56,6 +56,46 @@ func temporaryFile() -> URL { FileManager.default.temporaryDirectory.appending(p
     #expect(small.selection(snap(.system("Host", planet: nil, camera: overview(.real))), phone) == nil)
 }
 
+// The heart is for the star you are close to: it shows only where a tap on the star opens it, and fades as you back away.
+
+func lockedOnHost(_ scale: Scale, arrivals: Double) -> Snapshot {
+    var camera = circling(scale)
+    camera.dist = scale.arrival(at: host)! * arrivals
+    return snap(.locked("Host", camera))
+}
+
+@Test(arguments: scales) func fromFarAwayTheLockedStarHasNoHeart(_ scale: Scale) {
+    var away = circling(scale)
+    away.dist = 70
+    #expect(small.heartAlpha(snap(.locked("Host", away))) == 0)
+}
+
+@Test(arguments: scales) func onArrivalTheHeartShowsInFull(_ scale: Scale) {
+    #expect(small.heartAlpha(lockedOnHost(scale, arrivals: 1)) == 1)
+}
+
+@Test(arguments: scales) func backingAwayTheHeartFadesOutAndIsGoneBeforeATapStopsOpeningTheStar(_ scale: Scale) {
+    let steps = stride(from: 1.0, through: 4, by: 0.125).map { lockedOnHost(scale, arrivals: $0) }
+    let alphas = steps.map(small.heartAlpha)
+    #expect(zip(alphas, alphas.dropFirst()).allSatisfy { $0 >= $1 }, "\(alphas)")
+    #expect(alphas.contains { $0 > 0 && $0 < 1 }, "\(alphas)") // a fade, not a pop
+    #expect(alphas.last == 0)
+    for (s, alpha) in zip(steps, alphas) where alpha > 0 {
+        guard case .locked(_, let camera) = s.place else { continue }
+        #expect(small.tap(at: screen(host, camera), s, phone) == .open("Host", planet: nil), "\(camera.dist)")
+    }
+}
+
+@Test func aStarWithNothingToFitKeepsItsHeartFromAnyDistanceAtTrueScale() {
+    for dist in [70.0, 2000] {
+        #expect(small.heartAlpha(snap(.locked("Far", Camera(yaw: 0.6, pitch: 0.35, dist: dist, target: far.place(.real)!, scale: .real)))) == 1)
+    }
+}
+
+@Test(arguments: scales) func aPickedPlanetInASystemAlwaysHasItsHeart(_ scale: Scale) {
+    #expect(small.heartAlpha(snap(.system("Host", planet: "Host b", camera: overview(scale)))) == 1)
+}
+
 // Resolving: a saved view becomes a place in today's catalog again, or nothing if the catalog has lost it.
 
 @Test(arguments: scales) func aSavedStarResolvesToTheLockedViewItWasSavedFrom(_ scale: Scale) throws {
