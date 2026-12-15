@@ -5,11 +5,10 @@
 <title>Other Suns</title>
 <meta name="claude:search" content="Other Suns is a star map and orrery of the known exoplanets from the NASA Exoplanet Archive. Fly through the host stars, open a system to watch its planets orbit with their measured periods and shapes. Dark space visualization with search and a time control.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* layout: full-bleed canvas, floating search top-left, facts right, time bar bottom */
-:root{color-scheme:dark;--void:#070b14;--panel:#0e1524e6;--line:#26324a;--ink:#e8ecf5;--dim:#8b97b0;--brass:#e0b25c;--hz:#4fae8c;--has:#5fe37a;--none:#4d8dff;
---display:"Fraunces",Georgia,serif;--body:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+:root{color-scheme:dark;--void:#0E0A1F;--panel:#181230e6;--line:#2c2355;--ink:#F4F0FF;--dim:#a79dcc;--brass:#FF2E93;--hz:#19E3D0;--has:#19E3D0;--none:#8B5CF6;
+--display:-apple-system,system-ui,"Segoe UI",sans-serif;--body:-apple-system,system-ui,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink);font:13px/1.5 var(--body)}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
@@ -28,17 +27,17 @@ h1{font:600 22px/1.2 var(--display);margin:0 0 2px}
 #sift[hidden],#legend[hidden]{display:none}
 #sift select{font:inherit;color:inherit;background:var(--void);border:1px solid var(--line);border-radius:6px;padding:4px}
 #legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 6px}
-#link{width:100%;margin-top:8px;background:#070b14;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
-dialog{width:min(720px,calc(100% - 32px));height:min(80%,720px);padding:0;background:#0e1524;color:var(--ink);border:1px solid var(--line);border-radius:10px}
+#link{width:100%;margin-top:8px;background:#0E0A1F;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+dialog{width:min(720px,calc(100% - 32px));height:min(80%,720px);padding:0;background:#181230;color:var(--ink);border:1px solid var(--line);border-radius:10px}
 dialog[open]{display:flex;flex-direction:column}
-dialog::backdrop{background:#070b14b0}
+dialog::backdrop{background:#0E0A1Fb0}
 #filters{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:12px;border-bottom:1px solid var(--line)}
 #filters select{font:inherit;color:inherit;background:var(--void);border:1px solid var(--line);border-radius:6px;padding:3px}
 #matches{color:var(--dim);margin-right:auto}
 #rows{overflow:auto;flex:1}
 #pager{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th{position:sticky;top:0;background:#0e1524;color:var(--dim);font-weight:400;text-align:left}
+th{position:sticky;top:0;background:#181230;color:var(--dim);font-weight:400;text-align:left}
 th button{border:0;padding:0}
 th[aria-sort] button{color:var(--brass)}
 th,td{padding:5px 12px;border-bottom:1px solid var(--line)}
@@ -48,16 +47,16 @@ td button{white-space:nowrap}
 .about h3{font:600 15px var(--display);color:var(--brass);margin:18px 0 4px}
 .about ul{margin:0;padding-left:18px}
 .about a{color:var(--brass)}
-#q{width:100%;margin:10px 0 6px;background:#070b14;border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+#q{width:100%;margin:10px 0 6px;background:#0E0A1F;border:1px solid var(--line);border-radius:6px;padding:7px 9px}
 #results button{display:flex;justify-content:space-between;width:100%;border:0;text-align:left;padding:5px 6px}
-#results button:hover{background:#1a2438}
+#results button:hover{background:#241a45}
 #results span,.dim{color:var(--dim)}
 #info{top:16px;right:16px;width:320px;max-height:calc(100% - 120px);overflow:auto}
 #info h2{font:600 26px/1.2 var(--display);margin:0 0 4px;text-wrap:balance}
 #info h3{font:600 15px var(--display);margin:14px 0 4px;color:var(--brass)}
 #info section{margin:10px -8px 0;padding:0 8px 6px;border:1px solid transparent;border-radius:8px}
 #info section h3{margin-top:6px}
-#info section.picked{border-color:var(--brass);background:#e0b25c1f}
+#info section.picked{border-color:var(--brass);background:#FF2E931f}
 dl{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;margin:0}
 dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 #time{left:16px;right:16px;bottom:16px}
@@ -75,7 +74,7 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
 .fold{float:right;margin:-4px -4px 4px 8px;padding:2px 9px}
 #time .fold,#meter .fold{float:none;margin:0}
 #meter .fold{align-self:flex-start}
-.panel>header{position:sticky;top:-12px;z-index:1;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin:-12px -12px 8px;padding:12px 12px 8px;background:#0e1524;border-radius:9px 9px 0 0;border-bottom:1px solid var(--line)}
+.panel>header{position:sticky;top:-12px;z-index:1;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin:-12px -12px 8px;padding:12px 12px 8px;background:#181230;border-radius:9px 9px 0 0;border-bottom:1px solid var(--line)}
 .panel>header h1,.panel>header h2{margin:0}
 .panel>header .fold{float:none;margin:0 0 0 auto;flex:none;padding:6px 14px}
 .panel.mini{width:auto!important;padding:6px;overflow:visible}
@@ -93,9 +92,18 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
   .grow{display:block;flex:none;margin-left:auto;padding:6px 14px}
   .panel>header .grow+.fold{margin-left:0}
   #meter{justify-content:center}#zoomBar{height:110px}#q{font-size:16px}
-  #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:52px;box-sizing:border-box;gap:6px;padding:8px;background:#0e1524;border-top:1px solid var(--line)}
+  #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:52px;box-sizing:border-box;gap:6px;padding:8px;background:#181230;border-top:1px solid var(--line)}
   #dock button{flex:1}
 }
+/* Clean and minimal: no borders, soft surfaces, pill buttons. */
+.panel{border:0;border-radius:18px}
+button{border-color:transparent;border-radius:99px;background:#8B5CF626}
+button:hover{border-color:var(--brass)}
+#results button,th button,#chips button{font-weight:500}
+input,#sift select,#filters select{border-color:transparent!important;border-radius:12px!important;background:#8B5CF61f!important}
+.panel>header{border-bottom:0}
+#info h2,h1,.about h2{letter-spacing:-.01em;font-weight:700}
+th button,#results button{background:none}
 </style>
 </head>
 <body>
@@ -268,28 +276,24 @@ const FLIGHT_MS = 2000; // every jump takes this long, so longer ones move faste
 const flat = { zoom: 1, tilt: 0 };
 let shown = []; // clickable points of the last frame
 
-function colorOf(teff) {
-  const t = (teff || 5500) / 100, c = v => Math.max(0, Math.min(255, v)) | 0;
-  const r = t <= 66 ? 255 : 329.7 * (t - 60) ** -0.1332;
-  const gr = t <= 66 ? 99.47 * Math.log(t) - 161.1 : 288.1 * (t - 60) ** -0.0755;
-  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5 * Math.log(t - 10) - 305;
-  return `rgb(${c(r)},${c(gr)},${c(b)})`;
+function colorOf(teff) { // cool stars pink, Sun-like near white, hot ones turquoise then purple
+  const k = teff || 5500;
+  return k < 5000 ? '#FF2E93' : k < 5600 ? '#ff93c6' : k < 6200 ? '#C4B5FD' : k < 8000 ? '#19E3D0' : '#8B5CF6';
 }
 const glows = new Map();
 function glow(teff) {
   const key = Math.round((teff || 5500) / 500) * 500;
   if (!glows.has(key)) {
     const s = document.createElement('canvas'); s.width = s.height = 64;
-    const x = s.getContext('2d'), col = colorOf(key), grad = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, '#fff'); grad.addColorStop(0.07, col); grad.addColorStop(0.16, col);
-    grad.addColorStop(0.3, col.replace('rgb', 'rgba').replace(')', ',.22)')); grad.addColorStop(1, 'transparent');
-    x.fillStyle = grad; x.fillRect(0, 0, 64, 64); glows.set(key, s);
+    const x = s.getContext('2d'), col = colorOf(key);
+    for (const [r, alpha] of [[14, 0.16], [6, 1]]) { x.globalAlpha = alpha; x.fillStyle = col; x.beginPath(); x.arc(32, 32, r, 0, TAU); x.fill(); }
+    glows.set(key, s);
   }
   return glows.get(key);
 }
 const sprite = (teff, x, y, size) => g.drawImage(glow(teff), x - size / 2, y - size / 2, size, size);
 function dot(x, y, r, color) { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
-function label(text, x, y, color = '#e8ecf5') { g.fillStyle = color; g.font = '12px "IBM Plex Mono", monospace'; g.fillText(text, x, y); }
+function label(text, x, y, color = '#F4F0FF') { g.fillStyle = color; g.font = '500 12px -apple-system, system-ui, sans-serif'; g.fillText(text, x, y); }
 
 const PARSECS = 30; // parsecs per galaxy unit at true scale
 const AU = 1 / 206265 / PARSECS; // one Earth-Sun distance in galaxy units at true scale
@@ -327,7 +331,7 @@ function meter() {
 function drawGalaxy() {
   // Glows add up to white where stars crowd, which would hide the two colors.
   const show = $('show').value, tint = $('tint').getAttribute('aria-pressed') === 'true';
-  g.globalCompositeOperation = tint ? 'source-over' : 'lighter';
+  g.globalCompositeOperation = 'source-over'; // adding colours up would wash the palette out to white
   g.globalAlpha = focus ? 0.45 : 1;
   // Back to front through the list, so planet hosts are painted over the rest.
   for (let i = stars.length - 1; i >= 0; i--) {
@@ -336,7 +340,7 @@ function drawGalaxy() {
     const p = project(s.xyz);
     if (!p || p[0] < -20 || p[0] > W + 20 || p[1] < -20 || p[1] > H + 20) continue;
     const size = trueScale ? 3 + Math.min(8, s.planets.length) : Math.min(40, 4 + 220 / p[2] + s.planets.length);
-    const color = tint ? (s.planets.length ? '#5fe37a' : '#4d8dff') : (s.color ??= colorOf(s.teff));
+    const color = tint ? (s.planets.length ? '#19E3D0' : '#8B5CF6') : (s.color ??= colorOf(s.teff));
     if (size < 14) {
       g.fillStyle = color;
       g.fillRect(p[0] - size / 6, p[1] - size / 6, size / 3, size / 3);
@@ -352,9 +356,9 @@ function drawGalaxy() {
   const sunPassed = drawFlyby(show);
   if (sun && focus !== home && !sunOrbits && !sunPassed) {
     shown.push({ x: sun[0], y: sun[1], star: home });
-    g.strokeStyle = '#e0b25c'; g.beginPath(); g.arc(sun[0], sun[1], 7, 0, TAU); g.stroke();
-    g.fillStyle = '#070b14dd'; g.fillRect(sun[0] + 9, sun[1] - 9, 76, 18);
-    label('Sun (you)', sun[0] + 11, sun[1] + 4, '#e0b25c');
+    g.strokeStyle = '#FF2E93'; g.beginPath(); g.arc(sun[0], sun[1], 7, 0, TAU); g.stroke();
+    g.fillStyle = '#0E0A1Fdd'; g.fillRect(sun[0] + 9, sun[1] - 9, 76, 18);
+    label('Sun (you)', sun[0] + 11, sun[1] + 4, '#FF2E93');
   }
 }
 
@@ -378,7 +382,7 @@ function drawFlyby(show) {
     g.globalAlpha = alpha;
     drawOrbits(s, x, y, R, Math.max(0.2, Math.abs(Math.sin(cam.pitch))), Math.cos(cam.pitch), cam.yaw, 0.45, 1.5);
     sprite(s.teff, x, y, 46);
-    g.textAlign = 'center'; label(s === home ? 'Sun (you)' : s.name, x, y + 34, '#e0b25c'); g.textAlign = 'left';
+    g.textAlign = 'center'; label(s === home ? 'Sun (you)' : s.name, x, y + 34, '#FF2E93'); g.textAlign = 'left';
     sunOrbits ||= !focus; // lets time run when nothing is chosen
     sunPassed ||= s === home;
   }
@@ -404,7 +408,7 @@ function drawFocus() {
   if (g.globalAlpha) {
     const squash = Math.max(0.2, Math.abs(Math.sin(cam.pitch)));
     const shade = g.createRadialGradient(cx, cy, 0, cx, cy, R * 1.25);
-    shade.addColorStop(0.75, '#070b14e6'); shade.addColorStop(1, '#070b1400');
+    shade.addColorStop(0.75, '#0E0A1Fe6'); shade.addColorStop(1, '#0E0A1F00');
     if (!trueScale) { // enlarged orbits cover real stars, so dim those and make them unclickable
       dot(cx, cy, R * 1.25, shade);
       shown = shown.filter(h => Math.hypot(h.x - cx, h.y - cy) > R);
@@ -433,14 +437,14 @@ function drawOrbits(s, cx, cy, R, squash, lift, spin, power, zoneReach = Infinit
   };
   const ring = (r, E) => warp([r * Math.cos(E), r * Math.sin(E)]);
   if (zone && zone[1] <= max * zoneReach) {
-    g.fillStyle = '#4fae8c22'; g.beginPath();
+    g.fillStyle = '#19E3D022'; g.beginPath();
     for (const [r, dir] of [[zone[1], 1], [zone[0], -1]])
       for (let i = 0; i <= 120; i++) g.lineTo(...ring(r, dir * i / 120 * TAU));
     g.fill();
   }
   const paths = new Map(); // kept so a tap on an orbit line finds its planet
   for (const [p, o] of orbits) {
-    g.strokeStyle = p === hover || p === picked ? '#e0b25c' : '#3a4a6b';
+    g.strokeStyle = p === hover || p === picked ? '#FF2E93' : '#4a3a8c';
     g.setLineDash(o.phaseKnown ? [] : [4, 5]);
     g.beginPath();
     const path = Array.from({ length: 241 }, (_, i) => warp(O.point(o, i / 240 * TAU)));
@@ -451,7 +455,7 @@ function drawOrbits(s, cx, cy, R, squash, lift, spin, power, zoneReach = Infinit
   for (const [p, o] of orbits) {
     const [x, y] = warp(O.position(o, jd));
     const size = Math.max(3, Math.min(11, 2.2 * Math.sqrt(p.radius || 1.5)));
-    dot(x, y, size, p.temp > 1000 ? '#ff9466' : p.temp > 320 ? '#e0b25c' : '#8fc7ff');
+    dot(x, y, size, p.temp > 400 ? '#FF2E93' : !p.temp || p.temp >= 220 ? '#19E3D0' : '#8B5CF6');
     label(O.shortName(p.name), x + size + 4, y + 4);
     shown.push({ x, y, star: s, planet: p, path: paths.get(p) });
   }
@@ -464,15 +468,15 @@ function drawSystem() {
   if (!drawOrbits(current, cx, cy, R, Math.cos(flat.tilt), Math.sin(flat.tilt), 0, trueScale ? 1 : 0.45))
     label(current.planets.length ? 'No period or orbit size has been measured for this system.' : 'No planets are known around this star.', cx - (current.planets.length ? 200 : 135), cy - 40);
   const flipped = Math.cos(flat.tilt) < 0; // seen from the other side, Earth is downwards
-  if (current !== home) label(flipped ? '↓ toward Earth' : '↑ toward Earth', cx - 48, flipped ? H - 100 : 28, '#8b97b0');
+  if (current !== home) label(flipped ? '↓ toward Earth' : '↑ toward Earth', cx - 48, flipped ? H - 100 : 28, '#a79dcc');
 }
 
 function drawAll() {
   const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.46 * flat.zoom, lo = Math.log10(0.005), span = Math.log10(200) - lo;
   const radius = a => R * Math.max(0, Math.log10(a) - lo) / span;
   for (const a of [0.01, 0.1, 1, 10, 100]) {
-    g.strokeStyle = '#1b253b'; g.beginPath(); g.arc(cx, cy, radius(a), 0, TAU); g.stroke();
-    label(a + ' AU', cx + 4, cy - radius(a) - 3, '#5d6983');
+    g.strokeStyle = '#211a3d'; g.beginPath(); g.arc(cx, cy, radius(a), 0, TAU); g.stroke();
+    label(a + ' AU', cx + 4, cy - radius(a) - 3, '#6f6596');
   }
   sprite(5772, cx, cy, 30);
   for (const { star, planet, orbit } of planets) {
