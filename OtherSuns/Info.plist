@@ -8,5 +8,8 @@
 		<key>UIColorName</key>
 		<string>Void</string>
 	</dict>
+	<!-- The app makes no network calls and uses no encryption, so TestFlight asks no export-compliance questions. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
