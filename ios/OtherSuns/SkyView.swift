@@ -142,11 +142,13 @@ final class FrameMeter {
                 let s = xs.sorted()
                 return String(format: "median %.2f ms, p95 %.2f ms, max %.2f ms", s[s.count / 2] * 1000, s[s.count * 95 / 100] * 1000, s.last! * 1000)
             }
-            print("""
+            // Unbuffered, so `simctl launch --stdout` sees it while the app keeps running.
+            FileHandle.standardOutput.write(Data("""
                 BENCH frames \(intervals.count) over \(seconds) s, stars drawn per frame median \(drawn.sorted()[drawn.count / 2])
                 BENCH frame interval: \(ms(intervals)), late (>25 ms) \(intervals.filter { $0 > 0.025 }.count)
                 BENCH draw call work: \(ms(work))
-                """)
+
+                """.utf8))
         }
     }
 }
