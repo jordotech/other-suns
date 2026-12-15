@@ -29,8 +29,12 @@ struct Renderer {
         sky.opacity = circling == nil ? 1 : 0.45 // the circled star stands out
         for (color, path) in paths { sky.fill(path, with: .color(Color(hex: color))) }
 
+        // In free roam, a star passed close enough shows its orbits, drawn as the locked view draws its star's.
+        let flybys = circling == nil ? galaxy.flybys(snap, viewport) : []
+        for layout in flybys { drawFocus(&ctx, layout, camera: nil) }
         if let circling, let layout = galaxy.focus(snap, viewport) { drawFocus(&ctx, layout, camera: circling.camera) }
-        if circling?.id != "Sun", let sun = snap.place.project(.zero, viewport) {
+        if circling?.id != "Sun", !flybys.contains(where: { $0.star.id == "Sun" }),
+           let sun = snap.place.project(.zero, viewport) {
             let at = CGPoint(x: sun.x, y: sun.y)
             ctx.stroke(Path(ellipseIn: CGRect(x: at.x - 7, y: at.y - 7, width: 14, height: 14)), with: .color(Theme.pink))
             label(&ctx, "Sun (you)", at: CGPoint(x: at.x + 11, y: at.y), anchor: .leading, color: Theme.pink, backed: true)
@@ -38,22 +42,26 @@ struct Renderer {
         return drawn
     }
 
-    private func drawFocus(_ ctx: inout GraphicsContext, _ layout: FocusLayout, camera: Camera) {
+    /// `camera` is the locked view's; nil for a star passed in free roam, whose dot and name fade with its orbits
+    /// and which has no "Tap to open" (a tap there flies to it, as for any star in free roam).
+    private func drawFocus(_ ctx: inout GraphicsContext, _ layout: FocusLayout, camera: Camera?) {
         let center = CGPoint(x: layout.center.x, y: layout.center.y), r = layout.radius
         if layout.alpha > 0 {
             var orbits = ctx
             orbits.opacity = layout.alpha
-            if camera.scale == .compressed { // enlarged orbits cover real stars, so dim those behind them
+            if camera?.scale == .compressed { // enlarged orbits cover real stars, so dim those behind them
                 let shade = Gradient(stops: [.init(color: Theme.void.opacity(0.9), location: 0.75), .init(color: Theme.void.opacity(0), location: 1)])
                 orbits.fill(Path(ellipseIn: CGRect(x: center.x - r * 1.25, y: center.y - r * 1.25, width: r * 2.5, height: r * 2.5)),
                             with: .radialGradient(shade, center: center, startRadius: 0, endRadius: r * 1.25))
             }
             drawOrbits(&orbits, layout.warp, layout.star, layout.marks, selected: nil, zoneLimit: 1.5)
         }
-        dot(&ctx, at: center, diameter: 9, color: Color(hex: starColor(teff: layout.star.teff)))
+        var rest = ctx
+        if camera == nil { rest.opacity = layout.alpha }
+        dot(&rest, at: center, diameter: 9, color: Color(hex: starColor(teff: layout.star.teff)))
         let below = CGPoint(x: center.x, y: center.y + min(viewport.height * 0.35, r * layout.warp.squash) + 16)
-        label(&ctx, layout.star.name, at: below, anchor: .top, color: Theme.ink)
-        if snap.arrived >= 1, galaxy.isClose(to: layout.star, camera) {
+        label(&rest, layout.star.name, at: below, anchor: .top, color: Theme.ink)
+        if let camera, snap.arrived >= 1, galaxy.isClose(to: layout.star, camera) {
             label(&ctx, "Tap to open", at: CGPoint(x: below.x, y: below.y + 18), anchor: .top, color: Theme.dim)
         }
     }
