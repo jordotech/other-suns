@@ -73,6 +73,15 @@ public struct FocusLayout: Sendable {
     public let marks: [PlanetMark]
 }
 
+/// How strongly to show a passed star's orbits, by how many points its widest orbit spans on a screen whose
+/// shorter side is `side`. The web's drawFlyby() runs only at compressed scale, where its 1.5-unit threshold
+/// is a compressed distance, so free roam (true scale only) uses the web's true-scale fade from drawFocus():
+/// in as the widest orbit grows from 4 to 34 points. Out again once it spans the screen, as the web's depth
+/// fade does when the camera passes through a system, so a star flown through does not fill the sky.
+public func flybyAlpha(radius: Double, side: Double) -> Double {
+    max(0, min(1, (radius - 4) / 30, (2 * side - radius) / side))
+}
+
 public enum TapResult: Equatable, Sendable {
     case fly(Star.ID)
     case open(Star.ID, planet: Planet.ID?)
@@ -85,12 +94,18 @@ public struct Galaxy: Sendable {
     public let catalog: Catalog
     /// Each star's position at each scale, in catalog order; nil for the few with no measured distance.
     private let real, compressed: [SIMD3<Double>?]
+    /// Each star's widest orbit in AU, in catalog order; nil when no orbit can be drawn. Worked out once, so a
+    /// frame passing a star does not recompute every host's orbits to find the near ones.
+    private let reaches: [Double?]
+    private let widestReach: Double
     private let index: [Star.ID: Int]
 
     public init(_ catalog: Catalog) {
         self.catalog = catalog
         real = catalog.stars.map { $0.place(.real) }
         compressed = catalog.stars.map { $0.place(.compressed) }
+        reaches = catalog.stars.map(\.reach)
+        widestReach = reaches.compactMap { $0 }.max() ?? 0
         index = Dictionary(catalog.stars.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
@@ -115,7 +130,7 @@ public struct Galaxy: Sendable {
         }
     }
 
-    /// The star the locked view circles, with its orbits as they fade in. Free roam shows no orbits.
+    /// The star the locked view circles, with its orbits as they fade in.
     public func focus(_ snap: Snapshot, _ vp: Viewport) -> FocusLayout? {
         guard case .locked(let id, let camera) = snap.place, let i = index[id] else { return nil }
         let real = camera.scale == .real, star = catalog.stars[i], side = min(vp.width, vp.height)
@@ -129,6 +144,35 @@ public struct Galaxy: Sendable {
                         lift: cos(camera.pitch), spin: camera.yaw, power: real ? 1 : 0.45)
         return FocusLayout(star: star, center: center, radius: radius, alpha: alpha, warp: warp,
                            marks: alpha > 0 ? warp.marks(for: star, at: snap.jd) : [])
+    }
+
+    /// Stars whose orbits show because the eye is passing close to them in free roam, nearest first: the web's
+    /// drawFlyby() choice (planet hosts with their centre on screen, the two nearest by depth), drawn at true
+    /// size with `flybyAlpha`. Empty outside free roam, where the locked view already draws its star's orbits.
+    public func flybys(_ snap: Snapshot, _ vp: Viewport) -> [FocusLayout] {
+        guard case .roam(let pose) = snap.place, widestReach > 0 else { return [] }
+        let side = min(vp.width, vp.height), focal = side * 0.95
+        // Nothing can show from farther than this: even the widest orbit spans 4 points at `maxDepth`, and a
+        // centre on screen is at most the screen's half-diagonal over the focal length farther than its depth.
+        let maxDepth = widestReach * Scale.au * focal / 4
+        let cutoff = maxDepth * (1 + pow(vp.width / 2 / focal, 2) + pow(vp.height / 2 / focal, 2)).squareRoot()
+        var found: [(depth: Double, star: Star, center: SIMD2<Double>, radius: Double, alpha: Double)] = []
+        for (i, at) in real.enumerated() {
+            guard let at, let reach = reaches[i] else { continue }
+            let off = at - pose.position
+            if (off * off).sum() > cutoff * cutoff { continue }
+            guard let p = pose.project(at, width: vp.width, height: vp.height, near: Pose.near),
+                  p.x > 0, p.x < vp.width, p.y > 0, p.y < vp.height else { continue }
+            let radius = reach * Scale.au * focal / p.z, alpha = flybyAlpha(radius: radius, side: side)
+            if alpha > 0 { found.append((p.z, catalog.stars[i], SIMD2(p.x, p.y), radius, alpha)) }
+        }
+        // The orbit plane lies level in the galaxy, so it turns and tilts with the eye, as in the locked view.
+        return found.sorted { $0.depth < $1.depth }.prefix(2).map { near in
+            let warp = Warp(star: near.star, center: near.center, radius: near.radius,
+                            squash: max(0.2, abs(sin(pose.pitch))), lift: cos(pose.pitch), spin: pose.yaw, power: 1)
+            return FocusLayout(star: near.star, center: near.center, radius: near.radius, alpha: near.alpha,
+                               warp: warp, marks: warp.marks(for: near.star, at: snap.jd))
+        }
     }
 
     /// The opened system, face-on at tilt 0, filling the sky above the sheet.
