@@ -14,6 +14,8 @@ struct SkyView: View {
     @State private var lastDrag = CGSize.zero
     @State private var moved = 0.0
     @State private var pinching = false
+    /// Where the facts sheet starts, in window points.
+    @State private var sheetTop = Double.infinity
 
     var body: some View {
         GeometryReader { geo in
@@ -37,9 +39,14 @@ struct SkyView: View {
                     Chrome(sky: sky)
                     if Self.debug { PoseReadout(sky: sky) }
                 }
-                if case .locked = sky.place {
-                    ZoomBar(sky: sky, viewport: viewport).frame(maxHeight: .infinity, alignment: .bottom)
+                // The menu bar keeps to the foot of the sky: under the zoom bar, or riding just above the facts sheet
+                // through its medium height (a little over half the screen), after which the large sheet covers it.
+                VStack(alignment: .leading, spacing: 8) {
+                    if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
+                    MenuBar(sky: sky).padding(.horizontal, 16)
                 }
+                .padding(.bottom, sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
         }
         .background(Theme.void)
@@ -48,12 +55,14 @@ struct SkyView: View {
             switch sheet {
             case .facts:
                 FactsSheet(sky: sky)
+                    .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { sheetTop = $0 }
                     .presentationDetents([.height(Self.factsHeight), .medium, .large])
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .interactiveDismissDisabled()
                     .presentationBackground(Theme.surface)
             case .search: SearchSheet(sky: sky).presentationBackground(Theme.surface)
             case .about: AboutSheet(sky: sky).presentationBackground(Theme.surface)
+            case .saved: SavedSheet(sky: sky).presentationBackground(Theme.surface)
             }
         }
     }
@@ -113,6 +122,30 @@ private struct Chrome: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
+    }
+}
+
+/// The foot of the screen: the menu, which holds the saved locations, and the way home to the Sun.
+private struct MenuBar: View {
+    let sky: Sky
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Menu {
+                Button("Saved locations", systemImage: "heart") { sky.overlay = .saved }
+            } label: {
+                icon("line.3.horizontal")
+            }
+            .accessibilityLabel("Menu")
+            Button { sky.visit("Sun", at: Date.timeIntervalSinceReferenceDate) } label: { icon("house") }
+                .accessibilityLabel("Home")
+        }
+        .foregroundStyle(Theme.ink)
+        .background(Theme.surface.opacity(0.85), in: Capsule())
+    }
+
+    private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 52, height: 44).contentShape(Rectangle())
     }
 }
 
@@ -211,7 +244,6 @@ private struct ZoomBar: View {
                 .padding(14)
                 .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
                 .padding(.horizontal, 16)
-                .padding(.bottom, 8)
             }
         }
     }

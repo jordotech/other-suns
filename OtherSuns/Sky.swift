@@ -2,12 +2,13 @@ import Foundation
 import Observation
 import OrreryKit
 
-/// The app's one view model. It owns where the viewer is with its camera, the system view's tilt and zoom, the clock, and
-/// which extra sheet is up. Motion is a function of time: a frame reads `snapshot(at:)` and nothing changes per frame.
+/// The app's one view model. It owns where the viewer is with its camera, the system view's tilt and zoom, the clock,
+/// the saved locations, and which extra sheet is up. Motion is a function of time: a frame reads `snapshot(at:)` and
+/// nothing changes per frame.
 @MainActor @Observable
 final class Sky {
     enum Sheet: String, Identifiable {
-        case facts, search, about
+        case facts, search, about, saved
         var id: Self { self }
     }
 
@@ -40,8 +41,9 @@ final class Sky {
     let galaxy: Galaxy
     /// Where the viewer is, with the camera as it was last written down; `snapshot(at:)` adds drift and flight.
     private(set) var place: Place
-    /// Search or About, over whatever else is showing.
+    /// Search, About or the saved locations, over whatever else is showing.
     var overlay: Sheet?
+    private(set) var favorites: Favorites
     private(set) var clock: Clock
     var reduceMotion = false
     /// Radians a second the locked view circles its star by itself once left alone for `driftDelay` seconds. Free roam
@@ -57,8 +59,9 @@ final class Sky {
     /// its last step instead, since each step depends on where the eye has got to.
     private var pinchFrom: Double?
 
-    init(galaxy: Galaxy, from pose: Pose = Camera.overview.pose, now t: TimeInterval) {
+    init(galaxy: Galaxy, favorites: Favorites, from pose: Pose = Camera.overview.pose, now t: TimeInterval) {
         self.galaxy = galaxy
+        self.favorites = favorites
         place = .roam(pose)
         clock = Clock(jd: Date(timeIntervalSinceReferenceDate: t).timeIntervalSince1970 / 86400 + 2440587.5, since: t)
         idleSince = t

@@ -113,6 +113,31 @@ struct SearchSheet: View {
     }
 }
 
+/// The places kept with the heart, newest first.
+struct SavedSheet: View {
+    let sky: Sky
+
+    var body: some View {
+        let saves = sky.favorites.found(in: sky.galaxy)
+        NavigationStack {
+            List(saves, id: \.object) { save in
+                Text(save.name).foregroundStyle(Theme.ink).listRowBackground(Color.clear)
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .overlay {
+                if saves.isEmpty {
+                    Text("Tap the heart beside a star or a planet to keep it here.")
+                        .foregroundStyle(Theme.dim).multilineTextAlignment(.center).padding(32)
+                }
+            }
+            .navigationTitle("Saved locations")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { sky.overlay = nil } }
+        }
+    }
+}
+
 struct AboutSheet: View {
     let sky: Sky
 
