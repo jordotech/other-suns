@@ -17,9 +17,9 @@ targets:
     sources:
       - path: OtherSuns
       # The web app's data, used in place: no copies to drift.
-      - path: ../Orrery/planets.csv
+      - path: Orrery/planets.csv
         buildPhase: resources
-      - path: ../Orrery/stars.csv
+      - path: Orrery/stars.csv
         buildPhase: resources
     dependencies:
       - package: OrreryKit

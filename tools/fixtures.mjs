@@ -1,9 +1,9 @@
 // Dumps what the web app computes, so the Swift port can be checked against it.
-// Run from anywhere: node ios/tools/fixtures.mjs > ios/OrreryKit/Tests/OrreryKitTests/web.json
+// Run from anywhere: node tools/fixtures.mjs > OrreryKit/Tests/OrreryKitTests/web.json
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
-const orrery = new URL('../../Orrery/', import.meta.url);
+const orrery = new URL('../Orrery/', import.meta.url);
 const O = createRequire(import.meta.url)(new URL('orbit.js', orrery).pathname);
 const read = name => readFileSync(new URL(name, orrery), 'utf8');
 

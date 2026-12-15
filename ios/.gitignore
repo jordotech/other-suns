@@ -1,5 +1,0 @@
-# xcodegen writes this from project.yml
-*.xcodeproj/
-.build/
-.swiftpm/
-build/

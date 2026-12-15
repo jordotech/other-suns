@@ -2,10 +2,10 @@ import Foundation
 import Testing
 @testable import OrreryKit
 
-// Everything here is checked against web.json, which ios/tools/fixtures.mjs dumps from the web app's own code.
+// Everything here is checked against web.json, which tools/fixtures.mjs dumps from the web app's own code.
 
 let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 let planetsCSV = try! String(contentsOf: repo.appending(path: "Orrery/planets.csv"), encoding: .utf8)
 let starsCSV = try! String(contentsOf: repo.appending(path: "Orrery/stars.csv"), encoding: .utf8)
 let catalog = Catalog(planets: planetsCSV, brightStars: starsCSV)

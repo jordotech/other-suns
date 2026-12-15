@@ -1,2 +1,8 @@
 BSC5P-JSON-XYZ/
 .DS_Store
+
+# xcodegen writes this from project.yml
+*.xcodeproj/
+.build/
+.swiftpm/
+build/
