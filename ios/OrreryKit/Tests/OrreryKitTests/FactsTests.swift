@@ -44,7 +44,7 @@ import Testing
         "A year there lasts 6.1 days.",
         "34 times closer to its star than Earth is to the Sun.",
         "About the size of Earth.",
-        "Roughly −20 °C.",
+        "Warmed by its star to roughly −20 °C.",
         "It orbits where water could be liquid.",
         "Found in 2017, as it dimmed its star's light.",
     ])
@@ -57,7 +57,7 @@ import Testing
         "A year there lasts 26 hours.",
         "43 times closer to its star than Earth is to the Sun.",
         "22 times as wide as Earth.",
-        "Roughly 2,330 °C.",
+        "Warmed by its star to roughly 2,330 °C.",
         "Found in 2008, by the wobble it gives its star.",
         "Where it is along its orbit is a guess.",
     ])
@@ -69,7 +69,7 @@ import Testing
         "A year there lasts 365 days.",
         "About as far from its star as Earth is from the Sun.",
         "About the size of Earth.",
-        "Roughly −20 °C.",
+        "Warmed by its star to roughly −20 °C.",
         "It orbits where water could be liquid.",
     ])
 }

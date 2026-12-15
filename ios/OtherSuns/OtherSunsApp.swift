@@ -35,6 +35,8 @@ struct OtherSunsApp: App {
             sky.pinch(Sky.overview.dist / args.double(forKey: "dist"), at: now)
             sky.pinchEnded()
         }
+        // -sheet search or -sheet about opens that sheet over the sky.
+        if let sheet = Sky.Sheet(rawValue: args.string(forKey: "sheet") ?? ""), sheet != .facts { sky.overlay = sheet }
         if benching { sky.driftRate = 0.5; sky.driftDelay = 0 } // keep turning, for the frame-time measurement
         return sky
     }

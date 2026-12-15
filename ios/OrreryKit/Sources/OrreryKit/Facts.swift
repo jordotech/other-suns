@@ -39,7 +39,7 @@ public enum Facts {
         }
         if let k = p.temp {
             let celsius = Int(((k - 273.15) / 10).rounded()) * 10
-            lines.append("Roughly \(celsius.formatted(english).replacingOccurrences(of: "-", with: "−")) °C.")
+            lines.append("Warmed by its star to roughly \(celsius.formatted(english).replacingOccurrences(of: "-", with: "−")) °C.")
         }
         if let o = orbit, s.zone?.contains(o.axis) == true { lines.append("It orbits where water could be liquid.") }
         if let method = p.method {
