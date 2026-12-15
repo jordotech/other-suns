@@ -56,6 +56,20 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(trueScale.isSelected)
     }
 
+    func testSwitchingScaleBesideAStarKeepsItsOrbitsInView() {
+        let app = launch("-focus", "TRAPPIST-1")
+        let ruler = app.staticTexts["ruler"], trueScale = app.buttons["True scale"]
+        sleep(UInt32(flight))
+        XCTAssertTrue(ruler.label.hasSuffix(" AU"), ruler.label) // its orbits span AU, not light years
+        trueScale.tap()
+        XCTAssertTrue(waitFor(ruler, toStartWith: "First inch from the Sun ≈"), ruler.label)
+        trueScale.tap()
+        XCTAssertTrue(waitFor(ruler, toStartWith: "1 inch ≈"), ruler.label)
+        XCTAssertTrue(ruler.label.hasSuffix(" AU"), ruler.label)
+        tapCentre(app) // still circling the star, close enough to open it
+        XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
+
     func testTheZoomSliderCrossesFromLightYearsToAU() {
         let app = launch()
         let ruler = app.staticTexts["ruler"], slider = app.sliders["Zoom"]

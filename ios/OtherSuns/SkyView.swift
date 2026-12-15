@@ -123,7 +123,7 @@ private struct ZoomBar: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(Text(ruler.from).foregroundStyle(Theme.dim)) \(Text(ruler.length).fontWeight(.semibold))")
+                        Text("\(Text(ruler.from).foregroundStyle(Theme.dim))\n\(Text(ruler.length).font(.headline))")
                             .accessibilityIdentifier("ruler")
                         if !ruler.note.isEmpty { Text(ruler.note).font(.caption).foregroundStyle(Theme.dim) }
                     }
