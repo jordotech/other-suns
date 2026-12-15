@@ -11,26 +11,26 @@ struct Renderer {
     @discardableResult
     func draw(_ ctx: inout GraphicsContext) -> Int {
         switch snap.place {
-        case .galaxy(let focus): return drawGalaxy(&ctx, focus: focus)
-        case .system(_, let planet): drawSystem(&ctx, selected: planet); return 0
+        case .roam: return drawGalaxy(&ctx, circling: nil)
+        case .locked(let id, let camera): return drawGalaxy(&ctx, circling: (id, camera))
+        case .system(_, let planet, _): drawSystem(&ctx, selected: planet); return 0
         }
     }
 
-    private func drawGalaxy(_ ctx: inout GraphicsContext, focus: Star.ID?) -> Int {
-        let stars = galaxy.catalog.stars
+    private func drawGalaxy(_ ctx: inout GraphicsContext, circling: (id: Star.ID, camera: Camera)?) -> Int {
+        let stars = galaxy.catalog.stars, scale = snap.place.scale
         var paths: [UInt32: Path] = [:], drawn = 0
-        galaxy.forEachDot(snap.camera, viewport, skipping: focus.flatMap(galaxy.index(of:))) { i, p in
-            let d = galaxyDotDiameter(depth: p.z, planets: stars[i].planets.count, scale: snap.camera.scale)
+        galaxy.forEachDot(snap.place, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
+            let d = galaxyDotDiameter(depth: p.z, planets: stars[i].planets.count, scale: scale)
             paths[starColor(teff: stars[i].teff), default: Path()].addEllipse(in: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d))
             drawn += 1
         }
         var sky = ctx
-        sky.opacity = focus == nil ? 1 : 0.45 // the circled star stands out
+        sky.opacity = circling == nil ? 1 : 0.45 // the circled star stands out
         for (color, path) in paths { sky.fill(path, with: .color(Color(hex: color))) }
 
-        let layout = galaxy.focus(snap, viewport)
-        if let layout { drawFocus(&ctx, layout, circled: focus) }
-        if focus != "Sun", !(focus == nil && layout != nil), let sun = snap.camera.project(.zero, width: viewport.width, height: viewport.height) {
+        if let circling, let layout = galaxy.focus(snap, viewport) { drawFocus(&ctx, layout, camera: circling.camera) }
+        if circling?.id != "Sun", let sun = snap.place.project(.zero, viewport) {
             let at = CGPoint(x: sun.x, y: sun.y)
             ctx.stroke(Path(ellipseIn: CGRect(x: at.x - 7, y: at.y - 7, width: 14, height: 14)), with: .color(Theme.pink))
             label(&ctx, "Sun (you)", at: CGPoint(x: at.x + 11, y: at.y), anchor: .leading, color: Theme.pink, backed: true)
@@ -38,12 +38,12 @@ struct Renderer {
         return drawn
     }
 
-    private func drawFocus(_ ctx: inout GraphicsContext, _ layout: FocusLayout, circled: Star.ID?) {
+    private func drawFocus(_ ctx: inout GraphicsContext, _ layout: FocusLayout, camera: Camera) {
         let center = CGPoint(x: layout.center.x, y: layout.center.y), r = layout.radius
         if layout.alpha > 0 {
             var orbits = ctx
             orbits.opacity = layout.alpha
-            if snap.camera.scale == .compressed { // enlarged orbits cover real stars, so dim those behind them
+            if camera.scale == .compressed { // enlarged orbits cover real stars, so dim those behind them
                 let shade = Gradient(stops: [.init(color: Theme.void.opacity(0.9), location: 0.75), .init(color: Theme.void.opacity(0), location: 1)])
                 orbits.fill(Path(ellipseIn: CGRect(x: center.x - r * 1.25, y: center.y - r * 1.25, width: r * 2.5, height: r * 2.5)),
                             with: .radialGradient(shade, center: center, startRadius: 0, endRadius: r * 1.25))
@@ -51,10 +51,9 @@ struct Renderer {
             drawOrbits(&orbits, layout.warp, layout.star, layout.marks, selected: nil, zoneLimit: 1.5)
         }
         dot(&ctx, at: center, diameter: 9, color: Color(hex: starColor(teff: layout.star.teff)))
-        let squash = max(0.2, abs(sin(snap.camera.pitch)))
-        let below = CGPoint(x: center.x, y: center.y + min(viewport.height * 0.35, r * squash) + 16)
+        let below = CGPoint(x: center.x, y: center.y + min(viewport.height * 0.35, r * layout.warp.squash) + 16)
         label(&ctx, layout.star.name, at: below, anchor: .top, color: Theme.ink)
-        if circled == layout.star.id, snap.arrived >= 1, galaxy.isClose(to: layout.star, snap.camera) {
+        if snap.arrived >= 1, galaxy.isClose(to: layout.star, camera) {
             label(&ctx, "Tap to open", at: CGPoint(x: below.x, y: below.y + 18), anchor: .top, color: Theme.dim)
         }
     }

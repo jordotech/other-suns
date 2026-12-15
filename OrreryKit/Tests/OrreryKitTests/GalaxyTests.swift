@@ -14,8 +14,8 @@ func overview(_ scale: Scale) -> Camera { Camera(yaw: 0.6, pitch: 0.35, dist: 70
 func circling(_ scale: Scale) -> Camera {
     Camera(yaw: 0.6, pitch: 0.35, dist: scale.arrival(at: host)!, target: host.place(scale)!, scale: scale)
 }
-func snap(_ place: Place, _ camera: Camera, arrived: Double = 1) -> Snapshot {
-    Snapshot(place: place, camera: camera, arrived: arrived, jd: 2461389.123, tilt: 0, zoom: 1)
+func snap(_ place: Place, arrived: Double = 1) -> Snapshot {
+    Snapshot(place: place, arrived: arrived, jd: 2461389.123, tilt: 0, zoom: 1)
 }
 func screen(_ star: Star, _ camera: Camera) -> SIMD2<Double> {
     let p = camera.project(star.place(camera.scale)!, width: phone.width, height: phone.height)!
@@ -23,37 +23,37 @@ func screen(_ star: Star, _ camera: Camera) -> SIMD2<Double> {
 }
 
 @Test(arguments: scales) func tappingAStarFliesToIt(_ scale: Scale) {
-    #expect(small.tap(at: screen(far, overview(scale)) + [8, -8], snap(.galaxy(focus: nil), overview(scale)), phone) == .fly("Far"))
+    #expect(small.tap(at: screen(far, overview(scale)) + [8, -8], snap(.locked("Sun", overview(scale))), phone) == .fly("Far"))
 }
 
 @Test(arguments: scales) func tappingEmptySkyDoesNothing(_ scale: Scale) {
-    #expect(small.tap(at: [20, 820], snap(.galaxy(focus: nil), overview(scale)), phone) == .nothing)
+    #expect(small.tap(at: [20, 820], snap(.locked("Sun", overview(scale))), phone) == .nothing)
 }
 
 @Test(arguments: scales) func tappingTheStarYouArrivedAtOpensItsSystem(_ scale: Scale) {
     let at = circling(scale)
-    #expect(small.tap(at: screen(host, at), snap(.galaxy(focus: "Host"), at), phone) == .open("Host", planet: nil))
+    #expect(small.tap(at: screen(host, at), snap(.locked("Host", at)), phone) == .open("Host", planet: nil))
 }
 
 @Test(arguments: scales) func tappingTheStarFromFarAwayFliesInFirst(_ scale: Scale) {
     var away = circling(scale)
     away.dist = 70
-    #expect(small.tap(at: screen(host, away), snap(.galaxy(focus: "Host"), away), phone) == .fly("Host"))
+    #expect(small.tap(at: screen(host, away), snap(.locked("Host", away)), phone) == .fly("Host"))
 }
 
 @Test(arguments: scales) func tappingAPlanetOnArrivalOpensTheSystemOnIt(_ scale: Scale) throws {
-    let s = snap(.galaxy(focus: "Host"), circling(scale))
+    let s = snap(.locked("Host", circling(scale)))
     let planet = try #require(small.focus(s, phone)?.marks.first)
     #expect(small.tap(at: planet.at, s, phone) == .open("Host", planet: "Host b"))
 }
 
 @Test(arguments: scales) func orbitsFadeInOnlyAsAFlightArrives(_ scale: Scale) {
-    #expect(small.focus(snap(.galaxy(focus: "Host"), circling(scale), arrived: 0), phone)?.marks.isEmpty == true)
-    #expect(small.focus(snap(.galaxy(focus: "Host"), circling(scale), arrived: 1), phone)?.alpha == 1)
+    #expect(small.focus(snap(.locked("Host", circling(scale)), arrived: 0), phone)?.marks.isEmpty == true)
+    #expect(small.focus(snap(.locked("Host", circling(scale)), arrived: 1), phone)?.alpha == 1)
 }
 
 @Test func insideASystemATapSelectsAPlanetOrClearsTheSelection() throws {
-    let s = snap(.system("Host", planet: nil), overview(.real))
+    let s = snap(.system("Host", planet: nil, camera: overview(.real)))
     let planet = try #require(small.system(s, phone)?.marks.first)
     #expect(small.tap(at: planet.at + [10, 10], s, phone) == .select("Host b"))
     #expect(small.tap(at: [10, 100], s, phone) == .select(nil))
@@ -78,7 +78,7 @@ func arrivingAtAStarFitsItsWidestOrbitAcrossTheScreen(_ name: String, _ scale: S
     for vp in screens {
         for (yaw, pitch) in [(0.6, 0.35), (-2.4, -1.2), (2.0, 1.5)] {
             let camera = Camera(yaw: yaw, pitch: pitch, dist: dist, target: target, scale: scale)
-            let layout = try #require(galaxy.focus(snap(.galaxy(focus: name), camera), vp))
+            let layout = try #require(galaxy.focus(snap(.locked(name, camera)), vp))
             #expect(fits(layout.marks, vp, margin: 0.15), "\(name) at \(vp.width) wide, yaw \(yaw)")
         }
     }
@@ -87,7 +87,7 @@ func arrivingAtAStarFitsItsWidestOrbitAcrossTheScreen(_ name: String, _ scale: S
 @Test(arguments: fitted, scales)
 func openingASystemFitsItsWidestOrbitAboveTheFactsSheet(_ name: String, _ scale: Scale) throws {
     let vp = Viewport(width: 393, height: 852, top: 59, bottom: 170)
-    let system = try #require(galaxy.system(snap(.system(name, planet: nil), overview(scale)), vp))
+    let system = try #require(galaxy.system(snap(.system(name, planet: nil, camera: overview(scale))), vp))
     #expect(fits(system.marks, vp, margin: 0.1))
 }
 
@@ -98,5 +98,5 @@ func openingASystemFitsItsWidestOrbitAboveTheFactsSheet(_ name: String, _ scale:
 
 @Test func aCircledStarWithNothingToFitOpensOnTheNextTapFromAnyDistance() {
     let camera = Camera(yaw: 0.6, pitch: 0.35, dist: 70, target: far.place(.real)!, scale: .real)
-    #expect(small.tap(at: screen(far, camera), snap(.galaxy(focus: "Far"), camera), phone) == .open("Far", planet: nil))
+    #expect(small.tap(at: screen(far, camera), snap(.locked("Far", camera)), phone) == .open("Far", planet: nil))
 }

@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import OrreryKit
 
-/// The app's one view model. It owns where the viewer is, the galaxy camera, the system view's tilt and zoom, the clock,
-/// and which extra sheet is up. Motion is a function of time: a frame reads `snapshot(at:)` and nothing changes per frame.
+/// The app's one view model. It owns where the viewer is with its camera, the system view's tilt and zoom, the clock, and
+/// which extra sheet is up. Motion is a function of time: a frame reads `snapshot(at:)` and nothing changes per frame.
 @MainActor @Observable
 final class Sky {
     enum Sheet: String, Identifiable {
@@ -37,32 +37,33 @@ final class Sky {
         }
     }
 
+    /// Where free roam starts: outside the star cloud, looking at the Sun.
     static let overview = Camera(yaw: 0.6, pitch: 0.35, dist: 70, target: .zero, scale: .real)
 
     let galaxy: Galaxy
-    private(set) var place: Place = .galaxy(focus: nil)
+    /// Where the viewer is, with the camera as it was last written down; `snapshot(at:)` adds drift and flight.
+    private(set) var place: Place
     /// Search or About, over whatever else is showing.
     var overlay: Sheet?
     private(set) var clock: Clock
     var reduceMotion = false
-    /// Radians a second the galaxy turns by itself once left alone for `driftDelay` seconds.
+    /// Radians a second the locked view circles its star by itself once left alone for `driftDelay` seconds. Free roam
+    /// stays still.
     var driftRate = 0.02
     var driftDelay = 4.0
 
-    private var camera = overview
     private var flight: Flight?
     private var idleSince: TimeInterval
     private var tilt = 0.0
     private var zoom = 1.0
     private var pinchFrom: Double?
 
-    init(galaxy: Galaxy, now t: TimeInterval) {
+    init(galaxy: Galaxy, from pose: Pose = overview.pose, now t: TimeInterval) {
         self.galaxy = galaxy
+        place = .roam(pose)
         clock = Clock(jd: Date(timeIntervalSinceReferenceDate: t).timeIntervalSince1970 / 86400 + 2440587.5, since: t)
         idleSince = t
     }
-
-    var scale: Scale { camera.scale }
 
     /// The facts sheet belongs to the system view; Search and About replace it while they are up.
     var sheet: Sheet? {
@@ -72,18 +73,20 @@ final class Sky {
     }
 
     func snapshot(at t: TimeInterval) -> Snapshot {
-        Snapshot(place: place, camera: camera(at: t), arrived: flight.map { max(0, (progress($0, t) - 0.6) / 0.4) } ?? 1,
+        Snapshot(place: place(at: t), arrived: flight.map { max(0, (progress($0, t) - 0.6) / 0.4) } ?? 1,
                  jd: clock.jd(at: t), tilt: tilt, zoom: zoom)
     }
 
     // MARK: Intents
 
     func drag(dx: Double, dy: Double, at t: TimeInterval) {
+        settle(t)
         switch place {
-        case .galaxy:
-            settle(t)
+        case .roam: break
+        case .locked(let id, var camera):
             camera.yaw += dx * 0.005
             camera.pitch = max(-1.5, min(1.5, camera.pitch + dy * 0.005))
+            place = .locked(id, camera)
         case .system:
             tilt = (tilt + dy * 0.008).truncatingRemainder(dividingBy: 2 * .pi)
         }
@@ -91,11 +94,13 @@ final class Sky {
 
     /// `scale` is the pinch's magnification since it began.
     func pinch(_ scale: Double, at t: TimeInterval) {
+        settle(t)
         switch place {
-        case .galaxy:
-            settle(t)
+        case .roam: break
+        case .locked(let id, var camera):
             if pinchFrom == nil { pinchFrom = camera.dist; flight?.toDist = nil }
-            camera.dist = clamped(pinchFrom! / pow(scale, camera.scale.zoomSpeed))
+            camera.dist = clamped(pinchFrom! / pow(scale, camera.scale.zoomSpeed), camera.scale)
+            place = .locked(id, camera)
         case .system:
             if pinchFrom == nil { pinchFrom = zoom }
             zoom = max(0.3, min(20, pinchFrom! * scale))
@@ -104,69 +109,83 @@ final class Sky {
 
     func pinchEnded() { pinchFrom = nil }
 
-    /// Sets the galaxy camera's distance, as the zoom slider does. Like a pinch, it ends a flight's zoom.
+    /// Sets the locked view's camera distance, as the zoom slider does. Like a pinch, it ends a flight's zoom.
     func zoom(to dist: Double, at t: TimeInterval) {
         settle(t)
+        guard case .locked(let id, var camera) = place else { return }
         flight?.toDist = nil
-        camera.dist = clamped(dist)
+        camera.dist = clamped(dist, camera.scale)
+        place = .locked(id, camera)
     }
 
     /// The camera stays on the star it circles. Close to that star, it lands where the new scale fits the star's orbits,
     /// since the two scales' distances differ by powers of ten there. Elsewhere the zoom stays put, so what changes on
-    /// screen is the scale itself.
+    /// screen is the scale itself. Inside a system it sets the scale the system and the way back use.
     func setScale(_ scale: Scale, at t: TimeInterval) {
         settle(t)
         flight = nil
-        let circled: Star.ID? = if case .galaxy(let focus) = place { focus } else { nil }
-        let close = circled.flatMap(galaxy.star).map { galaxy.isClose(to: $0, camera) } ?? false
-        camera.scale = scale
-        camera.target = circled.flatMap { galaxy.place(of: $0, scale) } ?? .zero
-        camera.dist = clamped(close ? arrival(at: circled!) : camera.dist)
+        switch place {
+        case .roam: break // free roam is true scale only
+        case .locked(let id, var camera):
+            let close = galaxy.star(id).map { galaxy.isClose(to: $0, camera) } ?? false
+            camera.scale = scale
+            camera.target = galaxy.place(of: id, scale) ?? .zero
+            camera.dist = clamped(close ? arrival(at: id, scale) ?? camera.dist : camera.dist, scale)
+            place = .locked(id, camera)
+        case .system(let id, let planet, var camera):
+            camera.scale = scale
+            place = .system(id, planet: planet, camera: camera)
+        }
     }
 
     func tap(at point: SIMD2<Double>, in viewport: Viewport, at t: TimeInterval) {
         switch galaxy.tap(at: point, snapshot(at: t), viewport) {
         case .fly(let id): fly(to: id, at: t)
         case .open(let id, let planet): open(id, planet: planet, at: t)
-        case .select(let planet): if case .system(let id, _) = place { place = .system(id, planet: planet) }
+        case .select(let planet): if case .system(let id, _, let camera) = place { place = .system(id, planet: planet, camera: camera) }
         case .nothing: break
         }
     }
 
-    /// Fly to a star in the galaxy, or with nil back out to the Sun.
-    func fly(to id: Star.ID?, at t: TimeInterval) {
+    /// Fly to a star in the galaxy and lock the view on it. From free roam the flight starts as a camera circling the
+    /// point ahead of the eye, as far off as the star, so nothing jumps.
+    func fly(to id: Star.ID, at t: TimeInterval) {
         settle(t)
-        flight = Flight(start: t, from: camera.target, goal: id.flatMap { galaxy.place(of: $0, scale) } ?? .zero,
-                        fromDist: camera.dist, toDist: id == nil ? Self.overview.dist : arrival(at: id!))
-        place = .galaxy(focus: id)
-        if let id { pace(for: id, at: t) }
+        let camera = galaxyCamera(toward: id)
+        guard let goal = galaxy.place(of: id, camera.scale) else { return }
+        flight = Flight(start: t, from: camera.target, goal: goal, fromDist: camera.dist, toDist: arrival(at: id, camera.scale) ?? camera.dist)
+        place = .locked(id, camera)
+        pace(for: id, at: t)
     }
 
     func open(_ id: Star.ID, planet: Planet.ID? = nil, at t: TimeInterval) {
         settle(t)
         flight = nil
-        if case .galaxy(let focus) = place, focus != id { pace(for: id, at: t) }
-        place = .system(id, planet: planet)
+        if case .locked(id, _) = place {} else { pace(for: id, at: t) }
+        place = .system(id, planet: planet, camera: galaxyCamera(toward: id))
         tilt = 0
         zoom = 1
     }
 
-    /// Out of a system, beside its star; or, already in the galaxy, back out to the Sun.
+    /// Out of a system into the locked view of its star; for a star with no place in the galaxy, back to free roam.
     func back(at t: TimeInterval) {
-        guard case .system(let id, _) = place else { return fly(to: nil, at: t) }
-        let at = galaxy.place(of: id, scale)
-        camera.target = at ?? .zero
-        camera.dist = at == nil ? Self.overview.dist : arrival(at: id)
+        guard case .system(let id, _, var camera) = place else { return }
         flight = nil
         idleSince = t
-        place = .galaxy(focus: at == nil ? nil : id)
+        guard let at = galaxy.place(of: id, camera.scale) else {
+            place = .roam(camera.scale == .real ? camera.pose : Self.overview.pose) // a squeezed eye has no true place
+            return
+        }
+        camera.target = at
+        camera.dist = arrival(at: id, camera.scale) ?? camera.dist
+        place = .locked(id, camera)
     }
 
     /// From search: fly there through the galaxy, or open the system straight away if it has no place in it.
     func visit(_ id: Star.ID, at t: TimeInterval) {
         overlay = nil
-        guard galaxy.place(of: id, scale) != nil else { return open(id, at: t) }
         if case .system = place { back(at: t) }
+        guard galaxy.place(of: id, place.scale) != nil else { return open(id, at: t) }
         fly(to: id, at: t)
     }
 
@@ -177,30 +196,41 @@ final class Sky {
 
     private func progress(_ f: Flight, _ t: TimeInterval) -> Double { reduceMotion ? 1 : (t - f.start) / Flight.duration }
 
-    private func camera(at t: TimeInterval) -> Camera {
-        var c = camera
+    /// The place at time t: a locked view drifts round its star and follows its flight.
+    private func place(at t: TimeInterval) -> Place {
+        guard case .locked(let id, var c) = place else { return place }
         if !reduceMotion { c.yaw += max(0, t - idleSince - driftDelay) * driftRate }
         if let f = flight {
             let pose = flightPose(from: f.from, to: f.goal, fromDist: f.fromDist, toDist: f.toDist ?? c.dist, done: progress(f, t), scale: c.scale)
             c.target = pose.target
             if f.toDist != nil { c.dist = pose.dist } // once the viewer zooms, the distance is theirs
         }
-        return c
+        return .locked(id, c)
     }
 
-    private func clamped(_ dist: Double) -> Double {
-        let range = camera.scale.zoomRange
-        return max(range.lowerBound, min(range.upperBound, dist))
+    /// The galaxy camera now: the locked view's, or in free roam one circling the point ahead of the eye as far off as
+    /// the star, which sees just what the eye sees.
+    private func galaxyCamera(toward id: Star.ID) -> Camera {
+        switch place {
+        case .roam(let pose):
+            let at = galaxy.place(of: id, .real) ?? pose.position + pose.forward
+            return Camera(pose, dist: max(Scale.real.zoomRange.lowerBound, ((at - pose.position) * (at - pose.position)).sum().squareRoot()))
+        case .locked(_, let camera), .system(_, _, let camera): return camera
+        }
     }
 
-    /// Where a flight to the star ends: its widest orbit fitted on screen, or with nothing to fit, the distance now.
-    private func arrival(at id: Star.ID) -> Double {
-        galaxy.star(id).flatMap(scale.arrival(at:)) ?? camera.dist
+    private func clamped(_ dist: Double, _ scale: Scale) -> Double {
+        max(scale.zoomRange.lowerBound, min(scale.zoomRange.upperBound, dist))
+    }
+
+    /// Where a flight to the star ends: its widest orbit fitted on screen, or nil when there is nothing to fit.
+    private func arrival(at id: Star.ID, _ scale: Scale) -> Double? {
+        galaxy.star(id).flatMap(scale.arrival(at:))
     }
 
     /// Writes the moving camera down at time t, before a touch changes it.
     private func settle(_ t: TimeInterval) {
-        camera = camera(at: t)
+        place = place(at: t)
         idleSince = t
         if let f = flight, progress(f, t) >= 1 { flight = nil }
     }
