@@ -37,6 +37,36 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
     }
 
+    private func waitFor(_ ruler: XCUIElement, toStartWith text: String) -> Bool {
+        let shown = expectation(for: NSPredicate(format: "label BEGINSWITH %@", text), evaluatedWith: ruler)
+        return XCTWaiter().wait(for: [shown], timeout: 5) == .completed
+    }
+
+    func testTrueScaleIsTheDefaultAndOneTapSwitchesToCompressedAndBack() {
+        let app = launch()
+        let ruler = app.staticTexts["ruler"], trueScale = app.buttons["True scale"]
+        XCTAssertTrue(ruler.waitForExistence(timeout: 5))
+        XCTAssertTrue(ruler.label.hasPrefix("1 inch ≈"), ruler.label)
+        XCTAssertTrue(trueScale.isSelected)
+        trueScale.tap()
+        XCTAssertTrue(waitFor(ruler, toStartWith: "First inch from the Sun ≈"), ruler.label)
+        XCTAssertFalse(trueScale.isSelected)
+        trueScale.tap()
+        XCTAssertTrue(waitFor(ruler, toStartWith: "1 inch ≈"), ruler.label)
+        XCTAssertTrue(trueScale.isSelected)
+    }
+
+    func testTheZoomSliderCrossesFromLightYearsToAU() {
+        let app = launch()
+        let ruler = app.staticTexts["ruler"], slider = app.sliders["Zoom"]
+        XCTAssertTrue(ruler.waitForExistence(timeout: 5))
+        XCTAssertTrue(ruler.label.hasSuffix("light years"), ruler.label)
+        slider.adjust(toNormalizedSliderPosition: 1) // nearest
+        XCTAssertTrue(ruler.label.hasSuffix(" AU"), ruler.label)
+        slider.adjust(toNormalizedSliderPosition: 0) // farthest
+        XCTAssertTrue(ruler.label.hasSuffix("light years"), ruler.label)
+    }
+
     func testBackLeavesTheSystemForTheGalaxy() {
         let app = launch("-star", "TRAPPIST-1")
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))

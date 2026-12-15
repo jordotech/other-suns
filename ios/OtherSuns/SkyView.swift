@@ -32,6 +32,9 @@ struct SkyView: View {
                 .accessibilityLabel("Star map")
                 .accessibilityHint("Drag to turn, pinch to zoom, tap a star to fly to it.")
                 Chrome(sky: sky)
+                if case .galaxy = sky.place {
+                    ZoomBar(sky: sky, viewport: viewport).frame(maxHeight: .infinity, alignment: .bottom)
+                }
             }
         }
         .background(Theme.void)
@@ -100,6 +103,72 @@ private struct Chrome: View {
     private var backLabel: String {
         if case .system = sky.place { return "Back to the galaxy" }
         return "Fly back to the Sun"
+    }
+}
+
+/// The galaxy's foot: what an inch of screen spans, a slider across the whole zoom range, and the switch between scales.
+private struct ZoomBar: View {
+    let sky: Sky
+    let viewport: Viewport
+    // shortcut: no API gives a screen's pixels per inch. 153 points is an inch on 460 ppi iPhones and 132 on 264 ppi
+    // iPads; an iPad mini's inch is 163. Measure per model if the ruler must be exact.
+    private let inch = UIDevice.current.userInterfaceIdiom == .pad ? 132.0 : 153.0
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate), camera = snap.camera
+            let orbits = camera.scale == .compressed && sky.galaxy.focus(snap, viewport)?.marks.isEmpty == false
+            let ruler = camera.scale.ruler(bar: inch, dist: camera.dist, side: min(viewport.width, viewport.height), orbitsShown: orbits)
+            let range = camera.scale.zoomRange
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(Text(ruler.from).foregroundStyle(Theme.dim)) \(Text(ruler.length).fontWeight(.semibold))")
+                            .accessibilityIdentifier("ruler")
+                        if !ruler.note.isEmpty { Text(ruler.note).font(.caption).foregroundStyle(Theme.dim) }
+                    }
+                    Spacer()
+                    scaleButton(on: camera.scale == .real)
+                }
+                HStack(spacing: 0) { // one inch, capped at both ends
+                    Rectangle().frame(width: 2, height: 9)
+                    Rectangle().frame(height: 2)
+                    Rectangle().frame(width: 2, height: 9)
+                }
+                .frame(width: inch)
+                .foregroundStyle(Theme.pink)
+                .accessibilityHidden(true)
+                // Logarithmic, so every part of its length zooms by the same ratio. Right is nearer.
+                Slider(value: Binding(get: { -log10(camera.dist) }, set: { sky.zoom(to: pow(10, -$0), at: Date.timeIntervalSinceReferenceDate) }),
+                       in: -log10(range.upperBound)...(-log10(range.lowerBound))) {
+                    Text("Zoom")
+                } minimumValueLabel: {
+                    Image(systemName: "minus").foregroundStyle(Theme.dim)
+                } maximumValueLabel: {
+                    Image(systemName: "plus").foregroundStyle(Theme.dim)
+                }
+                .tint(Theme.pink)
+                .accessibilityValue("\(ruler.from) \(ruler.length)")
+            }
+            .font(.subheadline)
+            .foregroundStyle(Theme.ink)
+            .padding(14)
+            .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private func scaleButton(on: Bool) -> some View {
+        Button { sky.setScale(on ? .compressed : .real, at: Date.timeIntervalSinceReferenceDate) } label: {
+            Text("True scale")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .foregroundStyle(on ? Theme.void : Theme.ink)
+                .background(on ? Theme.pink : Theme.button, in: Capsule())
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
