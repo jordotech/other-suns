@@ -23,6 +23,8 @@ targets:
         buildPhase: resources
     dependencies:
       - package: OrreryKit
+    scheme:
+      testTargets: [OtherSunsUITests]
     settings:
       base:
         PRODUCT_NAME: Other Suns
@@ -39,3 +41,14 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
+  OtherSunsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [OtherSunsUITests]
+    dependencies:
+      - target: OtherSuns
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jordotech.othersuns.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"

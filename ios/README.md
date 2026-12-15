@@ -43,6 +43,12 @@ The math lives in `OrreryKit`, a Swift package with no UI code. Its tests compar
 cd ios/OrreryKit && swift test
 ```
 
+The UI tests in `OtherSunsUITests` tap the real screen. They fly to a star, open it, and go back. Run them on a simulator that no other test run is using, because two runners on one simulator interrupt each other's taps:
+
+```sh
+cd ios && xcodebuild test -project OtherSuns.xcodeproj -scheme OtherSuns -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath build
+```
+
 After you change `Orrery/orbit.js`, `Orrery/index.html` or the CSVs, regenerate the fixture and run the tests again:
 
 ```sh

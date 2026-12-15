@@ -1,0 +1,47 @@
+import XCTest
+
+/// Real taps on the real screen: the paths a person takes from the sky to a system's facts.
+final class OtherSunsUITests: XCTestCase {
+    private let flight: TimeInterval = 3 // a flight takes two seconds
+
+    private func launch(_ arguments: String...) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments
+        app.launch()
+        return app
+    }
+
+    private func trappistFacts(_ app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '41 light years away. Its light left in'")).firstMatch
+    }
+
+    private func tapCentre(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    func testTappingTheStarYouArrivedAtOpensItsFacts() {
+        let app = launch("-focus", "TRAPPIST-1")
+        sleep(UInt32(flight))
+        XCTAssertFalse(trappistFacts(app).exists)
+        tapCentre(app) // the camera circles the star it flew to, so the star sits in the middle
+        XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
+
+    func testSearchFliesToAStarAndASecondTapOpensIt() {
+        let app = launch()
+        app.buttons["Search"].tap()
+        app.searchFields.firstMatch.typeText("trappist")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'TRAPPIST-1'")).firstMatch.tap()
+        sleep(UInt32(flight))
+        tapCentre(app)
+        XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
+
+    func testBackLeavesTheSystemForTheGalaxy() {
+        let app = launch("-star", "TRAPPIST-1")
+        XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+        app.buttons["Back to the galaxy"].tap()
+        XCTAssertTrue(trappistFacts(app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Fly back to the Sun"].exists)
+    }
+}

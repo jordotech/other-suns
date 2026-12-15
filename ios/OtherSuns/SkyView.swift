@@ -52,7 +52,8 @@ struct SkyView: View {
 
     /// One finger turns the galaxy or tilts a system; a touch that barely moves is a tap.
     private func drag(_ viewport: Viewport) -> some Gesture {
-        DragGesture(minimumDistance: 0)
+        // Window space, like the full-screen canvas; local space starts below the top safe area.
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { value in
                 let dx = value.translation.width - lastDrag.width, dy = value.translation.height - lastDrag.height
                 lastDrag = value.translation
