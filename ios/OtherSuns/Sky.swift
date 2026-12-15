@@ -37,8 +37,7 @@ final class Sky {
         }
     }
 
-    static let overview = Camera(yaw: 0.6, pitch: 0.35, dist: 70, target: .zero)
-    static let zoomRange = 1.5...300.0
+    static let overview = Camera(yaw: 0.6, pitch: 0.35, dist: 70, target: .zero, scale: .real)
 
     let galaxy: Galaxy
     private(set) var place: Place = .galaxy(focus: nil)
@@ -62,6 +61,8 @@ final class Sky {
         clock = Clock(jd: Date(timeIntervalSinceReferenceDate: t).timeIntervalSince1970 / 86400 + 2440587.5, since: t)
         idleSince = t
     }
+
+    var scale: Scale { camera.scale }
 
     /// The facts sheet belongs to the system view; Search and About replace it while they are up.
     var sheet: Sheet? {
@@ -94,7 +95,7 @@ final class Sky {
         case .galaxy:
             settle(t)
             if pinchFrom == nil { pinchFrom = camera.dist; flight?.toDist = nil }
-            camera.dist = max(Self.zoomRange.lowerBound, min(Self.zoomRange.upperBound, pinchFrom! / scale))
+            camera.dist = clamped(pinchFrom! / pow(scale, camera.scale.zoomSpeed))
         case .system:
             if pinchFrom == nil { pinchFrom = zoom }
             zoom = max(0.3, min(20, pinchFrom! * scale))
@@ -102,6 +103,26 @@ final class Sky {
     }
 
     func pinchEnded() { pinchFrom = nil }
+
+    /// Sets the galaxy camera's distance, as the zoom slider does. Like a pinch, it ends a flight's zoom.
+    func zoom(to dist: Double, at t: TimeInterval) {
+        settle(t)
+        flight?.toDist = nil
+        camera.dist = clamped(dist)
+    }
+
+    /// The camera stays on the star it circles. Close to that star, it lands where the new scale fits the star's orbits,
+    /// since the two scales' distances differ by powers of ten there. Elsewhere the zoom stays put, so what changes on
+    /// screen is the scale itself.
+    func setScale(_ scale: Scale, at t: TimeInterval) {
+        settle(t)
+        flight = nil
+        let circled: Star.ID? = if case .galaxy(let focus) = place { focus } else { nil }
+        let close = circled.flatMap(galaxy.star).map { galaxy.isClose(to: $0, camera) } ?? false
+        camera.scale = scale
+        camera.target = circled.flatMap { galaxy.place(of: $0, scale) } ?? .zero
+        camera.dist = clamped(close ? arrival(at: circled!) : camera.dist)
+    }
 
     func tap(at point: SIMD2<Double>, in viewport: Viewport, at t: TimeInterval) {
         switch galaxy.tap(at: point, snapshot(at: t), viewport) {
@@ -115,8 +136,8 @@ final class Sky {
     /// Fly to a star in the galaxy, or with nil back out to the Sun.
     func fly(to id: Star.ID?, at t: TimeInterval) {
         settle(t)
-        flight = Flight(start: t, from: camera.target, goal: id.flatMap(galaxy.place(of:)) ?? .zero,
-                        fromDist: camera.dist, toDist: id == nil ? Self.overview.dist : Galaxy.arrival)
+        flight = Flight(start: t, from: camera.target, goal: id.flatMap { galaxy.place(of: $0, scale) } ?? .zero,
+                        fromDist: camera.dist, toDist: id == nil ? Self.overview.dist : arrival(at: id!))
         place = .galaxy(focus: id)
         if let id { pace(for: id, at: t) }
     }
@@ -133,9 +154,9 @@ final class Sky {
     /// Out of a system, beside its star; or, already in the galaxy, back out to the Sun.
     func back(at t: TimeInterval) {
         guard case .system(let id, _) = place else { return fly(to: nil, at: t) }
-        let at = galaxy.place(of: id)
+        let at = galaxy.place(of: id, scale)
         camera.target = at ?? .zero
-        camera.dist = at == nil ? Self.overview.dist : Galaxy.arrival
+        camera.dist = at == nil ? Self.overview.dist : arrival(at: id)
         flight = nil
         idleSince = t
         place = .galaxy(focus: at == nil ? nil : id)
@@ -144,7 +165,7 @@ final class Sky {
     /// From search: fly there through the galaxy, or open the system straight away if it has no place in it.
     func visit(_ id: Star.ID, at t: TimeInterval) {
         overlay = nil
-        guard galaxy.place(of: id) != nil else { return open(id, at: t) }
+        guard galaxy.place(of: id, scale) != nil else { return open(id, at: t) }
         if case .system = place { back(at: t) }
         fly(to: id, at: t)
     }
@@ -160,11 +181,21 @@ final class Sky {
         var c = camera
         if !reduceMotion { c.yaw += max(0, t - idleSince - driftDelay) * driftRate }
         if let f = flight {
-            let pose = flightPose(from: f.from, to: f.goal, fromDist: f.fromDist, toDist: f.toDist ?? c.dist, done: progress(f, t))
+            let pose = flightPose(from: f.from, to: f.goal, fromDist: f.fromDist, toDist: f.toDist ?? c.dist, done: progress(f, t), scale: c.scale)
             c.target = pose.target
-            c.dist = pose.dist
+            if f.toDist != nil { c.dist = pose.dist } // once the viewer zooms, the distance is theirs
         }
         return c
+    }
+
+    private func clamped(_ dist: Double) -> Double {
+        let range = camera.scale.zoomRange
+        return max(range.lowerBound, min(range.upperBound, dist))
+    }
+
+    /// Where a flight to the star ends: its widest orbit fitted on screen, or with nothing to fit, the distance now.
+    private func arrival(at id: Star.ID) -> Double {
+        galaxy.star(id).flatMap(scale.arrival(at:)) ?? camera.dist
     }
 
     /// Writes the moving camera down at time t, before a touch changes it.

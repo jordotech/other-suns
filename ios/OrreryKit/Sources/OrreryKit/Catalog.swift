@@ -54,10 +54,13 @@ public struct Star: Sendable, Identifiable {
         planets.compactMap { p in Orbit(p, starMass: mass).map { (p, $0) } }
     }
 
-    /// Position in the galaxy, with distance from the Sun square-rooted so near and far stars both stay visible.
-    public var place: SIMD3<Double>? {
+    /// Farthest point of any orbit from the star, in AU, or nil when no orbit can be drawn.
+    public var reach: Double? { orbits.map { $0.orbit.axis * (1 + $0.orbit.e) }.max() }
+
+    /// Position in the galaxy at that scale.
+    public func place(_ scale: Scale) -> SIMD3<Double>? {
         guard let distance, let ra, let dec else { return nil }
-        let r = distance.squareRoot(), a = ra * .pi / 180, d = dec * .pi / 180
+        let r = scale == .real ? distance / Scale.parsecs : distance.squareRoot(), a = ra * .pi / 180, d = dec * .pi / 180
         return SIMD3(r * cos(d) * cos(a), r * sin(d), r * cos(d) * sin(a))
     }
 

@@ -96,7 +96,7 @@ func radius(_ o: Orbit, _ jd: Double) -> Double { let p = o.position(at: jd); re
 }
 
 @Test func aFlightMovesAndZoomsTogether() {
-    let pose = flightPose(from: .zero, to: SIMD3(10, 0, 0), fromDist: 70, toDist: 8, done: 0.5)
+    let pose = flightPose(from: .zero, to: SIMD3(10, 0, 0), fromDist: 70, toDist: 8, done: 0.5, scale: .compressed)
     #expect(pose.target == SIMD3(5, 0, 0) && pose.dist == 39)
 }
 

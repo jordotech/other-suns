@@ -42,6 +42,18 @@ struct Web: Decodable {
     }
     struct Color: Decodable { let teff: Double?; let color: String }
     struct Pose: Decodable { let done: Double; let at: [Double]; let dist: Double }
+    struct TrueProjection: Decodable { let trueScale: Bool; let camera: Camera; let size: [Double]; let points: [Point] }
+    struct TruePose: Decodable { let done, fromDist, toDist: Double; let at: [Double]; let dist: Double }
+    struct Length: Decodable { let parsecs: Double; let text: String }
+    struct Meter: Decodable {
+        let trueScale, orbits: Bool
+        let dist: Double
+        let size: [Double]
+        let from, text, note: String
+        let min, max: Double
+    }
+    struct Fitted: Decodable { let star: String; let trueScale: Bool; let arrival, R, alpha: Double }
+    struct Dot: Decodable { let trueScale: Bool; let planets: Int; let depth, size: Double }
 
     let jd, later: Double
     let counts: Counts
@@ -54,9 +66,17 @@ struct Web: Decodable {
     let colors: [Color]
     let poses: [Pose]
     let glide: [[Double]]
+    let trueProjections: [TrueProjection]
+    let truePoses: [TruePose]
+    let lengths: [Length]
+    let meters: [Meter]
+    let fitted: [Fitted]
+    let dots: [Dot]
 }
 
+let galaxy = Galaxy(catalog)
 func star(_ name: String) -> Star { catalog.stars.first { $0.name == name }! }
+func scale(trueScale: Bool) -> Scale { trueScale ? .real : .compressed }
 func vector(_ a: [Double]) -> SIMD3<Double> { SIMD3(a[0], a[1], a[2]) }
 func gap<V: SIMD>(_ a: V, _ b: V) -> Double where V.Scalar == Double { ((a - b) * (a - b)).sum().squareRoot() }
 func close(_ a: Double?, _ b: Double?, _ tolerance: Double = 1e-9) -> Bool {
@@ -119,9 +139,9 @@ func orbitMatchesTheWeb(_ expected: Web.Planet) throws {
 @Test func galaxyProjectionMatchesTheWeb() throws {
     for projection in web.projections {
         let c = projection.camera
-        let camera = Camera(yaw: c.yaw, pitch: c.pitch, dist: c.dist, target: vector(c.at))
+        let camera = Camera(yaw: c.yaw, pitch: c.pitch, dist: c.dist, target: vector(c.at), scale: .compressed)
         for point in projection.points {
-            let xyz = try #require(star(point.star).place)
+            let xyz = try #require(star(point.star).place(.compressed))
             #expect(gap(xyz, vector(point.xyz)) < 1e-12)
             let screen = camera.project(xyz, width: projection.size[0], height: projection.size[1])
             if let want = point.screen {
@@ -154,8 +174,72 @@ func orbitMatchesTheWeb(_ expected: Web.Planet) throws {
 @Test func flightMatchesTheWeb() {
     for g in web.glide { #expect(abs(glide(g[0]) - g[1]) < 1e-12) }
     for p in web.poses {
-        let pose = flightPose(from: SIMD3(1, 2, 3), to: SIMD3(-4, 5, 6), fromDist: 70, toDist: 8, done: p.done)
+        let pose = flightPose(from: SIMD3(1, 2, 3), to: SIMD3(-4, 5, 6), fromDist: 70, toDist: 8, done: p.done, scale: .compressed)
         #expect(gap(pose.target, vector(p.at)) < 1e-12)
         #expect(abs(pose.dist - p.dist) < 1e-12)
+    }
+}
+
+// True scale
+
+@Test func trueScaleProjectionMatchesTheWeb() throws {
+    for projection in web.trueProjections {
+        let c = projection.camera, s = scale(trueScale: projection.trueScale)
+        let camera = Camera(yaw: c.yaw, pitch: c.pitch, dist: c.dist, target: vector(c.at), scale: s)
+        for point in projection.points {
+            // Unnamed points are placed by hand to straddle the near limit.
+            let xyz = point.star.isEmpty ? vector(point.xyz) : try #require(star(point.star).place(s))
+            #expect(gap(xyz, vector(point.xyz)) < 1e-12)
+            let screen = camera.project(xyz, width: projection.size[0], height: projection.size[1])
+            if let want = point.screen {
+                let got = try #require(screen, "\(point.star) \(point.xyz) should be drawn")
+                #expect(gap(got, vector(want)) < 1e-9 * max(1, gap(vector(want), .zero)), "\(point.star)")
+            } else {
+                #expect(screen == nil, "\(point.star) \(point.xyz) is behind the near limit")
+            }
+        }
+    }
+}
+
+@Test func trueScaleFlightZoomsByRatioAndEndsWhereTheWebDoes() {
+    for p in web.truePoses {
+        let pose = flightPose(from: SIMD3(1, 2, 3), to: SIMD3(-4, 5, 6), fromDist: p.fromDist, toDist: p.toDist, done: p.done, scale: .real)
+        #expect(gap(pose.target, vector(p.at)) < 1e-12)
+        #expect(close(pose.dist, p.dist, 1e-12), "from \(p.fromDist) to \(p.toDist) at \(p.done)")
+    }
+}
+
+@Test func lengthsReadAsTheWebWritesThem() {
+    for l in web.lengths { #expect(lengthText(parsecs: l.parsecs) == l.text, "\(l.parsecs) pc") }
+}
+
+@Test func zoomRulerAndSliderRangeMatchTheWeb() {
+    for m in web.meters {
+        let s = scale(trueScale: m.trueScale)
+        // The web's ruler is one CSS inch, 96 pixels.
+        let ruler = s.ruler(bar: 96, dist: m.dist, side: min(m.size[0], m.size[1]), orbitsShown: m.orbits)
+        #expect(ruler.from == m.from && ruler.length == m.text && ruler.note == m.note, "dist \(m.dist) \(m.size)")
+        #expect(close(log10(s.zoomRange.lowerBound), m.min) && close(log10(s.zoomRange.upperBound), m.max))
+    }
+}
+
+@Test(arguments: web.fitted)
+func arrivalMatchesTheWeb(_ want: Web.Fitted) throws {
+    let s = scale(trueScale: want.trueScale), st = star(want.star)
+    let dist = try #require(s.arrival(at: st))
+    #expect(close(dist, want.arrival, 1e-12))
+    // drawFocus() at that moment, with the camera on the star: the orbits' size on screen, and their fade.
+    let camera = Camera(yaw: 0.6, pitch: 0.35, dist: dist, target: try #require(st.place(s)), scale: s)
+    let snap = Snapshot(place: .galaxy(focus: st.id), camera: camera, arrived: 1, jd: web.jd, tilt: 0, zoom: 1)
+    let layout = try #require(galaxy.focus(snap, Viewport(width: 393, height: 852, top: 0, bottom: 0)))
+    #expect(close(layout.radius, want.R))
+    #expect(close(layout.alpha, want.alpha))
+}
+
+@Test func galaxyDotsAreTheWebsSize() {
+    for d in web.dots {
+        // The web draws a dot under 14 as a square a third its size, and a bigger one as a glow whose core is 12/64 of it.
+        let want = d.size < 14 ? d.size / 3 : max(14.0 / 3, d.size * 12 / 64)
+        #expect(close(galaxyDotDiameter(depth: d.depth, planets: d.planets, scale: scale(trueScale: d.trueScale)), want))
     }
 }

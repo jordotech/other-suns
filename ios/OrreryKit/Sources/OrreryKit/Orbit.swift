@@ -79,12 +79,16 @@ public func glide(_ p: Double) -> Double {
     p <= 0 ? 0 : p >= 1 ? 1 : p < 0.5 ? 4 * pow(p, 3) : 1 - 4 * pow(1 - p, 3)
 }
 
-/// Galaxy camera part way through a flight: what it looks at, and from how far. Moves and zooms together.
-public func flightPose(from: SIMD3<Double>, to goal: SIMD3<Double>, fromDist: Double, toDist: Double, done: Double)
+/// Galaxy camera part way through a flight: what it looks at, and from how far. Moves and zooms together. True scale
+/// spans nine powers of ten, so it zooms by ratio, pulls back mid-flight and closes on the target early enough to keep
+/// it on screen.
+public func flightPose(from: SIMD3<Double>, to goal: SIMD3<Double>, fromDist: Double, toDist: Double, done: Double, scale: Scale)
     -> (target: SIMD3<Double>, dist: Double) {
     if done >= 1 { return (goal, toDist) }
-    let k = glide(done)
-    return (goal - (goal - from) * (1 - k), fromDist + (toDist - fromDist) * k)
+    let k = glide(done), target = goal - (goal - from) * (scale == .real ? (1 - k) * (1 - k) : 1 - k)
+    guard scale == .real else { return (target, fromDist + (toDist - fromDist) * k) }
+    let gap = ((goal - from) * (goal - from)).sum().squareRoot()
+    return (target, fromDist * pow(toDist / fromDist, k * k) + gap * 0.8 * sin(.pi * k))
 }
 
 /// How far a screen point is from a line drawn through these points.
@@ -107,7 +111,7 @@ public struct Warp: Sendable {
 
     public init(star: Star, center: SIMD2<Double>, radius: Double, squash: Double, lift: Double, spin: Double, power: Double) {
         self.center = center; self.radius = radius; self.squash = squash; self.lift = lift; self.spin = spin; self.power = power
-        reach = star.orbits.map { $0.orbit.axis * (1 + $0.orbit.e) }.reduce(1e-6, max)
+        reach = max(1e-6, star.reach ?? 0)
     }
 
     public func callAsFunction(_ p: SIMD3<Double>) -> SIMD2<Double> {

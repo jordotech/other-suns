@@ -128,7 +128,7 @@ struct AboutSheet: View {
                     heading("What is real")
                     Text("The direction of each star from the Sun, and each planet's year, orbit size and orbit shape where they have been measured.")
                     heading("What is not")
-                    Text("Nothing is to scale. Distances between stars are squeezed, and orbits are hugely enlarged.")
+                    Text("Stars and planets are drawn as dots, far bigger than they are. Distances and orbit sizes are true to scale until you switch True scale off; then distances between stars are squeezed and orbits hugely enlarged.")
                     Text("Orbits around other stars are drawn flat. How they tilt is mostly unmeasured.")
                     Text("A dashed orbit means the planet's place along it is a guess.")
                     Text("The green band is a rough habitable zone, where water could be liquid. It does not mean a planet could support life.")

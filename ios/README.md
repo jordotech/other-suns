@@ -30,6 +30,7 @@ Launch arguments skip the taps, so a screenshot can show any state:
 | `-planet "TRAPPIST-1 e"` | With `-star`, that planet selected. |
 | `-focus TRAPPIST-1` | The galaxy, flying to that star. |
 | `-dist 250` | The galaxy camera at that distance. The default is 70. |
+| `-scale compressed` | Compressed scale. The default is true scale (`-scale real`). |
 | `-sheet search`, `-sheet about` | That sheet over the sky. |
 | `-bench 8` | A turning galaxy that prints frame times after 8 seconds. |
 
@@ -55,11 +56,12 @@ After you change `Orrery/orbit.js`, `Orrery/index.html` or the CSVs, regenerate 
 node ios/tools/fixtures.mjs > ios/OrreryKit/Tests/OrreryKitTests/web.json
 ```
 
-To measure frame times, run `ios/tools/bench.sh <udid>`. It builds Release, then turns the galaxy at camera distances 70 and 250 and prints the frame intervals and Canvas draw times.
+To measure frame times, run `ios/tools/bench.sh <udid>`. It builds Release, then turns the galaxy at camera distances 70 and 250 and prints the frame intervals and Canvas draw times. It measures true scale; set `SCALE=compressed` for the other.
 
 ## Where things are
 
 - `OrreryKit/Sources/OrreryKit/Catalog.swift` loads the stars and planets.
+- `OrreryKit/Sources/OrreryKit/Scale.swift` holds every rule that differs between true and compressed scale: where a flight ends, the zoom range and the ruler's words.
 - `OrreryKit/Sources/OrreryKit/Orbit.swift` holds the Kepler orbits, the flight easing and the system warp.
 - `OrreryKit/Sources/OrreryKit/Galaxy.swift` lays out a frame and decides what a tap means.
 - `OrreryKit/Sources/OrreryKit/Facts.swift` writes the plain sentences in the bottom sheet.

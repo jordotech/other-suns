@@ -20,7 +20,7 @@ struct Renderer {
         let stars = galaxy.catalog.stars
         var paths: [UInt32: Path] = [:], drawn = 0
         galaxy.forEachDot(snap.camera, viewport, skipping: focus.flatMap(galaxy.index(of:))) { i, p in
-            let d = galaxyDotDiameter(depth: p.z, planets: stars[i].planets.count)
+            let d = galaxyDotDiameter(depth: p.z, planets: stars[i].planets.count, scale: snap.camera.scale)
             paths[starColor(teff: stars[i].teff), default: Path()].addEllipse(in: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d))
             drawn += 1
         }
@@ -43,17 +43,18 @@ struct Renderer {
         if layout.alpha > 0 {
             var orbits = ctx
             orbits.opacity = layout.alpha
-            // Enlarged orbits cover real stars, so dim those behind them.
-            let shade = Gradient(stops: [.init(color: Theme.void.opacity(0.9), location: 0.75), .init(color: Theme.void.opacity(0), location: 1)])
-            orbits.fill(Path(ellipseIn: CGRect(x: center.x - r * 1.25, y: center.y - r * 1.25, width: r * 2.5, height: r * 2.5)),
-                        with: .radialGradient(shade, center: center, startRadius: 0, endRadius: r * 1.25))
+            if snap.camera.scale == .compressed { // enlarged orbits cover real stars, so dim those behind them
+                let shade = Gradient(stops: [.init(color: Theme.void.opacity(0.9), location: 0.75), .init(color: Theme.void.opacity(0), location: 1)])
+                orbits.fill(Path(ellipseIn: CGRect(x: center.x - r * 1.25, y: center.y - r * 1.25, width: r * 2.5, height: r * 2.5)),
+                            with: .radialGradient(shade, center: center, startRadius: 0, endRadius: r * 1.25))
+            }
             drawOrbits(&orbits, layout.warp, layout.star, layout.marks, selected: nil, zoneLimit: 1.5)
         }
         dot(&ctx, at: center, diameter: 9, color: Color(hex: starColor(teff: layout.star.teff)))
         let squash = max(0.2, abs(sin(snap.camera.pitch)))
         let below = CGPoint(x: center.x, y: center.y + min(viewport.height * 0.35, r * squash) + 16)
         label(&ctx, layout.star.name, at: below, anchor: .top, color: Theme.ink)
-        if circled == layout.star.id, snap.arrived >= 1, snap.camera.dist <= 3 * Galaxy.arrival {
+        if circled == layout.star.id, snap.arrived >= 1, galaxy.isClose(to: layout.star, snap.camera) {
             label(&ctx, "Tap to open", at: CGPoint(x: below.x, y: below.y + 18), anchor: .top, color: Theme.dim)
         }
     }

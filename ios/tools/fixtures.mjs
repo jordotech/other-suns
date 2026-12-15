@@ -7,13 +7,23 @@ const orrery = new URL('../../Orrery/', import.meta.url);
 const O = createRequire(import.meta.url)(new URL('orbit.js', orrery).pathname);
 const read = name => readFileSync(new URL(name, orrery), 'utf8');
 
-// place(), project() and colorOf() live in the page, so lift their source out of it.
+// place(), project(), colorOf(), meter() and the scale constants live in the page, so lift their source out of it.
 const html = read('index.html');
 const lift = name => html.match(new RegExp(`function ${name}\\(.*?\\n}\\n`, 's'))[0];
-const page = new Function('cam', 'size', `
-  let W = size[0], H = size[1]; const trueScale = false, PARSECS = 30;
-  ${lift('place')}${lift('project')}${lift('colorOf')}
-  return { place, project, colorOf };`);
+const liftConst = name => html.match(new RegExp(`const ${name} = .*\\n`))[0];
+// drawFocus() sizes the circled star's orbits and fades them in; lift those two expressions, and a galaxy dot's size.
+const focusSource = lift('drawFocus');
+const orbitRadius = focusSource.match(/const R = (.*);\n/)[1];
+const orbitAlpha = focusSource.match(/g\.globalAlpha = (Math\.max\(0, Math\.min\(1, trueScale.*\));\n/)[1];
+const dotSize = html.match(/const size = (trueScale \?.*);\n/)[1];
+const page = new Function('O', 'cam', 'size', 'trueScale', '$', 'view', 'shown', `
+  let W = size[0], H = size[1];
+  ${liftConst('PARSECS')}${liftConst('AU')}${liftConst('reach')}${liftConst('arrival')}${liftConst('zoomRange')}
+  ${lift('place')}${lift('project')}${lift('colorOf')}${lift('meter')}
+  const focusOrbits = (star, arrived) => { const R = ${orbitRadius}; return { R, alpha: ${orbitAlpha} }; };
+  const dot = (s, p) => ${dotSize};
+  return { place, project, colorOf, meter, reach, arrival, zoomRange, focusOrbits, dot };`)
+  .bind(null, O);
 
 const JD = 2461389.123;
 const LATER = JD + 137.25;
@@ -89,10 +99,62 @@ const colors = [null, 2566, 4999, 5000, 5599, 5600, 6199, 6200, 7999, 8000, 3000
 
 const poses = [0, 0.1, 0.25, 0.5, 0.8, 1].map(done => ({ done, ...O.pose([1, 2, 3], [-4, 5, 6], 70, 8, done, false) }));
 
+// True scale: real distances, a near limit that follows the camera, and flights that zoom by ratio.
+const trappist = hosts.find(s => s.name === 'TRAPPIST-1');
+const trueCameras = [
+  { yaw: 0.6, pitch: 0.35, dist: 70, at: [0, 0, 0] },
+  { yaw: -2.417, pitch: -1.2, dist: 0.5, at: page({}, size, true).place(trappist) },
+];
+// Straight ahead of a camera at yaw 0 and pitch 0, depth is z + dist: these straddle both near limits.
+const nearCamera = { yaw: 0, pitch: 0, dist: 10, at: [0, 0, 0] };
+const nearPoints = [-9.85, -9.7, -9.4, -5].map(z => [1, -2, z]);
+const trueProjections = [true, false].flatMap(trueScale => [
+  ...(trueScale ? trueCameras : []).map(cam => {
+    const { place, project } = page(cam, size, true);
+    return {
+      trueScale, camera: cam, size,
+      points: stars.filter((s, i) => s.distance != null && i % 50 === 0).map(s => {
+        const xyz = place(s);
+        return { star: s.name, xyz, screen: project(xyz) };
+      }),
+    };
+  }),
+  { trueScale, camera: nearCamera, size, points: nearPoints.map(xyz => ({ star: '', xyz, screen: page(nearCamera, size, trueScale).project(xyz) })) },
+]);
+
+const truePoses = [[70, 8], [70, 6.08e-8], [1e-7, 300]].flatMap(([from, to]) =>
+  [0, 0.1, 0.25, 0.5, 0.8, 0.99, 1].map(done => ({ done, fromDist: from, toDist: to, ...O.pose([1, 2, 3], [-4, 5, 6], from, to, done, true) })));
+
+const lengths = [1e-9, 2.5e-7, 1e-5, 0.0306, 0.03066, 0.031, 1.3, 30, 4000, 12345.678, 1e6].map(parsecs => ({ parsecs, text: O.lengthText(parsecs) }));
+
+// meter() writes the ruler's words and the zoom slider's range into the page; catch them in stand-in elements.
+const meters = [true, false].flatMap(trueScale => [[1e-9, false], [6.08e-8, false], [0.004, true], [1.5, true], [8, false], [70, false], [2000, false]]
+  .flatMap(([dist, orbits]) => [size, [852, 393]].map(screen => {
+    const els = {};
+    page({ dist }, screen, trueScale, id => els[id] ??= {}, 'galaxy', orbits ? [{ planet: {} }] : []).meter();
+    return { trueScale, dist, size: screen, orbits, from: els.meterFrom.textContent, text: els.meterText.textContent,
+      note: els.meterNote.textContent, min: els.zoomBar.min, max: els.zoomBar.max };
+  })));
+
+const fitted = ['TRAPPIST-1', 'K2-12', 'HR 8799', 'HD 106906', 'Sun', 'Kepler-90'].flatMap(name => {
+  const star = stars.find(s => s.name === name);
+  return [true, false].map(trueScale => {
+    const dist = page({}, size, trueScale).arrival(star);
+    // drawFocus() at the moment of arrival, the camera on the star.
+    const { R, alpha } = page({ dist }, size, trueScale).focusOrbits(star, 1);
+    return { star: name, trueScale, arrival: dist, R, alpha };
+  });
+});
+
+const dots = [true, false].flatMap(trueScale => [[0, 70], [3, 8], [9, 0.5], [12, 300]].map(([planets, depth]) => ({
+  trueScale, planets, depth, size: page({}, size, trueScale).dot({ planets: { length: planets } }, [0, 0, depth]),
+})));
+
 console.log(JSON.stringify({
   jd: JD, later: LATER,
   counts: { hosts: hosts.length, planets: all.length - sun.planets.length, bare: bare.length, stars: stars.length },
   hidden: catalogNames.filter(n => !bareNames.has(n)),
   stars: pickedStars, bare: bareSample, planets, anomalies, projections, warps, colors, poses,
   glide: [-1, 0, 0.1, 0.3, 0.5, 0.7, 0.9, 1, 2].map(p => [p, O.glide(p)]),
+  trueProjections, truePoses, lengths, meters, fitted, dots,
 }, null, 1));

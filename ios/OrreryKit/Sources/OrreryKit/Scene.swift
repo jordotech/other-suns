@@ -44,9 +44,10 @@ public func hit(_ marks: [PlanetMark], star: SIMD2<Double>?, at point: SIMD2<Dou
     return lines.filter { $0.1 < reach }.min { $0.1 < $1.1 }?.0
 }
 
-/// A galaxy star's dot: nearer stars and those with more planets are bigger. The web draws a small one as a square a third
-/// of its size, and a big one as a glow whose solid core is 12/64 of it; with no glow, the dot is that core.
-public func galaxyDotDiameter(depth: Double, planets: Int) -> Double {
-    let size = min(40, 4 + 220 / depth + Double(planets))
+/// A galaxy star's dot: stars with more planets are bigger, and in compressed scale so are nearer ones. The web draws a
+/// small one as a square a third of its size, and a big one as a glow whose solid core is 12/64 of it; with no glow, the
+/// dot is that core.
+public func galaxyDotDiameter(depth: Double, planets: Int, scale: Scale) -> Double {
+    let size = scale == .real ? 3 + Double(min(8, planets)) : min(40, 4 + 220 / depth + Double(planets))
     return size < 14 ? size / 3 : max(14.0 / 3, size * 12 / 64)
 }
