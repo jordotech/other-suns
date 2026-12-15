@@ -72,17 +72,30 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
 #date{min-width:15ch;font-variant-numeric:tabular-nums}
 #rate{min-width:17ch;color:var(--dim)}
 [hidden]{display:none!important}
-@media (max-width:760px){#top{right:16px;width:auto;max-height:38%}#info{top:auto;left:16px;width:auto;bottom:130px;max-height:30%}
-  #meter{top:auto;bottom:130px;transform:none;width:170px;padding:8px}#zoomBar{height:120px}}
 .fold{float:right;margin:-4px -4px 4px 8px;padding:2px 9px}
 #time .fold,#meter .fold{float:none;margin:0}
 #meter .fold{align-self:flex-start}
+.panel>header{position:sticky;top:-12px;z-index:1;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin:-12px -12px 8px;padding:12px 12px 8px;background:#0e1524;border-radius:9px 9px 0 0;border-bottom:1px solid var(--line)}
+.panel>header h1,.panel>header h2{margin:0}
+.panel>header .fold{float:none;margin:0 0 0 auto;flex:none;padding:6px 14px}
 .panel.mini{width:auto!important;padding:6px;overflow:visible}
-.panel.mini>:not(.fold){display:none!important}
+.panel.mini>:not(.fold,header),.panel.mini>header>:not(.fold){display:none!important}
+.panel.mini>header{position:static;margin:0;padding:0;border:0;background:none}
 .panel.mini>.fold{float:none;margin:0}
 #top.mini,#time.mini{right:auto}
 #info.mini{left:auto}
-@media (max-width:760px){#info.mini{left:16px;right:auto;bottom:74px}#meter.mini{bottom:74px}}
+.grow,#dock{display:none}
+/* Phones: one drawer from the bottom holds whichever panel is open, with a tab for each. */
+@media (max-width:760px),(max-height:500px){
+  #top,#info,#time,#meter{top:auto;left:0;right:0;bottom:52px;width:auto;max-height:38%;overflow:auto;transform:none;border-radius:12px 12px 0 0;z-index:1}
+  .panel.tall{max-height:calc(100% - 100px)}
+  .panel.mini{display:none!important}
+  .grow{display:block;flex:none;margin-left:auto;padding:6px 14px}
+  .panel>header .grow+.fold{margin-left:0}
+  #meter{justify-content:center}#zoomBar{height:110px}#q{font-size:16px}
+  #dock{display:flex;position:fixed;left:0;right:0;bottom:0;height:52px;box-sizing:border-box;gap:6px;padding:8px;background:#0e1524;border-top:1px solid var(--line)}
+  #dock button{flex:1}
+}
 </style>
 </head>
 <body>
@@ -168,7 +181,7 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
       <li>Arrow keys turn, and + and &minus; zoom.</li>
       <li>Click a star to fly to it and see its planets moving. The ring marks the Sun.</li>
       <li>Press Esc or click Galaxy to fly back out.</li>
-      <li>The &minus; button on any panel tucks it away.</li>
+      <li>The &minus; button on any panel tucks it away. On a phone, the tabs at the bottom open one panel at a time, &#8597; makes it taller, and a tap on the sky closes it.</li>
     </ul>
     <h3>Looking at one system</h3>
     <ul>
@@ -192,26 +205,56 @@ dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nu
     <button id="guideClose">Close</button>
   </div>
 </dialog>
+<nav id="dock" aria-label="Panels"></nav>
 <script src="orbit.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const cv = $('sky'), g = cv.getContext('2d');
 const TAU = Math.PI * 2;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Every panel can shrink to one button, and starts that way where the screen is small.
-const folds = {};
+// Every panel can shrink away. On a wide screen it leaves one button; on a phone it has a tab in the dock.
+const phone = matchMedia('(max-width:760px), (max-height:500px)');
+const folds = {}, tabs = {}, setFold = {};
 for (const [id, name] of [['top', 'Menu'], ['info', 'Facts'], ['time', 'Time'], ['meter', 'Zoom']]) {
-  const panel = $(id), b = document.createElement('button');
-  const set = mini => {
+  const panel = $(id), b = document.createElement('button'), tab = tabs[id] = document.createElement('button');
+  const set = setFold[id] = mini => {
     panel.classList.toggle('mini', mini);
+    if (mini) panel.classList.remove('tall');
+    else if (phone.matches) for (const other in setFold) if (other !== id) setFold[other](true); // one drawer
     b.textContent = mini ? `${name} +` : '−';
     b.setAttribute('aria-expanded', !mini);
     b.setAttribute('aria-label', `${mini ? 'Show' : 'Minimize'} ${name.toLowerCase()} panel`);
+    tab.setAttribute('aria-pressed', !mini);
   };
   b.className = 'fold';
   b.onclick = () => set(!panel.classList.contains('mini'));
+  tab.textContent = name;
+  tab.onclick = b.onclick;
+  $('dock').append(tab);
   panel.prepend(folds[id] = b);
-  set(matchMedia('(max-width:760px), (max-height:500px)').matches);
+  // The panels that scroll keep their title and buttons in a header that stays put.
+  if (id === 'top' || id === 'info') {
+    const head = document.createElement('header'), grow = document.createElement('button');
+    grow.className = 'grow'; grow.textContent = '↕';
+    grow.setAttribute('aria-label', `Taller or shorter ${name.toLowerCase()} panel`);
+    grow.onclick = () => panel.classList.toggle('tall');
+    panel.prepend(head);
+    head.append(...panel.querySelectorAll('h1'), grow, b);
+  }
+  set(phone.matches);
+}
+phone.onchange = () => { for (const id in setFold) setFold[id](phone.matches); };
+const closeDrawer = () => { for (const id in setFold) setFold[id](true); };
+// Picking somewhere to go gets the menu out of the way. Captured, before the results list is cleared.
+$('top').addEventListener('click', e => { if (phone.matches && e.target.closest('#chips button, #results button, #vGalaxy')) closeDrawer(); }, true);
+$('q').onfocus = () => { if (phone.matches) $('top').classList.add('tall'); }; // the keyboard covers the bottom half
+// The map ends where the drawer begins, so what you are looking at stays centred above it.
+function fitMap() {
+  for (const id in tabs) tabs[id].disabled = $(id).hidden;
+  const open = phone.matches && Object.keys(tabs).map($).find(p => !p.classList.contains('mini') && !p.hidden);
+  const under = phone.matches ? 52 + (open ? Math.min(open.offsetHeight, innerHeight * 0.45) : 0) : 0;
+  cv.style.height = under ? `${innerHeight - under}px` : '';
+  if (cv.clientHeight !== H || cv.clientWidth !== W) resize();
 }
 let home; // the Sun
 let picked = null; // planet highlighted in the facts panel
@@ -426,6 +469,7 @@ function frame(t) {
     if (flight.dist) cam.dist = next.dist;
     if (done >= 1) flight = null;
   } else cam.at = [...goal];
+  fitMap();
   g.clearRect(0, 0, W, H); shown = [];
   if (view === 'galaxy') drawGalaxy(); else if (view === 'all') drawAll(); else drawSystem();
   meter();
@@ -454,7 +498,9 @@ function showInfo(s) {
   dl.append(...row('Distance', num(s.distance && s.distance * 3.26156, ' light years')),
     ...(s.planets.length ? [...row('Temperature', num(s.teff, ' K', 4)), ...row('Mass', num(s.mass, ' Suns')), ...row('Radius', num(s.radius, ' Suns'))]
       : row('Spectral type', s.spectral || 'not recorded')));
-  info.replaceChildren(folds.info, el('h2', s.name), dl);
+  const head = folds.info.parentElement;
+  head.replaceChildren(el('h2', s.name), head.querySelector('.grow'), folds.info);
+  info.replaceChildren(head, dl);
   if (!s.planets.length) return info.append(el('p', 'No planets are known around this star. Data: Yale Bright Star Catalog.', 'dim'));
   for (const p of s.planets) {
     const o = O.orbit(p, s.mass), list = document.createElement('dl');
@@ -478,7 +524,7 @@ function pick(planet) {
   info.querySelectorAll('section').forEach((section, i) => {
     const on = current?.planets[i] === planet;
     section.classList.toggle('picked', on);
-    if (on) info.scrollTo({ top: section.offsetTop - 8, behavior: still ? 'auto' : 'smooth' });
+    if (on) info.scrollTo({ top: section.offsetTop - folds.info.parentElement.offsetHeight - 8, behavior: still ? 'auto' : 'smooth' });
   });
 }
 const slug = s => s.name.replace(/[^A-Za-z0-9]+/g, '-');
@@ -612,6 +658,7 @@ const lift = e => {
 cv.onpointerup = e => {
   const drag0 = drag ? drag.moved : Infinity, tap = drag0 < (e.pointerType === 'touch' ? 12 : 5), n = tap && nearest(e);
   if (lift(e)) return;
+  if (phone.matches && tap && !n) closeDrawer(); // a tap on empty sky
   // Otherwise the facts for a tapped planet would open unseen inside the minimized panel.
   if (n?.planet && $('info').classList.contains('mini')) folds.info.click();
   if (view === 'system') { if (tap) pick(n?.planet ?? null); return; }
@@ -726,7 +773,7 @@ $('zoomBar').oninput = e => {
 
 function resize() {
   const d = devicePixelRatio || 1;
-  W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
+  W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
 }
 addEventListener('resize', resize);
 addEventListener('hashchange', route);
