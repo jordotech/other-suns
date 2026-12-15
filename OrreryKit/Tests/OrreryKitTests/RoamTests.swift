@@ -143,3 +143,14 @@ func spread(_ eye: Pose, _ ratio: Double, in galaxy: Galaxy = pair) -> Pose {
     #expect(gap(pose.position, [-1, 2, 3]) < 1e-12 && close(pose.yaw, .pi) && close(pose.pitch, -.pi / 4))
     #expect(Pose(argument: "1,2,3") == nil && Pose(argument: "1,2,x,4,5,6") == nil)
 }
+
+// The Sun wears a labelled ring wherever it is on screen, and the overview has hundreds of stars within a pixel of it.
+
+@Test func tappingTheSunsRingFliesToTheSunThoughOtherStarsAreNearer() throws {
+    for eye in [overview(.real).pose, facingTheSun] {
+        let sun = try #require(onScreen(.zero, eye))
+        for off in [SIMD2(6.0, 0), [-6, 0], [0, 6], [0, -6], [0, 0]] {
+            #expect(galaxy.tap(at: sun + off, snap(.roam(eye)), phone) == .fly("Sun"), "\(eye.argument) \(off)")
+        }
+    }
+}

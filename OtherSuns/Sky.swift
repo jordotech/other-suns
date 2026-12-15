@@ -186,6 +186,16 @@ final class Sky {
         place = .locked(id, camera)
     }
 
+    /// Leave the locked view for free roam with the eye exactly where the camera is, so nothing on screen moves. A squeezed
+    /// view goes back to true scale first, since free roam has no other.
+    func roam(at t: TimeInterval) {
+        if case .locked(_, let camera) = place, camera.scale == .compressed { setScale(.real, at: t) }
+        settle(t)
+        guard case .locked(_, let camera) = place else { return }
+        flight = nil
+        place = .roam(camera.pose)
+    }
+
     /// From search: fly there through the galaxy, or open the system straight away if it has no place in it.
     func visit(_ id: Star.ID, at t: TimeInterval) {
         overlay = nil

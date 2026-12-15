@@ -6,7 +6,7 @@ import SwiftUI
 struct SkyView: View {
     static let factsHeight = 170.0
     /// `-debug` shows where the eye is, in the form `-pose` takes.
-    static let debug = UserDefaults.standard.bool(forKey: "debug")
+    static let debug = ProcessInfo.processInfo.arguments.contains("-debug")
 
     @Bindable var sky: Sky
     var meter: FrameMeter?
@@ -98,16 +98,49 @@ private struct Chrome: View {
     let sky: Sky
 
     var body: some View {
-        HStack(spacing: 12) {
-            if case .system = sky.place {
-                RoundButton(symbol: "chevron.backward", label: "Back to the galaxy") { sky.back(at: Date.timeIntervalSinceReferenceDate) }
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                if case .system = sky.place {
+                    RoundButton(symbol: "chevron.backward", label: "Back to the galaxy") { sky.back(at: Date.timeIntervalSinceReferenceDate) }
+                }
+                Spacer()
+                RoundButton(symbol: "magnifyingglass", label: "Search") { sky.overlay = .search }
+                RoundButton(symbol: "info", label: "About") { sky.overlay = .about }
             }
-            Spacer()
-            RoundButton(symbol: "magnifyingglass", label: "Search") { sky.overlay = .search }
-            RoundButton(symbol: "info", label: "About") { sky.overlay = .about }
+            if case .locked(let id, _) = sky.place {
+                LockedBanner(name: id) { sky.roam(at: Date.timeIntervalSinceReferenceDate) }
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
+    }
+}
+
+/// The locked view's banner: the star the view circles, and the way back to free roam.
+private struct LockedBanner: View {
+    let name: String
+    let roam: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Viewing \(Text(name).foregroundStyle(Theme.ink))")
+                .foregroundStyle(Theme.dim)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Button(action: roam) {
+                Text("Roam")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Theme.button, in: Capsule())
+            }
+            .foregroundStyle(Theme.ink)
+        }
+        .font(.subheadline)
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
+        .frame(minHeight: 44)
+        .background(Theme.surface.opacity(0.85), in: Capsule())
     }
 }
 

@@ -41,6 +41,8 @@ struct OtherSunsApp: App {
         }
         if dist > 0 { sky.zoom(to: dist, at: now) }
         if let scale = Scale(rawValue: args.string(forKey: "scale") ?? "") { sky.setScale(scale, at: now + Sky.Flight.duration) }
+        // -roam leaves the locked view for free roam once the flight is over: free roam beside that star.
+        if raw.contains("-roam") { sky.roam(at: now + Sky.Flight.duration) }
         // -sheet search or -sheet about opens that sheet over the sky.
         if let sheet = Sky.Sheet(rawValue: args.string(forKey: "sheet") ?? ""), sheet != .facts { sky.overlay = sheet }
         if benching { // keep turning, for the frame-time measurement

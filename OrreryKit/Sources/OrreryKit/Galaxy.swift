@@ -139,6 +139,9 @@ public struct Galaxy: Sendable {
         return (star, warp, warp.marks(for: star, at: snap.jd))
     }
 
+    /// How near the Sun a tap goes to it: its 7-point ring, and a fingertip.
+    static let sunRing = 12.0
+
     public func tap(at point: SIMD2<Double>, _ snap: Snapshot, _ vp: Viewport, within reach: Double = 22) -> TapResult {
         let layout = focus(snap, vp)
         var circled: Star.ID?
@@ -155,6 +158,11 @@ public struct Galaxy: Sendable {
                 if case .planet(let p) = target { return .open(id, planet: p) }
                 return .open(id, planet: nil)
             }
+        }
+        // The Sun's labelled ring wins over the crowd of stars that surround it on screen from afar.
+        if circled != "Sun", let sun = snap.place.project(.zero, vp) {
+            let off = SIMD2(sun.x, sun.y) - point
+            if (off * off).sum() <= Self.sunRing * Self.sunRing { return .fly("Sun") }
         }
         // Enlarged orbits cover the stars behind them, which are dimmed and cannot be tapped.
         let cover = layout.flatMap { $0.alpha > 0 && snap.place.scale == .compressed ? $0 : nil }
