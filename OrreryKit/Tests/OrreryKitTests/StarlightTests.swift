@@ -35,11 +35,11 @@ func bareStar(distance: Double? = nil, teff: Double? = nil, radius: Double? = ni
 
 @Test func missingDataFallsBackToAMiddleBrightness() {
     // No magnitude, no distance, no size, no temperature: the estimate is M = 6, a middling star,
-    // so at 10 parsecs m = 11 and the tuned curve gives opacity 1.04 - 0.44 = 0.60, diameter 4.6 - 1.54 = 3.06.
+    // so at 10 parsecs m = M = 6 and the tuned curve gives opacity 1.04 - 0.24 = 0.80, diameter 4.6 - 0.84 = 3.76.
     let unknown = bareStar()
     #expect(unknown.absoluteMagnitude == 6)
     let dot = starDot(unknown, distance: 10, focal: focal, realism: false)
-    #expect(close(dot.magnitude, 11, 1e-9) && close(dot.opacity, 0.60, 1e-9) && close(dot.diameter, 3.06, 1e-9))
+    #expect(close(dot.magnitude, 6, 1e-9) && close(dot.opacity, 0.80, 1e-9) && close(dot.diameter, 3.76, 1e-9))
     // Half-known stars fall back too: a magnitude with no distance, a temperature with no radius.
     #expect(bareStar(vmag: 2).absoluteMagnitude == 6)
     #expect(bareStar(teff: 5000).absoluteMagnitude == 6)
