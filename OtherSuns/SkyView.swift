@@ -41,7 +41,8 @@ struct SkyView: View {
                 .gesture(drag(viewport).simultaneously(with: pinch))
                 .accessibilityLabel("Star map")
                 .accessibilityHint(hint)
-                // Under the buttons and bars, so it never takes their taps.
+                // Under the buttons and bars, so they never take their taps.
+                if case .locked = sky.place { OpenButton(sky: sky, viewport: viewport) }
                 if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
                 VStack(alignment: .leading, spacing: 8) {
                     Chrome(sky: sky)
@@ -128,6 +129,45 @@ struct SkyView: View {
                 pinching = false
                 sky.pinchEnded()
             }
+    }
+}
+
+/// "Tap to open" under the circled star, as a real button: a pink-outlined pill, as Roam is drawn, filling the
+/// bottom of the layout's open box. The star's name is drawn by the renderer in the box's top, so the whole box
+/// — name and pill, at least 44 points each way — is the tap target, and it always opens the system.
+private struct OpenButton: View {
+    let sky: Sky
+    let viewport: Viewport
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate)
+            // Not drawn at all when there is no button, so it never takes a tap meant for the sky.
+            if let label = sky.galaxy.openLabel(snap, viewport) {
+                Button { sky.open(label.star.id, at: Date.timeIntervalSinceReferenceDate) } label: {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0) // the name's line, drawn under this by the renderer
+                        HStack(spacing: 4) {
+                            Text("Tap to open")
+                            Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(Theme.surface.opacity(0.85), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
+                    }
+                    .frame(width: label.box.size.x, height: label.box.size.y)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.pink)
+                .accessibilityLabel("Open \(label.star.name)")
+                .accessibilityIdentifier("open-system")
+                .position(x: label.box.center.x, y: label.box.center.y)
+            }
+        }
+        .ignoresSafeArea()
     }
 }
 
