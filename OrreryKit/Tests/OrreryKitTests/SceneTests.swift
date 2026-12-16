@@ -5,7 +5,7 @@ import Testing
 
 let ring: [SIMD2<Double>] = [[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]]
 func mark(_ name: String, at: SIMD2<Double>, path: [SIMD2<Double>] = ring) -> PlanetMark {
-    PlanetMark(planet: Planet(name: name), path: path, at: at, radius: 4, color: 0, dashed: false)
+    PlanetMark(planet: Planet(name: name), path: path, at: at, depth: 0, radius: 4, color: 0, dashed: false)
 }
 
 @Test func aTapNearAPlanetSelectsIt() {

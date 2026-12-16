@@ -40,6 +40,7 @@ struct SkyView: View {
                 .ignoresSafeArea()
                 .gesture(drag(viewport).simultaneously(with: pinch))
                 .accessibilityLabel("Star map")
+                .accessibilityValue(systemPlanetNames)
                 .accessibilityHint(hint)
                 // Under the buttons and bars, so it never takes their taps.
                 if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
@@ -93,6 +94,13 @@ struct SkyView: View {
     private var roaming: Bool {
         if case .roam = sky.place { return true }
         return false
+    }
+
+    /// The planet names drawn beside their dots in a system, for VoiceOver: the canvas text itself
+    /// is not an accessibility element. Empty outside a system.
+    private var systemPlanetNames: String {
+        guard case .system(let id, _, _) = sky.place, let star = sky.galaxy.star(id) else { return "" }
+        return star.planets.map(\.shortName).joined(separator: ", ")
     }
 
     private var hint: String {

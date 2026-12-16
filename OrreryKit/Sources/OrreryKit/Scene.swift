@@ -7,6 +7,8 @@ public struct PlanetMark: Sendable {
     public let planet: Planet
     public let path: [SIMD2<Double>]
     public let at: SIMD2<Double>
+    /// How far toward the viewer the planet is at this date, in AU: larger is nearer. See `Warp.depth(of:)`.
+    public let depth: Double
     public let radius: Double
     public let color: UInt32
     /// Its place along the orbit is made up, so the line is dashed.
@@ -14,11 +16,24 @@ public struct PlanetMark: Sendable {
 }
 
 extension Warp {
+    /// How far toward the viewer a point is, in AU: larger is nearer. The projection in `callAsFunction`
+    /// maps a point onto screen-right `(cos spin, -sin spin, 0)` and screen-up
+    /// `(sin spin * squash, cos spin * squash, lift)`; the viewer sits along right × up, the one
+    /// direction the projection throws away, so depth is the point's component along it. Face-on
+    /// (squash 1, lift 0) that is z; tilted, the near side of the orbit plane comes toward the viewer.
+    public func depth(of p: SIMD3<Double>) -> Double {
+        let viewer = SIMD3(-sin(spin) * lift, -cos(spin) * lift, squash)
+        let length = (viewer * viewer).sum().squareRoot()
+        return length == 0 ? 0 : (p * viewer).sum() / length
+    }
+
     public func marks(for star: Star, at jd: Double) -> [PlanetMark] {
         star.orbits.map { planet, orbit in
-            PlanetMark(planet: planet, path: (0...240).map { self(orbit.point(at: Double($0) / 240 * 2 * .pi)) },
-                       at: self(orbit.position(at: jd)), radius: max(3, min(11, 2.2 * (planet.radius ?? 1.5).squareRoot())),
-                       color: planetColor(temp: planet.temp), dashed: !orbit.phaseKnown)
+            let position = orbit.position(at: jd)
+            return PlanetMark(planet: planet, path: (0...240).map { self(orbit.point(at: Double($0) / 240 * 2 * .pi)) },
+                              at: self(position), depth: depth(of: position),
+                              radius: max(3, min(11, 2.2 * (planet.radius ?? 1.5).squareRoot())),
+                              color: planetColor(temp: planet.temp), dashed: !orbit.phaseKnown)
         }
     }
 

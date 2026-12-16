@@ -102,9 +102,33 @@ struct Renderer {
             ctx.stroke(line, with: .color(picked ? Theme.pink : Theme.orbit),
                        style: StrokeStyle(lineWidth: picked ? 1.5 : 1, dash: mark.dashed ? [4, 5] : []))
         }
-        for mark in marks {
+        // Labels are colored per planet (#37) so overlapping names can be told apart, and where they
+        // collide the nearest planet's label stays legible while the ones behind it dim. A handful of
+        // labels per system, so each is resolved and measured per frame and the same resolved text is
+        // drawn; measuring per frame also keeps the size right when the caption font changes.
+        let colors = planetLabelColors(marks.map(\.planet.name))
+        let labels = marks.enumerated().map { index, mark in
+            let resolved = ctx.resolve(Text(mark.planet.shortName).font(.caption.weight(.medium))
+                .foregroundStyle(Color(hex: colors[index])))
+            let size = resolved.measure(in: CGSize(width: 400, height: 100))
+            // Beside the dot, on the left when the right would run off the screen and the left fits.
+            let right = mark.at.x + mark.radius + 4, left = mark.at.x - mark.radius - 4
+            let flipped = right + size.width > viewport.width - 4 && left - size.width >= 4
+            let at = CGPoint(x: flipped ? left : right, y: mark.at.y)
+            let rect = LabelRect(x: flipped ? left - size.width : right, y: mark.at.y - size.height / 2,
+                                 width: size.width, height: size.height)
+            return (resolved: resolved, at: at, anchor: flipped ? UnitPoint.trailing : .leading, rect: rect)
+        }
+        let depths = marks.map(\.depth)
+        let picked = marks.firstIndex { $0.planet.id == selected }
+        let opacities = planetLabelOpacities(rects: labels.map(\.rect), depths: depths, selected: picked)
+        // Back to front, so the nearest label is painted last and sits on top of the dimmed ones.
+        for index in planetLabelOrder(depths: depths, selected: picked).reversed() {
+            let mark = marks[index]
             dot(&ctx, at: point(mark.at), diameter: mark.radius * 2, color: Color(hex: mark.color))
-            label(&ctx, mark.planet.shortName, at: CGPoint(x: mark.at.x + mark.radius + 4, y: mark.at.y), anchor: .leading, color: Theme.ink)
+            var labelCtx = ctx
+            labelCtx.opacity *= opacities[index]
+            labelCtx.draw(labels[index].resolved, at: labels[index].at, anchor: labels[index].anchor)
         }
     }
 
