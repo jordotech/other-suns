@@ -138,7 +138,19 @@ private struct Chrome: View {
         VStack(spacing: 8) {
             HStack(spacing: 12) {
                 if case .system = sky.place {
-                    RoundButton(symbol: "chevron.backward", label: "Back to the galaxy") { sky.back(at: Date.timeIntervalSinceReferenceDate) }
+                    // The way out, labeled and outlined in pink as Roam is in the locked view: a bare chevron in a
+                    // dark circle read as Search or About, and nothing on the screen said how to leave (#30).
+                    Button { sky.back(at: Date.timeIntervalSinceReferenceDate) } label: {
+                        Label("Galaxy", systemImage: "chevron.backward")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(Theme.surface.opacity(0.85), in: Capsule())
+                            .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
+                    }
+                    .foregroundStyle(Theme.pink)
+                    .fixedSize() // the spacer gives way first, so Search and About stay on screen
+                    .accessibilityLabel("Back to the galaxy")
                 }
                 Spacer()
                 RoundButton(symbol: "magnifyingglass", label: "Search") { sky.overlay = .search }

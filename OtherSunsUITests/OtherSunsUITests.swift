@@ -84,7 +84,12 @@ final class OtherSunsUITests: XCTestCase {
     func testBackLeavesTheSystemForTheLockedViewOfItsStar() {
         let app = launch("-star", "TRAPPIST-1")
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
-        app.buttons["Back to the galaxy"].tap()
+        let back = app.buttons["Back to the galaxy"]
+        XCTAssertTrue(back.isHittable)
+        XCTAssertGreaterThan(back.frame.width, back.frame.height) // the labeled Galaxy pill, not a round chevron (#30)
+        XCTAssertTrue(app.buttons["Search"].isHittable) // the pill does not push them off the screen
+        XCTAssertTrue(app.buttons["About"].isHittable)
+        back.tap()
         XCTAssertTrue(trappistFacts(app).waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing TRAPPIST-1")
         XCTAssertTrue(app.buttons["Roam"].exists)
