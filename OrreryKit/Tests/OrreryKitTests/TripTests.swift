@@ -69,7 +69,7 @@ let top = 40 * lightYear
 
 let sunView = SavedLocation(view: .star(name: "Sun", yaw: 0.6, pitch: 0.35, dist: 100 * au), scale: .real, name: "Sun", created: monday)
 let toSun = Destination(sunView, in: pair)!
-let farOff = Pose(position: [0, 0, -40 * lightYear], yaw: .pi / 2, pitch: 0.3)
+let farOff = Pose(position: [0, 0, -2 * top], yaw: .pi / 2, pitch: 0.3)
 
 func distance(_ pose: Pose, _ d: Destination = toSun) -> Double { gap(pose.position, d.goal) }
 
