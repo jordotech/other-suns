@@ -492,6 +492,22 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertEqual(heart(app).value as? String, "saved")
         tapCentre(app) // it ends circling the star at the saved view, close enough to open it
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+
+    // MARK: Preferences
+
+    func testPreferencesHasARealismSwitchThatFlipsAndFlipsBack() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
+        app.buttons["Preferences"].tap() // the gear
+        let realism = app.switches["Realism"]
+        XCTAssertTrue(realism.waitForExistence(timeout: 5))
+        let was = realism.value as? String
+        realism.tap()
+        XCTAssertTrue(waitFor(realism, value: was == "1" ? "0" : "1"))
+        realism.tap() // leave it as it was found; the setting persists on the device
+        XCTAssertTrue(waitFor(realism, value: was ?? "0"))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(realism.waitForNonExistence(timeout: 5))
     }
 
     func testASpreadWalksForwardAndAPinchWalksBack() {

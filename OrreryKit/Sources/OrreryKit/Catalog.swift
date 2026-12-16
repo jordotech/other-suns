@@ -33,13 +33,40 @@ public struct Star: Sendable, Identifiable {
     /// Parsecs from the Sun; degrees on the sky; kelvin; Suns.
     public let distance, ra, dec, teff, radius, mass: Double?
     public let spectral: String?
+    /// Apparent visual magnitude from the Sun, where the catalog gives one (the bright stars; not the
+    /// planet hosts, and not the Sun, whose size and temperature say it all).
+    public let vmag: Double?
+    /// Absolute magnitude: how bright the star is, as its apparent magnitude from 10 parsecs. Worked out
+    /// once here, at load, so a frame never recomputes it. From the visual magnitude and distance where
+    /// both are known (M = V - 5 log10(d/10)), else from radius and temperature through the luminosity
+    /// L = R^2 (Teff/5772)^4 in Suns (M = 4.83 - 2.5 log10(L)). With neither, an estimate: M = 6, a
+    /// middling star, so no star with a position ever disappears for want of data.
+    public let absoluteMagnitude: Double
+    /// Radius in Suns for drawing the real disk up close: the measured radius where there is one, else
+    /// estimated from the absolute magnitude's luminosity and the temperature (R = sqrt(L) / (Teff/5772)^2),
+    /// else 1, an estimate like the fallback magnitude above.
+    public let diskRadius: Double
     public internal(set) var planets: [Planet]
     public var id: String { name }
 
     public init(name: String, distance: Double?, ra: Double?, dec: Double?, teff: Double?, radius: Double?, mass: Double?,
-                spectral: String?, planets: [Planet]) {
+                spectral: String?, vmag: Double? = nil, planets: [Planet]) {
         self.name = name; self.distance = distance; self.ra = ra; self.dec = dec; self.teff = teff
-        self.radius = radius; self.mass = mass; self.spectral = spectral; self.planets = planets
+        self.radius = radius; self.mass = mass; self.spectral = spectral; self.vmag = vmag; self.planets = planets
+        if let vmag, let distance, distance > 0 {
+            absoluteMagnitude = vmag - 5 * log10(distance / 10)
+        } else if let radius, radius > 0, let teff, teff > 0 {
+            absoluteMagnitude = 4.83 - 2.5 * log10(radius * radius * pow(teff / 5772, 4))
+        } else {
+            absoluteMagnitude = 6 // estimate, see above
+        }
+        if let radius, radius > 0 {
+            diskRadius = radius
+        } else if let teff, teff > 0 {
+            diskRadius = pow(10, (4.83 - absoluteMagnitude) / 5) / pow(teff / 5772, 2)
+        } else {
+            diskRadius = 1 // estimate, see above
+        }
     }
 
     /// Rough habitable zone in AU, or nil when the star's size or heat is unknown.
@@ -175,7 +202,8 @@ public struct Catalog: Sendable {
             let spectral = f[4]
             return Star(name: f[0], distance: Double(f[3]), ra: ra, dec: dec,
                         teff: spectral.first { classTemp[$0] != nil }.flatMap { classTemp[$0] } ?? 5500,
-                        radius: nil, mass: nil, spectral: spectral, planets: [])
+                        radius: nil, mass: nil, spectral: spectral,
+                        vmag: f.count > 5 ? Double(f[5]) : nil, planets: [])
         }
     }
 

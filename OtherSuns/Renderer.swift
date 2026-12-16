@@ -1,11 +1,23 @@
 import OrreryKit
 import SwiftUI
 
-/// Draws one frame from a snapshot. Flat dots, no glow: one path per colour for the thousands of galaxy stars.
+/// Draws one frame from a snapshot. The thousands of galaxy stars are flat dots batched into one path
+/// per colour and opacity level, with a soft glow under only the brightest handful.
 struct Renderer {
     let galaxy: Galaxy
     let snap: Snapshot
     let viewport: Viewport
+    /// The Realism preference: true apparent magnitudes with no floor, instead of the tuned curve.
+    var realism = false
+
+    /// Opacity levels the galaxy dots are batched into, roughly geometric so Realism's faint end keeps
+    /// its ratios. A dot is drawn at the nearest level (by ratio, so the thresholds are the levels'
+    /// geometric means); the lowest level is the faintest anything is drawn, never quite nothing.
+    private static let opacityLevels = [0.01, 0.03, 0.08, 0.16, 0.32, 0.55, 0.8, 1.0]
+    private static let opacityThresholds = zip(opacityLevels, opacityLevels.dropFirst()).map { ($0 * $1).squareRoot() }
+    /// At most this many stars get a glow: those with the smallest apparent magnitudes among the dots
+    /// at least 4.5 points wide.
+    private static let maxGlows = 24
 
     /// Returns how many galaxy stars it drew.
     @discardableResult
@@ -19,17 +31,49 @@ struct Renderer {
 
     private func drawGalaxy(_ ctx: inout GraphicsContext, circling: (id: Star.ID, camera: Camera)?) -> Int {
         let stars = galaxy.catalog.stars, scale = snap.place.scale
-        var paths: [UInt32: Path] = [:], drawn = 0
+        let focal = min(viewport.width, viewport.height) * 0.95
+        // One path per colour and opacity level: a few dozen paths, never one per star.
+        var paths: [UInt64: Path] = [:], styles: [UInt64: (color: UInt32, opacity: Double)] = [:], drawn = 0
+        var glows: [(magnitude: Double, at: CGPoint, diameter: Double, color: UInt32, opacity: Double)] = []
         galaxy.forEachDot(snap, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
-            let d = galaxyDotDiameter(depth: p.z, planets: stars[i].planets.count, scale: scale)
             // Colour by planets, as the web app: turquoise with planets, purple with none known, in place of temperature.
             let color = snap.tint ? (stars[i].planets.isEmpty ? 0x8B5CF6 : 0x19E3D0) : starColor(teff: stars[i].teff)
-            paths[color, default: Path()].addEllipse(in: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d))
+            let diameter: Double, opacity: Double
+            if scale == .real {
+                // Brightness and size from the eye (#20). The screen position and depth give the eye's
+                // true distance: depth along the facing, sideways offsets over the focal length.
+                let x = (p.x - viewport.width / 2) / focal, y = (p.y - viewport.height / 2) / focal
+                let distance = p.z * (1 + x * x + y * y).squareRoot() * Scale.parsecs
+                let dot = starDot(stars[i], distance: distance, focal: focal, realism: realism)
+                diameter = dot.diameter
+                opacity = dot.opacity
+                if diameter >= 4.5 { glows.append((dot.magnitude, CGPoint(x: p.x, y: p.y), diameter, color, opacity)) }
+            } else {
+                // Compressed scale squeezes distances, so an eye distance there means nothing in
+                // parsecs; it keeps the old dot, sized by depth and planet count, at full opacity.
+                diameter = galaxyDotDiameter(depth: p.z, planets: stars[i].planets.count, scale: scale)
+                opacity = 1
+            }
+            let level = Self.opacityThresholds.lastIndex { $0 <= opacity }.map { $0 + 1 } ?? 0
+            let key = UInt64(color) << 3 | UInt64(level)
+            if styles[key] == nil { styles[key] = (color, Self.opacityLevels[level]) }
+            paths[key, default: Path()].addEllipse(in: CGRect(x: p.x - diameter / 2, y: p.y - diameter / 2, width: diameter, height: diameter))
             drawn += 1
         }
         var sky = ctx
         sky.opacity = circling == nil ? 1 : 0.45 // the circled star stands out
-        for (color, path) in paths { sky.fill(path, with: .color(Color(hex: color))) }
+        // Glows first, under the dots, brightest handful only.
+        for glow in glows.sorted(by: { $0.magnitude < $1.magnitude }).prefix(Self.maxGlows) {
+            let r = glow.diameter * 2.2
+            let fade = Gradient(stops: [.init(color: Color(hex: glow.color).opacity(0.35 * glow.opacity), location: 0),
+                                        .init(color: Color(hex: glow.color).opacity(0), location: 1)])
+            sky.fill(Path(ellipseIn: CGRect(x: glow.at.x - r, y: glow.at.y - r, width: r * 2, height: r * 2)),
+                     with: .radialGradient(fade, center: glow.at, startRadius: 0, endRadius: r))
+        }
+        for (key, path) in paths {
+            let style = styles[key]!
+            sky.fill(path, with: .color(Color(hex: style.color, opacity: style.opacity)))
+        }
 
         // In free roam, a star passed close enough shows its orbits, drawn as the locked view draws its star's.
         let flybys = circling == nil ? galaxy.flybys(snap, viewport) : []

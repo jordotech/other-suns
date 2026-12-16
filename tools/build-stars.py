@@ -11,7 +11,7 @@ names, spectra = load('bsc5p_names'), load('bsc5p_spectral_extra')
 seen = {}
 with open(target, 'w', newline='') as out:
     writer = csv.writer(out, lineterminator='\n')
-    writer.writerow(['name', 'ra', 'dec', 'distance', 'spectral'])
+    writer.writerow(['name', 'ra', 'dec', 'distance', 'spectral', 'vmag'])
     for i, s in load('bsc5p_radec').items():
         proper = [n[5:] for n in names[i]['n'] if n.startswith('NAME ')]
         name = min(proper, key=len) if proper else s['n'].replace('HD', 'HD ', 1)
@@ -20,5 +20,7 @@ with open(target, 'w', newline='') as out:
             name = f'{name} ({seen[name]})'
         # About 100,000 parsecs is the catalog's stand-in for "not measured".
         distance = s['p'] if s['p'] is not None and s['p'] < 99999 else ''
+        # 'b' is the apparent visual magnitude; last column, so positional readers of the old five are safe.
         writer.writerow([name, round(math.degrees(s['r']), 5), round(math.degrees(s['d']), 5),
-                         distance and round(distance, 2), spectra.get(i, {}).get('s', '')])
+                         distance and round(distance, 2), spectra.get(i, {}).get('s', ''),
+                         spectra.get(i, {}).get('b', '')])

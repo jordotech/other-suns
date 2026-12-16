@@ -139,7 +139,7 @@ struct AboutSheet: View {
                     Text("A map of the stars known to have planets, with their orbits in motion, among the bright stars of our sky.")
                     heading("Where the data comes from")
                     Text("Other stars and their planets: the Planetary Systems Composite Parameters table of the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu), as of December 2026.")
-                    Text("Stars without known planets: the Yale Bright Star Catalog, through [frostoven/BSC5P-JSON-XYZ](https://github.com/frostoven/BSC5P-JSON-XYZ), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and reduced here to name, position, distance and spectral type.")
+                    Text("Stars without known planets: the Yale Bright Star Catalog, through [frostoven/BSC5P-JSON-XYZ](https://github.com/frostoven/BSC5P-JSON-XYZ), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and reduced here to name, position, distance, spectral type and visual magnitude.")
                     Text("The Solar System: [NASA JPL's approximate orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html).")
                     heading("What is real")
                     Text("The direction of each star from the Sun, and each planet's year, orbit size and orbit shape where they have been measured.")
