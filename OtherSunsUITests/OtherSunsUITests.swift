@@ -27,6 +27,18 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
     }
 
+    func testTappingTapToOpenOpensTheSystem() {
+        let app = launch("-focus", "TRAPPIST-1")
+        let open = app.buttons["open-system"]
+        XCTAssertTrue(open.waitForExistence(timeout: flight + 2)) // it appears once the flight arrives
+        XCTAssertEqual(open.label, "Open TRAPPIST-1")
+        XCTAssertGreaterThanOrEqual(open.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(open.frame.height, 44)
+        XCTAssertFalse(trappistFacts(app).exists)
+        open.tap()
+        XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
+
     func testSearchFliesToAStarAndASecondTapOpensIt() {
         let app = launch()
         app.buttons["Search"].tap()
@@ -118,6 +130,18 @@ final class OtherSunsUITests: XCTestCase {
     private func waitFor(_ element: XCUIElement, label: String) -> Bool {
         let shown = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: element)
         return XCTWaiter().wait(for: [shown], timeout: 5) == .completed
+    }
+
+    func testTheSolarSystemOpensWithItsPlanetNames() {
+        // The labels are canvas text, exposed as the star map's accessibility value; this checks the
+        // system view still opens and names its planets, without depending on the label colors (#37).
+        let app = launch("-star", "Sun")
+        XCTAssertTrue(app.staticTexts["Sun"].waitForExistence(timeout: 5))
+        let map = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Star map'")).firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 5))
+        let names = map.value as? String ?? ""
+        XCTAssertTrue(names.contains("Mercury"), names)
+        XCTAssertTrue(names.contains("Neptune"), names)
     }
 
     // MARK: Free roam
