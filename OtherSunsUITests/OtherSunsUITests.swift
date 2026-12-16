@@ -102,6 +102,18 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Roam"].exists)
     }
 
+    func testTheSolarSystemOpensWithItsPlanetNames() {
+        // The labels are canvas text, exposed as the star map's accessibility value; this checks the
+        // system view still opens and names its planets, without depending on the label colors (#37).
+        let app = launch("-star", "Sun")
+        XCTAssertTrue(app.staticTexts["Sun"].waitForExistence(timeout: 5))
+        let map = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Star map'")).firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 5))
+        let names = map.value as? String ?? ""
+        XCTAssertTrue(names.contains("Mercury"), names)
+        XCTAssertTrue(names.contains("Neptune"), names)
+    }
+
     // MARK: Free roam
 
     private func zoomBar(_ app: XCUIApplication) -> [XCUIElement] {
