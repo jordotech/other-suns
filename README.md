@@ -142,7 +142,7 @@ This research has made use of the NASA Exoplanet Archive, which is operated by t
 
 ## Stars without planets
 
-`Orrery/stars.csv` is built from the Yale Bright Star Catalog as packaged by [frostoven/BSC5P-JSON-XYZ](https://github.com/frostoven/BSC5P-JSON-XYZ), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced to name, position, distance and spectral type:
+`Orrery/stars.csv` is built from the Yale Bright Star Catalog as packaged by [frostoven/BSC5P-JSON-XYZ](https://github.com/frostoven/BSC5P-JSON-XYZ), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced to name, position, distance, spectral type and visual magnitude:
 
 ```sh
 python3 -I tools/build-stars.py BSC5P-JSON-XYZ/catalogs Orrery/stars.csv

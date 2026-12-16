@@ -9,6 +9,8 @@ struct SkyView: View {
     static let debug = ProcessInfo.processInfo.arguments.contains("-debug")
 
     @Bindable var sky: Sky
+    /// The Realism preference (#20), set in Preferences.swift; read here so toggling it redraws the sky at once.
+    @AppStorage("realism") private var realism = false
     var meter: FrameMeter?
     /// The sky options, set in Preferences.swift and kept on the device; read here so changing them redraws the sky
     /// at once, and handed to Sky for the snapshots the renderer and the tap handler read.
@@ -33,7 +35,7 @@ struct SkyView: View {
                     let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate)
                     Canvas { ctx, _ in
                         let start = CACurrentMediaTime()
-                        let drawn = Renderer(galaxy: sky.galaxy, snap: snap, viewport: viewport).draw(&ctx)
+                        let drawn = Renderer(galaxy: sky.galaxy, snap: snap, viewport: viewport, realism: realism).draw(&ctx)
                         meter?.record(work: CACurrentMediaTime() - start, drawn: drawn)
                     }
                 }
