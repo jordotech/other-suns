@@ -39,7 +39,7 @@ func eyeNear(_ star: Star, radius: Double) -> Pose {
         #expect(layout.marks.map(\.planet.id) == ["Host b"])
     }
     // Farther off, the widest orbit spans under 4 points and nothing shows.
-    #expect(small.flybys(snap(.roam(eyeNear(host, radius: 4))), phone).isEmpty)
+    #expect(small.flybys(snap(.roam(eyeNear(host, radius: 3.9))), phone).isEmpty) // exactly 4 sits on the cut, where rounding decides
     #expect(small.flybys(snap(.roam(eyeNear(host, radius: 1))), phone).isEmpty)
     // Through the system and out the other side of the fade: the orbit outgrows the screen.
     #expect(small.flybys(snap(.roam(eyeNear(host, radius: phone.width * 2))), phone).isEmpty)
