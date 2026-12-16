@@ -3,7 +3,7 @@ import QuartzCore
 import SwiftUI
 
 /// A heart beside the picked star or planet, swaying gently so it reads as solid: filled pink once that object is saved,
-/// a dim outline before. Beside a star it shows only once you are close. A tap keeps the object with where the viewer is
+/// a dim glassy heart before. Beside a star it shows only once you are close. A tap keeps the object with where the viewer is
 /// now, or forgets it.
 struct HeartButton: View {
     let sky: Sky
@@ -48,17 +48,15 @@ struct HeartButton: View {
     }
 }
 
-/// A heart extruded into a thick slab, turned about its upright axis and tipped a little toward the viewer. Its faces are
-/// flat-shaded and drawn far ones first, and those turned away are skipped.
+/// The inflated heart mesh from OrreryKit, turned about its upright axis and tipped a little toward the viewer,
+/// shaded per vertex and drawn as small triangles of one colour each. Triangles turned away are skipped, and the
+/// rest are batched into paths by colour, far half first, as the sky batches its stars: a few dozen fills for the
+/// whole heart, each triangle under a point across, so the shading reads as one smooth glossy surface.
 enum Heart {
-    /// The classic heart curve, clockwise from the notch, one unit wide and centred.
-    static let outline: [SIMD2<Double>] = (0..<48).map { i in
-        let t = Double(i) / 48 * 2 * .pi
-        return SIMD2(16 * pow(sin(t), 3), 13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t) + 2.5) / 32
-    }
-    static let thickness = 0.11, tip = 0.25, light = SIMD3(-0.45, 0.6, 0.66)
+    static let tip = 0.25
 
     static func draw(_ ctx: inout GraphicsContext, in size: CGSize, turn: Double, filled: Bool) {
+        let mesh = HeartMesh.shared
         let cy = cos(turn), sy = sin(turn), ct = cos(tip), st = sin(tip)
         // Turn about y, then tip about x. The viewer is on +z, three units out.
         let view = { (p: SIMD3<Double>) -> SIMD3<Double> in
@@ -69,37 +67,54 @@ enum Heart {
         let screen = { (p: SIMD3<Double>) in
             CGPoint(x: size.width / 2 + p.x * unit * eye / (eye - p.z), y: size.height / 2 - p.y * unit * eye / (eye - p.z))
         }
-        let front = outline.map { view(SIMD3($0.x, $0.y, thickness)) }, back = outline.map { view(SIMD3($0.x, $0.y, -thickness)) }
-        let lit = { (normal: SIMD3<Double>) in max(0, (normal * light).sum() / (normal * normal).sum().squareRoot()) }
-
-        var sides: [(depth: Double, path: Path, light: Double)] = []
-        for i in outline.indices {
-            let j = (i + 1) % outline.count, d = outline[j] - outline[i], normal = view(SIMD3(-d.y, d.x, 0))
-            guard normal.z > 0 else { continue }
-            var path = Path()
-            path.addLines([front[i], front[j], back[j], back[i]].map(screen))
-            path.closeSubpath()
-            sides.append(((front[i].z + front[j].z + back[i].z + back[j].z) / 4, path, lit(normal)))
+        let turned = mesh.positions.map(view)
+        let points = turned.map(screen)
+        let lit = mesh.normals.map { normal -> (shade: HeartShade, facing: Double) in
+            let turnedNormal = view(normal)
+            return (heartShade(normal: turnedNormal, filled: filled), turnedNormal.z)
         }
-        let faceNormal = view(SIMD3(0, 0, cy > 0 ? 1 : -1))
-        var face = Path()
-        face.addLines((cy > 0 ? front : back).map(screen))
-        face.closeSubpath()
 
-        for side in sides.sorted(by: { $0.depth < $1.depth }) {
-            ctx.fill(side.path, with: .color(filled ? pink(side.light) : Theme.dim.opacity(0.1 + 0.3 * side.light)))
-        }
-        if filled {
-            ctx.fill(face, with: .color(pink(lit(faceNormal))))
-        } else {
-            ctx.fill(face, with: .color(Theme.void.opacity(0.5)))
-            ctx.stroke(face, with: .color(Theme.dim), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-        }
-    }
+        // The outline filled first, in a middling shade, so no hairline of sky shows between triangles.
+        var rim = Path()
+        rim.addLines(HeartMesh.outline.map { screen(view(SIMD3($0.x, $0.y, 0))) })
+        rim.closeSubpath()
+        ctx.fill(rim, with: .color(filled ? Color(.sRGB, red: 0.55, green: 0x2E / 255 * 0.55, blue: 0x93 / 255 * 0.55)
+                                          : Theme.void.opacity(0.45)))
 
-    /// Midnight Neon's pink, darker where the light falls less.
-    private static func pink(_ light: Double) -> Color {
-        let k = 0.4 + 0.6 * light
-        return Color(.sRGB, red: k, green: 0x2E / 255 * k, blue: 0x93 / 255 * k)
+        // One path per colour: red, green and blue in sixteenths, alpha in eighths, the far half of the heart
+        // (depth under zero) in the lower keys so it is filled first where the lobes overlap at the notch.
+        var paths: [Int: Path] = [:]
+        let level = { (sum: Double, levels: Double) in min(Int(levels) - 1, Int(sum / 3 * levels)) }
+        for k in stride(from: 0, to: mesh.indices.count, by: 3) {
+            let a = mesh.indices[k], b = mesh.indices[k + 1], c = mesh.indices[k + 2]
+            guard (lit[a].facing + lit[b].facing + lit[c].facing) / 3 > 0.02 else { continue }
+            let key = (((((turned[a].z + turned[b].z + turned[c].z) < 0 ? 0 : 1) * 16
+                        + level(lit[a].shade.red + lit[b].shade.red + lit[c].shade.red, 16)) * 16
+                        + level(lit[a].shade.green + lit[b].shade.green + lit[c].shade.green, 16)) * 16
+                        + level(lit[a].shade.blue + lit[b].shade.blue + lit[c].shade.blue, 16)) * 8
+                        + level(lit[a].shade.alpha + lit[b].shade.alpha + lit[c].shade.alpha, 8)
+            var triangle = [points[a], points[b], points[c]]
+            if filled {
+                // Grown a hair about its centre, so neighbouring triangles overlap instead of leaving seams.
+                let centre = CGPoint(x: (triangle[0].x + triangle[1].x + triangle[2].x) / 3,
+                                     y: (triangle[0].y + triangle[1].y + triangle[2].y) / 3)
+                triangle = triangle.map { point in
+                    let dx = point.x - centre.x, dy = point.y - centre.y, length = (dx * dx + dy * dy).squareRoot()
+                    return length > 0 ? CGPoint(x: point.x + dx / length * 0.3, y: point.y + dy / length * 0.3) : point
+                }
+            }
+            paths[key, default: Path()].addLines(triangle)
+            paths[key]?.closeSubpath()
+        }
+        for key in paths.keys.sorted() {
+            let alpha = Double(key % 8), blue = Double(key / 8 % 16), green = Double(key / 128 % 16)
+            let red = Double(key / 2048 % 16)
+            ctx.fill(paths[key]!, with: .color(Color(.sRGB, red: (red + 0.5) / 16, green: (green + 0.5) / 16,
+                                                     blue: (blue + 0.5) / 16, opacity: (alpha + 0.5) / 8)))
+        }
+        if !filled {
+            // A faint rim light, so the glassy heart still reads at a glance against a bright star field.
+            ctx.stroke(rim, with: .color(Theme.dim.opacity(0.85)), style: StrokeStyle(lineWidth: 1, lineJoin: .round))
+        }
     }
 }
