@@ -26,23 +26,6 @@ final class Sky {
         var landing: SavedLocation?
     }
 
-    /// Julian date, running at 10^speed days a second while playing.
-    struct Clock {
-        private(set) var jd: Double
-        private(set) var since: TimeInterval
-        private(set) var playing = true
-        private(set) var speed = 0.7
-
-        func jd(at t: TimeInterval) -> Double { playing ? jd + (t - since) * pow(10, speed) : jd }
-
-        mutating func set(playing: Bool? = nil, speed: Double? = nil, at t: TimeInterval) {
-            jd = jd(at: t)
-            since = t
-            if let playing { self.playing = playing }
-            if let speed { self.speed = speed }
-        }
-    }
-
     let galaxy: Galaxy
     /// Where the viewer is, with the camera as it was last written down; `snapshot(at:)` adds drift, flight and trip.
     private(set) var place: Place {
@@ -84,7 +67,7 @@ final class Sky {
         self.galaxy = galaxy
         self.favorites = favorites
         place = .roam(pose)
-        clock = Clock(jd: Date(timeIntervalSinceReferenceDate: t).timeIntervalSince1970 / 86400 + 2440587.5, since: t)
+        clock = Clock(jd: julianDate(at: t), since: t)
         idleSince = t
     }
 
@@ -322,6 +305,8 @@ final class Sky {
 
     func togglePlay(at t: TimeInterval) { clock.set(playing: !clock.playing, at: t) }
     func setSpeed(_ speed: Double, at t: TimeInterval) { clock.set(speed: speed, at: t) }
+    /// Today: the simulated date back to now, speed and play state left alone.
+    func today(at t: TimeInterval) { clock.setNow(at: t) }
 
     // MARK: Motion
 
