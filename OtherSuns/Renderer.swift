@@ -2,12 +2,12 @@ import OrreryKit
 import SwiftUI
 
 /// Draws one frame from a snapshot. The thousands of galaxy stars are flat dots batched into one path
-/// per colour and opacity level, with a soft glow under only the brightest handful.
+/// per colour and opacity level; with Realism on, a soft glow sits under only the brightest handful.
 struct Renderer {
     let galaxy: Galaxy
     let snap: Snapshot
     let viewport: Viewport
-    /// The Realism preference: true apparent magnitudes with no floor, instead of the tuned curve.
+    /// The Realism preference: real brightness and size at true scale, instead of the classic dots.
     var realism = false
 
     /// Opacity levels the galaxy dots are batched into, roughly geometric so Realism's faint end keeps
@@ -33,30 +33,21 @@ struct Renderer {
         let stars = galaxy.catalog.stars, scale = snap.place.scale
         let focal = min(viewport.width, viewport.height) * 0.95
         // One path per colour and opacity level: a few dozen paths, never one per star.
-        var paths: [UInt64: Path] = [:], styles: [UInt64: (color: UInt32, opacity: Double)] = [:], drawn = 0
+        var paths: [UInt64: Path] = [:], drawn = 0
+        let thresholds = Self.opacityThresholds // hoisted: a static read per star costs a lazy-init check
+        let real = realism && scale == .real // only real starlight glows; the classic dots never did
         var glows: [(magnitude: Double, at: CGPoint, diameter: Double, color: UInt32, opacity: Double)] = []
         galaxy.forEachDot(snap, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
             // Colour by planets, as the web app: turquoise with planets, purple with none known, in place of temperature.
             let color = snap.tint ? (stars[i].planets.isEmpty ? 0x8B5CF6 : 0x19E3D0) : starColor(teff: stars[i].teff)
-            let diameter: Double, opacity: Double
-            if scale == .real {
-                // Brightness and size from the eye (#20). The screen position and depth give the eye's
-                // true distance: depth along the facing, sideways offsets over the focal length.
-                let x = (p.x - viewport.width / 2) / focal, y = (p.y - viewport.height / 2) / focal
-                let distance = p.z * (1 + x * x + y * y).squareRoot() * Scale.parsecs
-                let dot = starDot(stars[i], distance: distance, focal: focal, realism: realism)
-                diameter = dot.diameter
-                opacity = dot.opacity
-                if diameter >= 4.5 { glows.append((dot.magnitude, CGPoint(x: p.x, y: p.y), diameter, color, opacity)) }
-            } else {
-                // Compressed scale squeezes distances, so an eye distance there means nothing in
-                // parsecs; it keeps the old dot, sized by depth and planet count, at full opacity.
-                diameter = galaxyDotDiameter(depth: p.z, planets: stars[i].planets.count, scale: scale)
-                opacity = 1
-            }
-            let level = Self.opacityThresholds.lastIndex { $0 <= opacity }.map { $0 + 1 } ?? 0
-            let key = UInt64(color) << 3 | UInt64(level)
-            if styles[key] == nil { styles[key] = (color, Self.opacityLevels[level]) }
+            // Realism off: main's classic dot, unchanged. On: brightness and size from the eye (#20).
+            let x = (p.x - viewport.width / 2) / focal, y = (p.y - viewport.height / 2) / focal
+            let dot = galaxyDot(stars[i], depth: p.z, offset: x * x + y * y, focal: focal, scale: scale, realism: realism)
+            let diameter = dot.diameter, opacity = dot.opacity
+            if real, diameter >= 4.5 { glows.append((dot.magnitude, CGPoint(x: p.x, y: p.y), diameter, color, opacity)) }
+            var level = 0
+            while level < thresholds.count, opacity >= thresholds[level] { level += 1 }
+            let key = UInt64(color) << 3 | UInt64(level) // colour and level both live in the key, so one lookup per star
             paths[key, default: Path()].addEllipse(in: CGRect(x: p.x - diameter / 2, y: p.y - diameter / 2, width: diameter, height: diameter))
             drawn += 1
         }
@@ -71,8 +62,7 @@ struct Renderer {
                      with: .radialGradient(fade, center: glow.at, startRadius: 0, endRadius: r))
         }
         for (key, path) in paths {
-            let style = styles[key]!
-            sky.fill(path, with: .color(Color(hex: style.color, opacity: style.opacity)))
+            sky.fill(path, with: .color(Color(hex: UInt32(key >> 3), opacity: Self.opacityLevels[Int(key & 7)])))
         }
 
         // In free roam, a star passed close enough shows its orbits, drawn as the locked view draws its star's.
