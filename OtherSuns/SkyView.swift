@@ -16,8 +16,8 @@ struct SkyView: View {
     @State private var pinching = false
     /// Where the facts sheet starts, in window points.
     @State private var sheetTop = Double.infinity
-    /// The Navigate panel is open. Free roam only.
-    @State private var navigating = false
+    /// The Navigate panel is open. Free roam only, and open again each time free roam is entered.
+    @State private var navigating = true
 
     var body: some View {
         GeometryReader { geo in
@@ -58,7 +58,7 @@ struct SkyView: View {
         }
         .background(Theme.void)
         .onChange(of: reduceMotion, initial: true) { sky.reduceMotion = reduceMotion }
-        .onChange(of: roaming) { if !roaming { navigating = false } }
+        .onChange(of: roaming) { navigating = roaming } // entering free roam opens Navigate; leaving closes it
         .sheet(item: Binding(get: { sky.sheet }, set: { if $0 == nil { sky.overlay = nil } })) { sheet in
             switch sheet {
             case .facts:
@@ -146,7 +146,8 @@ private struct Chrome: View {
     }
 }
 
-/// The foot of the screen: the menu, which holds the saved locations, the way home to the Sun, and in free roam, Navigate.
+/// The foot of the screen: Saved locations, the way home to the Sun, and in free roam, Navigate. The hamburger menu
+/// is gone for now: Saved locations was its only item, and an empty menu looks broken. It can return with Preferences.
 private struct MenuBar: View {
     let sky: Sky
     /// Whether the Navigate panel is open; nil outside free roam, where there is no Navigate.
@@ -154,12 +155,8 @@ private struct MenuBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Menu {
-                Button("Saved locations", systemImage: "heart") { sky.overlay = .saved }
-            } label: {
-                icon("line.3.horizontal")
-            }
-            .accessibilityLabel("Menu")
+            Button { sky.overlay = .saved } label: { icon("heart") }
+                .accessibilityLabel("Saved locations")
             Button { sky.visit("Sun", at: Date.timeIntervalSinceReferenceDate) } label: { icon("house") }
                 .accessibilityLabel("Home")
             if let navigating {
@@ -212,45 +209,33 @@ private struct LockedBanner: View {
     }
 }
 
-/// Free roam's Navigate panel: where to, from the saved locations; the speed lever, with a notch at the bottom for
-/// stopped; and Lock position. Choose a destination, move the lever off the notch, and the trip starts.
+/// Free roam's Navigate panel: where to, from the saved locations, and the two-way speed lever, with a dead zone at
+/// its center zero. Choose a destination, push the lever forward, and the trip starts; pull it back to back up.
 private struct NavigatePanel: View {
     let sky: Sky
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let saves = sky.favorites.found(in: sky.galaxy)
-        // At accessibility text sizes one row leaves the destination a few letters wide, so Lock position goes below it.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         VStack(alignment: .leading, spacing: 10) {
-            layout {
-                Group {
-                    if saves.isEmpty {
-                        Text("Save a star with the heart to travel to it.").font(.footnote).foregroundStyle(Theme.dim)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        destination(saves)
-                    }
+            Group {
+                if saves.isEmpty {
+                    Text("Save a star with the heart to travel to it.").font(.footnote).foregroundStyle(Theme.dim)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    destination(saves)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Button { sky.lock(at: Date.timeIntervalSinceReferenceDate) } label: {
-                    Label("Lock position", systemImage: "lock").font(.subheadline.weight(.semibold)).pill(Theme.button)
-                }
-                .fixedSize()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             readout
-            // Logarithmic, so every part of its length speeds up by the same ratio. Below the notch it reads 0, so the
-            // thumb drops into the notch.
-            Slider(value: Binding(get: { Lever.position(of: sky.trip.speed) }, set: { sky.setLever($0, at: Date.timeIntervalSinceReferenceDate) })) {
-                Text("Speed")
-            } minimumValueLabel: {
-                Image(systemName: "stop.fill").foregroundStyle(Theme.dim)
-            } maximumValueLabel: {
-                Image(systemName: "hare.fill").foregroundStyle(Theme.dim)
+            lever
+            HStack {
+                Text("-40").frame(maxWidth: .infinity, alignment: .leading)
+                Text("0")
+                Text("+40 light years a second").frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .tint(Theme.pink)
-            .accessibilityValue(speedText(sky.trip.speed))
-            .sensoryFeedback(.selection, trigger: sky.trip.speed > 0) // a click into the notch and out of it
+            .font(.caption2)
+            .foregroundStyle(Theme.dim)
+            .accessibilityHidden(true)
         }
         .font(.subheadline)
         .foregroundStyle(Theme.ink)
@@ -258,6 +243,31 @@ private struct NavigatePanel: View {
         .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
         .frame(maxWidth: 460)
         .padding(.horizontal, 16)
+    }
+
+    /// The lever, -1 to 1 with the center zero ticked. Read from the trip at each frame, so during a halt the thumb
+    /// slides to the center in step with the slowing. Logarithmic each way, so every part of its length speeds up by
+    /// the same ratio; inside the dead zone it reads 0, so the thumb drops into the center.
+    private var lever: some View {
+        // Frames only while a halt is sliding the thumb; otherwise the stored trip is the whole story.
+        let halting = if case .halting = sky.trip { true } else { false }
+        return TimelineView(.animation(paused: !halting)) { timeline in
+            let speed = sky.trip(at: timeline.date.timeIntervalSinceReferenceDate).speed
+            Slider(value: Binding(get: { Lever.position(of: speed) },
+                                  set: { sky.setLever($0, at: Date.timeIntervalSinceReferenceDate) }), in: -1...1) {
+                Text("Speed")
+            } minimumValueLabel: {
+                Image(systemName: "backward.fill").foregroundStyle(Theme.dim)
+            } maximumValueLabel: {
+                Image(systemName: "forward.fill").foregroundStyle(Theme.dim)
+            }
+            .tint(Theme.pink)
+            .overlay { // the center zero marker, under the thumb's travel
+                Rectangle().fill(Theme.ink).frame(width: 2, height: 14).allowsHitTesting(false)
+            }
+            .accessibilityValue(speedText(speed))
+            .sensoryFeedback(.selection, trigger: speed == 0) // a click into the dead zone and out of it
+        }
     }
 
     /// The saved locations, with how far each is from here, as the saved list shows them.
@@ -293,31 +303,40 @@ private struct NavigatePanel: View {
         TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
             let eye = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate).place.eye?.pose
             let left = eye.flatMap { sky.trip.destination?.left(from: $0) } ?? 0
-            Text("\(Text(speedText(sky.trip.speed)).font(.headline))\(left > 0 ? Text(" · \(lengthText(parsecs: left * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))")
+            let speed = sky.trip(at: timeline.date.timeIntervalSinceReferenceDate).speed
+            Text("\(Text(speedText(speed)).font(.headline))\(left > 0 ? Text(" · \(lengthText(parsecs: left * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))")
                 .accessibilityIdentifier("trip")
         }
     }
 }
 
-/// Stop here while a trip is under way; once stopped, Resume trip and Cancel trip. Outside the Navigate panel, so a trip
-/// can be stopped in one tap with the panel closed.
+/// Stop here whenever the eye is moving, with or without a destination; once stopped on a trip, Resume trip and
+/// Cancel trip. Outside the Navigate panel, so a trip can be stopped in one tap with the panel closed.
 private struct TripBar: View {
     let sky: Sky
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let now = { Date.timeIntervalSinceReferenceDate }
-        switch sky.trip {
-        case .traveling(_, let speed) where speed > 0:
+        // Moving under the lever, either way, with or without a destination: one tap stops here. A halt with no
+        // destination shows nothing: it is already stopping, and there is nothing to resume or cancel.
+        let moving = switch sky.trip {
+        case .traveling(_, let speed): speed > 0
+        case .cruising(let speed): speed != 0
+        case .halting, .stopped, .arrived: false
+        }
+        let stoppedOnTrip = switch sky.trip {
+        case .halting(.some, _, _, _), .stopped(.some, _): true
+        case .cruising, .traveling, .halting, .stopped, .arrived: false
+        }
+        if moving {
             button("Stop here", filled: true) { sky.stopHere(at: now()) }
-        case .halting, .stopped:
+        } else if stoppedOnTrip {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
                 button("Resume trip", filled: true) { sky.resume(at: now()) }
                 button("Cancel trip", filled: false) { sky.cancelTrip(at: now()) }
             }
-        case .cruising, .traveling, .arrived:
-            EmptyView()
         }
     }
 

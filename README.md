@@ -43,23 +43,22 @@ The app starts in free roam, outside the star cloud and looking at the Sun. Free
 - Spread two fingers to move the way you face, and pinch to move back. Each step is a share of the distance to the nearest star, so you slow down beside a star and speed up in the empty space between them.
 - Tap a star or the Sun's ring to fly there, or choose a star in Search. The view then locks on that star: a banner says which star you are viewing, the view circles it, pinching zooms, and the ruler, zoom slider and scale switch appear. Tap the star again to open its system.
 - Tap **Roam**, the pink outlined button beside the banner, to float free again from exactly where you are. Back from a system returns to the locked view of its star.
-- The bar at the foot of the screen holds the menu and **Home**. Home flies to the Sun and locks the view on it, from wherever you are.
+- The bar at the foot of the screen holds **Saved locations** (the heart), **Home**, and in free roam **Navigate**. Home flies to the Sun and locks the view on it, from wherever you are.
 
 ### Travel
 
 Pinching walks. The speed lever is the train.
 
-- In free roam, the **Navigate** button in the bottom bar opens a panel above it. Tap it again to close the panel.
-- The **speed lever** runs from a notch for stopped, at the left, to 20 light years a second. Just off the notch it is 1 AU a second. It is logarithmic, so each part of its length speeds up by the same ratio. The speed is written above it, as in "3 light years per second". With no destination, the lever moves you the way you face.
-- **Where to?** lists your saved locations, with how far each is from here. Choose one and the view turns to face it. Move the lever off the notch and the trip starts. The panel shows how far there is still to go. You can still look around, and pinch to walk, while you travel. The trip keeps heading for the destination.
-- **Stop here** shows above the bottom bar while a trip is under way, with the panel open or closed. It halts in half a second and puts the lever in the notch. Then **Resume trip** turns you back toward the destination at the speed you had. **Cancel trip** leaves you floating where you are. Moving the lever after stopping also cancels the trip.
+- In free roam, the Navigate panel is open above the bottom bar. The **Navigate** button hides it, and it opens again each time you come back to free roam.
+- The **speed lever** runs from -40 light years a second at the left, through a dead zone at the center zero marker for stopped, to +40 at the right. Just outside the dead zone it is 1 AU a second. It is logarithmic each way, so each part of its length speeds up by the same ratio. The speed is written above it, as in "3 light years per second" or "3 light years per second, backwards". With no destination, pushing the lever forward moves you the way you face, and pulling it below center backs you up, away from where you face. You can still look around while moving either way.
+- **Where to?** lists your saved locations, with how far each is from here. Choose one and the view turns to face it. Push the lever forward and the trip starts. The panel shows how far there is still to go. You can still look around, and pinch to walk, while you travel. The trip keeps heading for the destination. Pulling the lever below center cancels the destination and backs you up instead.
+- **Stop here** shows above the bottom bar whenever you are moving, with or without a destination, and with the panel open or closed. It halts in half a second while the lever slides back to center zero. On a trip, **Resume trip** then turns you back toward the destination at the speed you had, and **Cancel trip** leaves you floating where you are. Moving the lever after stopping also cancels the trip. With no destination there is nothing to resume: you just stop, and can push the lever either way.
 - Near the destination the trip slows down, so it never overshoots. It ends where the view you saved is, then turns to that view in the locked view, with the "Viewing" banner and Roam. A saved planet opens its system.
-- **Lock position** locks the view on the star nearest you. You stay where you are, and the view turns to face that star.
 
 ### Save a place
 
 - A heart floats beside the star the view is locked on once you are close to it, where a tap on the star opens it, and beside the planet you pick in a system. From farther away there is no heart: fly in to save a star. Tap the heart to save that place with the view you have of it. The heart fills in. Tap it again to forget the place.
-- Open **Saved locations** from the menu. The list shows each place, newest first, with how far away it is. **Fly to** flies there and ends on the view you saved. A saved planet opens its system with the planet picked. **Remove** forgets the place.
+- Tap the heart in the bottom bar to open **Saved locations**. The list shows each place, newest first, with how far away it is. **Fly to** flies there and ends on the view you saved. A saved planet opens its system with the planet picked. **Remove** forgets the place.
 - Saved places stay on this device, in a file in the app's Application Support folder. There is no account and nothing is sent anywhere.
 
 ### Open on a given view
@@ -76,7 +75,7 @@ Launch arguments skip the taps, so a screenshot can show any state:
 | `-roam` | With `-focus`, free roam beside that star once the flight is over. |
 | `-pose -10,0,0,0,0` | Free roam with the eye at x, y, z parsecs from the Sun, facing yaw and pitch degrees. |
 | `-debug` | The eye's place and facing under the buttons, written as `-pose` takes them. |
-| `-lever 0.5` | Free roam with the speed lever at that position, from 0, the notch, to 1, the top, so you move the way you face. |
+| `-lever 0.5` | Free roam with the speed lever at that position, from -1, full backwards, through 0 at the center, to 1, full forward. `-lever -0.5` backs you up. |
 | `-sheet search`, `-sheet about`, `-sheet saved` | That sheet over the sky. |
 | `-forget` | Saved places kept in memory only: none at launch, and none left behind. The UI tests use it. |
 | `-bench 8` | Prints frame times after 8 seconds while the view turns. |
@@ -91,7 +90,7 @@ The math lives in `OrreryKit`, a Swift package with no UI code. Its tests compar
 just test-package
 ```
 
-The UI tests in `OtherSunsUITests` tap the real screen. They look around and walk in free roam, fly to a star, open it, go back, and roam again. They save a star and a planet with the heart, check that a star seen from far away has no heart until you fly in, fly back to them from free roam, and remove them. They open Navigate, move with the lever alone, travel from the Sun to a saved TRAPPIST-1, stop, resume and cancel on the way, arrive in its locked view, and lock on the nearest star. The trips run at real speed: the arrival takes about 7 seconds at the top of the lever. `just test` runs the OrreryKit tests, then the UI tests on the iPhone 17e simulator. Run them on a simulator that no other test run is using, because two runners on one simulator interrupt each other's taps.
+The UI tests in `OtherSunsUITests` tap the real screen. They look around and walk in free roam, fly to a star, open it, go back, and roam again. They save a star and a planet with the heart, check that a star seen from far away has no heart until you fly in, fly back to them from free roam, and remove them. Navigate is open when they enter free roam; they hide and reopen it, move with the lever alone forwards and backwards, stop while cruising, travel from the Sun to a saved TRAPPIST-1, stop, resume and cancel on the way, and arrive in its locked view. The trips run at real speed: the arrival takes a few seconds at the top of the lever. `just test` runs the OrreryKit tests, then the UI tests on the iPhone 17e simulator. Run them on a simulator that no other test run is using, because two runners on one simulator interrupt each other's taps.
 
 After you change `Orrery/orbit.js`, `Orrery/index.html` or the CSVs, regenerate the fixture and run the tests again:
 
@@ -99,7 +98,7 @@ After you change `Orrery/orbit.js`, `Orrery/index.html` or the CSVs, regenerate 
 node tools/fixtures.mjs > OrreryKit/Tests/OrreryKitTests/web.json
 ```
 
-To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then circles the Sun in the locked view at camera distances 70 and 250 and at 1.5e-5, where it arrives, and looks side to side in free roam, standing still and with the speed lever at the top. A case such as `lever:0.5` sets the lever elsewhere. A lever case also prints how fast the eye went along its path against what the lever says. It prints the frame intervals, the sky's Canvas draw times, and the heart's own draw times when a heart is on screen (in the locked view close to the Sun, so at 1.5e-5). The locked view runs at true scale; set `SCALE=compressed` for the other.
+To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then circles the Sun in the locked view at camera distances 70 and 250 and at 1.5e-5, where it arrives, and looks side to side in free roam, standing still and with the speed lever at the top (`lever:1`, +40 light years a second forwards). A case such as `lever:0.5` sets the lever elsewhere on its -1 to 1 travel, and `lever:-1` measures full backwards. A lever case also prints how fast the eye went along its path against what the lever says. It prints the frame intervals, the sky's Canvas draw times, and the heart's own draw times when a heart is on screen (in the locked view close to the Sun, so at 1.5e-5). The locked view runs at true scale; set `SCALE=compressed` for the other.
 
 ### Ship it to TestFlight
 

@@ -95,6 +95,13 @@ final class Sky {
                  jd: clock.jd(at: t), tilt: tilt, zoom: zoom)
     }
 
+    /// The trip as it stands at time t, without settling it: during a halt its speed is the slowing speed, so the
+    /// lever bound to it slides to center zero.
+    func trip(at t: TimeInterval) -> Trip {
+        guard case .roam(let pose) = place else { return trip }
+        return roamed(pose, at: t).trip
+    }
+
     // MARK: Intents
 
     /// A drag of dx, dy points on a screen whose shorter side is `side`.
@@ -253,7 +260,7 @@ final class Sky {
 
     // MARK: Navigate
 
-    /// The speed lever, at a position from 0, the notch, to 1.
+    /// The speed lever, at a position from -1, full backwards, through 0 at the center, to 1.
     func setLever(_ position: Double, at t: TimeInterval) {
         settle(t)
         trip = trip.lever(Lever.speed(at: position))
@@ -270,7 +277,8 @@ final class Sky {
         wake()
     }
 
-    /// Stop here: a halt in half a second, with the lever in the notch and its speed kept for Resume.
+    /// Stop here: a halt in half a second, the lever sliding to center zero; with a destination, its speed is kept
+    /// for Resume.
     func stopHere(at t: TimeInterval) {
         settle(t)
         guard case .roam(let pose) = place else { return }
@@ -287,22 +295,10 @@ final class Sky {
         wake()
     }
 
-    /// Cancel trip: free roam right where the eye is, with the lever in the notch.
+    /// Cancel trip: free roam right where the eye is, with the lever at center zero.
     func cancelTrip(at t: TimeInterval) {
         settle(t)
         trip = .idle
-    }
-
-    /// Lock position: the locked view of the star nearest the eye, from right where it is. The view turns to face the
-    /// star, and the camera keeps its distance.
-    func lock(at t: TimeInterval) {
-        settle(t)
-        guard case .roam(let pose) = place, let near = galaxy.nearest(to: pose.position), let at = galaxy.place(of: near.id, .real) else { return }
-        let to = pose.facing(at)
-        fly(to: near.id, at: t)
-        let keep = flight?.fromDist // read apart from the write: one statement doing both is an exclusivity violation
-        flight?.toDist = keep
-        flight?.turn = (SIMD2(pose.yaw, pose.pitch), SIMD2(pose.yaw + remainder(to.yaw - pose.yaw, 2 * .pi), to.pitch))
     }
 
     func togglePlay(at t: TimeInterval) { clock.set(playing: !clock.playing, at: t) }

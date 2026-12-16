@@ -47,8 +47,11 @@ struct OtherSunsApp: App {
         if raw.contains("-roam") { sky.roam(at: now + Sky.Flight.duration) }
         // -sheet search, -sheet about or -sheet saved opens that sheet over the sky.
         if let sheet = Sky.Sheet(rawValue: args.string(forKey: "sheet") ?? ""), sheet != .facts { sky.overlay = sheet }
-        // -lever 0.5 sets the speed lever in free roam, from 0, the notch, to 1, so the eye moves the way it faces.
-        if args.object(forKey: "lever") != nil { sky.setLever(args.double(forKey: "lever"), at: now) }
+        // -lever 0.5 sets the speed lever in free roam, from -1, full backwards, through 0 at the center, to 1, so
+        // the eye moves the way it faces or backs up. Read raw, as -pose is: UserDefaults drops a minus value.
+        if let lever = raw.firstIndex(of: "-lever").flatMap({ raw.dropFirst($0 + 1).first }).flatMap(Double.init) {
+            sky.setLever(lever, at: now)
+        }
         if benching { // keep turning, for the frame-time measurement
             sky.driftRate = 0.5
             sky.driftDelay = 0
@@ -59,7 +62,7 @@ struct OtherSunsApp: App {
                         sky.drag(dx: tick / 94 % 2 == 0 ? 2 : -2, dy: 0, side: 393, at: Date.timeIntervalSinceReferenceDate)
                     }
                 }
-                if sky.trip.speed > 0 { Task { await measureSpeed(sky, seconds: args.double(forKey: "bench")) } }
+                if sky.trip.speed != 0 { Task { await measureSpeed(sky, seconds: args.double(forKey: "bench")) } }
             }
         }
         return sky
@@ -77,7 +80,7 @@ struct OtherSunsApp: App {
             path += ((next - last) * (next - last)).sum().squareRoot()
             last = next
         }
-        let measured = path / (Date.timeIntervalSinceReferenceDate - start)
+        let measured = path / (Date.timeIntervalSinceReferenceDate - start) * (sky.trip.speed < 0 ? -1 : 1)
         FileHandle.standardOutput.write(Data(String(format: "BENCH speed: lever says %@, the eye went %@ (%.6f of the lever)\n",
                                                     speedText(sky.trip.speed), speedText(measured), measured / sky.trip.speed).utf8))
     }
