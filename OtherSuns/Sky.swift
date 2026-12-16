@@ -270,6 +270,18 @@ final class Sky {
         wake()
     }
 
+    /// Lock position: the locked view of the star nearest the eye, from right where it is. The view turns to face the
+    /// star, and the camera keeps its distance.
+    func lock(at t: TimeInterval) {
+        settle(t)
+        guard case .roam(let pose) = place, let near = galaxy.nearest(to: pose.position), let at = galaxy.place(of: near.id, .real) else { return }
+        let to = pose.facing(at)
+        fly(to: near.id, at: t)
+        let keep = flight?.fromDist // read apart from the write: one statement doing both is an exclusivity violation
+        flight?.toDist = keep
+        flight?.turn = (SIMD2(pose.yaw, pose.pitch), SIMD2(pose.yaw + remainder(to.yaw - pose.yaw, 2 * .pi), to.pitch))
+    }
+
     func togglePlay(at t: TimeInterval) { clock.set(playing: !clock.playing, at: t) }
     func setSpeed(_ speed: Double, at t: TimeInterval) { clock.set(speed: speed, at: t) }
 

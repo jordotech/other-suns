@@ -16,6 +16,8 @@ struct SkyView: View {
     @State private var pinching = false
     /// Where the facts sheet starts, in window points.
     @State private var sheetTop = Double.infinity
+    /// The Navigate panel is open. Free roam only.
+    @State private var navigating = false
 
     var body: some View {
         GeometryReader { geo in
@@ -43,9 +45,11 @@ struct SkyView: View {
                 }
                 // The menu bar keeps to the foot of the sky: under the zoom bar, or riding just above the facts sheet
                 // through its medium height (a little over half the screen), after which the large sheet covers it.
+                // Navigate rides above the menu bar in free roam, as the zoom bar does in the locked view.
                 VStack(alignment: .leading, spacing: 8) {
                     if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
-                    MenuBar(sky: sky).padding(.horizontal, 16)
+                    if navigating && roaming { NavigatePanel(sky: sky) }
+                    MenuBar(sky: sky, navigating: roaming ? $navigating : nil).padding(.horizontal, 16)
                 }
                 .padding(.bottom, sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -53,6 +57,7 @@ struct SkyView: View {
         }
         .background(Theme.void)
         .onChange(of: reduceMotion, initial: true) { sky.reduceMotion = reduceMotion }
+        .onChange(of: roaming) { if !roaming { navigating = false } }
         .sheet(item: Binding(get: { sky.sheet }, set: { if $0 == nil { sky.overlay = nil } })) { sheet in
             switch sheet {
             case .facts:
@@ -75,6 +80,11 @@ struct SkyView: View {
         case .locked, .system(_, .some, _): true
         case .roam, .system(_, nil, _): false
         }
+    }
+
+    private var roaming: Bool {
+        if case .roam = sky.place { return true }
+        return false
     }
 
     private var hint: String {
@@ -135,9 +145,11 @@ private struct Chrome: View {
     }
 }
 
-/// The foot of the screen: the menu, which holds the saved locations, and the way home to the Sun.
+/// The foot of the screen: the menu, which holds the saved locations, the way home to the Sun, and in free roam, Navigate.
 private struct MenuBar: View {
     let sky: Sky
+    /// Whether the Navigate panel is open; nil outside free roam, where there is no Navigate.
+    let navigating: Binding<Bool>?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -149,6 +161,12 @@ private struct MenuBar: View {
             .accessibilityLabel("Menu")
             Button { sky.visit("Sun", at: Date.timeIntervalSinceReferenceDate) } label: { icon("house") }
                 .accessibilityLabel("Home")
+            if let navigating {
+                Button { navigating.wrappedValue.toggle() } label: { icon("gauge.with.dots.needle.67percent") }
+                    .foregroundStyle(navigating.wrappedValue ? Theme.pink : Theme.ink)
+                    .accessibilityLabel("Navigate")
+                    .accessibilityAddTraits(navigating.wrappedValue ? .isSelected : [])
+            }
         }
         .foregroundStyle(Theme.ink)
         .background(Theme.surface.opacity(0.85), in: Capsule())
@@ -190,6 +208,100 @@ private struct LockedBanner: View {
             .fixedSize() // the name gives way first
         }
         .font(.subheadline)
+    }
+}
+
+/// Free roam's Navigate panel: where to, from the saved locations; the speed lever, with a notch at the bottom for
+/// stopped; and Lock position. Choose a destination, move the lever off the notch, and the trip starts.
+private struct NavigatePanel: View {
+    let sky: Sky
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let saves = sky.favorites.found(in: sky.galaxy)
+        // At accessibility text sizes one row leaves the destination a few letters wide, so Lock position goes below it.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        VStack(alignment: .leading, spacing: 10) {
+            layout {
+                Group {
+                    if saves.isEmpty {
+                        Text("Save a star with the heart to travel to it.").font(.footnote).foregroundStyle(Theme.dim)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        destination(saves)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button { sky.lock(at: Date.timeIntervalSinceReferenceDate) } label: {
+                    Label("Lock position", systemImage: "lock").font(.subheadline.weight(.semibold)).pill(Theme.button)
+                }
+                .fixedSize()
+            }
+            readout
+            // Logarithmic, so every part of its length speeds up by the same ratio. Below the notch it reads 0, so the
+            // thumb drops into the notch.
+            Slider(value: Binding(get: { Lever.position(of: sky.trip.speed) }, set: { sky.setLever($0, at: Date.timeIntervalSinceReferenceDate) })) {
+                Text("Speed")
+            } minimumValueLabel: {
+                Image(systemName: "stop.fill").foregroundStyle(Theme.dim)
+            } maximumValueLabel: {
+                Image(systemName: "hare.fill").foregroundStyle(Theme.dim)
+            }
+            .tint(Theme.pink)
+            .accessibilityValue(speedText(sky.trip.speed))
+            .sensoryFeedback(.selection, trigger: sky.trip.speed > 0) // a click into the notch and out of it
+        }
+        .font(.subheadline)
+        .foregroundStyle(Theme.ink)
+        .padding(14)
+        .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
+        .frame(maxWidth: 460)
+        .padding(.horizontal, 16)
+    }
+
+    /// The saved locations, with how far each is from here, as the saved list shows them.
+    private func destination(_ saves: [SavedLocation]) -> some View {
+        let eye = sky.snapshot(at: Date.timeIntervalSinceReferenceDate).place.eye?.pose, chosen = sky.trip.destination?.saved
+        return Menu {
+            ForEach(saves, id: \.object) { save in
+                Button { sky.head(to: save, at: Date.timeIntervalSinceReferenceDate) } label: {
+                    Text(save.name)
+                    if let eye, let there = Destination(save, in: sky.galaxy) {
+                        Text("\(lengthText(parsecs: there.left(from: eye) * Scale.parsecs)) from here")
+                    }
+                }
+            }
+            if chosen != nil {
+                Button("No destination", systemImage: "xmark") { sky.head(to: nil, at: Date.timeIntervalSinceReferenceDate) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "heart.fill").foregroundStyle(Theme.pink)
+                Text(chosen?.name ?? "Where to?").lineLimit(1).truncationMode(.middle)
+                Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Theme.dim)
+            }
+            .font(.subheadline.weight(.semibold))
+            .pill(Theme.button)
+        }
+        .accessibilityLabel("Destination")
+        .accessibilityValue(chosen?.name ?? "None")
+    }
+
+    /// The lever's speed in words, and while there is a destination, how far there is still to go.
+    private var readout: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
+            let eye = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate).place.eye?.pose
+            let left = eye.flatMap { sky.trip.destination?.left(from: $0) } ?? 0
+            Text("\(Text(speedText(sky.trip.speed)).font(.headline))\(left > 0 ? Text(" · \(lengthText(parsecs: left * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))")
+                .accessibilityIdentifier("trip")
+        }
+    }
+}
+
+extension View {
+    /// The capsule the buttons over the sky wear, at least 44 points tall.
+    func pill(_ fill: Color) -> some View {
+        padding(.horizontal, 14).frame(minHeight: 44).background(fill, in: Capsule())
     }
 }
 

@@ -11,7 +11,7 @@ public enum Scale: String, Codable, Sendable {
     case compressed
 
     /// Parsecs per galaxy unit at true scale.
-    static let parsecs = 30.0
+    public static let parsecs = 30.0
     /// One Earth-Sun distance in galaxy units at true scale.
     static let au = 1 / 206265 / parsecs
     /// One light year in galaxy units at true scale, with the parsec `lengthText` uses.
