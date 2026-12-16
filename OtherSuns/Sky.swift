@@ -2,9 +2,9 @@ import Foundation
 import Observation
 import OrreryKit
 
-/// The app's one view model. It owns where the viewer is with its camera, the system view's tilt and zoom, the clock,
-/// the saved locations, and which extra sheet is up. Motion is a function of time: a frame reads `snapshot(at:)` and
-/// nothing changes per frame.
+/// The app's one view model. It owns where the viewer is with its camera, the speed lever and its trip, the system view's
+/// tilt and zoom, the clock, the saved locations, and which extra sheet is up. Motion is a function of time: a frame reads
+/// `snapshot(at:)` and nothing changes per frame.
 @MainActor @Observable
 final class Sky {
     enum Sheet: String, Identifiable {
@@ -44,8 +44,10 @@ final class Sky {
     }
 
     let galaxy: Galaxy
-    /// Where the viewer is, with the camera as it was last written down; `snapshot(at:)` adds drift and flight.
-    private(set) var place: Place
+    /// Where the viewer is, with the camera as it was last written down; `snapshot(at:)` adds drift, flight and trip.
+    private(set) var place: Place {
+        didSet { if case .roam = place {} else { trip = .idle; facing = nil } } // a trip is free roam's alone
+    }
     /// Search, About or the saved locations, over whatever else is showing.
     var overlay: Sheet?
     private(set) var favorites: Favorites
@@ -56,7 +58,16 @@ final class Sky {
     var driftRate = 0.02
     var driftDelay = 4.0
 
+    /// The speed lever and where it takes free roam, from `idleSince`. Leaving free roam ends it.
+    private(set) var trip = Trip.idle
+    /// Seconds the free roam eye takes to turn toward a destination, on choosing it and on Resume.
+    static let turn = 1.0
+
     private var flight: Flight?
+    /// The free roam eye's turn toward a destination: yaw and pitch at the start and the end. nil once the viewer drags.
+    private var facing: (start: TimeInterval, from: SIMD2<Double>, to: SIMD2<Double>)?
+    /// Settles the trip when it changes by itself, so the screen follows without a touch.
+    private var waking: Task<Void, Never>?
     private var idleSince: TimeInterval
     private var tilt = 0.0
     private var zoom = 1.0
@@ -90,7 +101,9 @@ final class Sky {
     func drag(dx: Double, dy: Double, side: Double, at t: TimeInterval) {
         settle(t)
         switch place {
-        case .roam(let pose): place = .roam(pose.turned(dx: dx, dy: dy, side: side))
+        case .roam(let pose):
+            facing = nil
+            place = .roam(pose.turned(dx: dx, dy: dy, side: side))
         case .locked(let id, var camera):
             flight?.turn = nil
             camera.yaw += dx * 0.005
@@ -105,9 +118,10 @@ final class Sky {
     func pinch(_ scale: Double, at t: TimeInterval) {
         settle(t)
         switch place {
-        case .roam(let pose):
+        case .roam(let pose): // walking on the train: the trip goes on from wherever the walk leads
             place = .roam(galaxy.walked(pose, by: scale / (pinchFrom ?? 1)))
             pinchFrom = scale
+            wake()
         case .locked(let id, var camera):
             if pinchFrom == nil { pinchFrom = camera.dist; flight?.toDist = nil }
             camera.dist = clamped(pinchFrom! / pow(scale, camera.scale.zoomSpeed), camera.scale)
@@ -237,6 +251,25 @@ final class Sky {
         favorites.toggle(here)
     }
 
+    // MARK: Navigate
+
+    /// The speed lever, at a position from 0, the notch, to 1.
+    func setLever(_ position: Double, at t: TimeInterval) {
+        settle(t)
+        trip = trip.lever(Lever.speed(at: position))
+        wake()
+    }
+
+    /// Head for a saved location, turning to face it, or with nil for nowhere: the lever then moves the way you face.
+    func head(to saved: SavedLocation?, at t: TimeInterval) {
+        settle(t)
+        guard case .roam(let pose) = place else { return }
+        let destination = saved.flatMap { Destination($0, in: galaxy) }
+        trip = trip.heading(to: destination)
+        if let destination { turn(pose, toward: destination.goal, at: t) }
+        wake()
+    }
+
     func togglePlay(at t: TimeInterval) { clock.set(playing: !clock.playing, at: t) }
     func setSpeed(_ speed: Double, at t: TimeInterval) { clock.set(speed: speed, at: t) }
 
@@ -244,8 +277,9 @@ final class Sky {
 
     private func progress(_ f: Flight, _ t: TimeInterval) -> Double { reduceMotion ? 1 : (t - f.start) / Flight.duration }
 
-    /// The place at time t: a locked view follows its flight and drifts round its star.
+    /// The place at time t: free roam follows its trip, and a locked view follows its flight and drifts round its star.
     private func place(at t: TimeInterval) -> Place {
+        if case .roam(let pose) = place { return .roam(roamed(pose, at: t).pose) }
         guard case .locked(let id, var c) = place else { return place }
         if let f = flight {
             let done = progress(f, t)
@@ -289,9 +323,51 @@ final class Sky {
         galaxy.star(id).flatMap(scale.arrival(at:))
     }
 
+    /// The free roam eye at time t: carried on by the trip since it was written down, and turning toward a destination.
+    private func roamed(_ pose: Pose, at t: TimeInterval) -> (pose: Pose, trip: Trip) {
+        var now = trip.advance(pose, by: max(0, t - idleSince))
+        if let facing {
+            let angles = facing.from + (facing.to - facing.from) * glide(reduceMotion ? 1 : (t - facing.start) / Self.turn)
+            now.pose.yaw = angles.x
+            now.pose.pitch = angles.y
+        }
+        return now
+    }
+
+    /// Starts turning the free roam eye to face a point, the short way round.
+    private func turn(_ pose: Pose, toward point: SIMD3<Double>, at t: TimeInterval) {
+        let to = pose.facing(point)
+        facing = (t, SIMD2(pose.yaw, pose.pitch), SIMD2(pose.yaw + remainder(to.yaw - pose.yaw, 2 * .pi), to.pitch))
+    }
+
+    /// Settles at each moment the trip changes by itself, arriving or coming to a halt, until nothing more is due.
+    private func wake() {
+        waking?.cancel()
+        waking = Task { [weak self] in
+            while let wait = self?.untilChange(at: Date.timeIntervalSinceReferenceDate) {
+                try? await Task.sleep(for: .seconds(wait + 0.001))
+                guard !Task.isCancelled, let self else { return }
+                settle(Date.timeIntervalSinceReferenceDate)
+            }
+        }
+    }
+
+    private func untilChange(at t: TimeInterval) -> Double? {
+        guard case .roam(let pose) = place else { return nil }
+        let now = roamed(pose, at: t)
+        return now.trip.untilChange(from: now.pose)
+    }
+
     /// Writes the moving camera down at time t, before a touch changes it.
     private func settle(_ t: TimeInterval) {
-        place = place(at: t)
+        if case .roam(let pose) = place {
+            let now = roamed(pose, at: t)
+            place = .roam(now.pose)
+            trip = now.trip
+            if let start = facing?.start, t - start >= Self.turn { facing = nil }
+        } else {
+            place = place(at: t)
+        }
         idleSince = t
         if let f = flight, progress(f, t) >= 1 {
             flight = nil
