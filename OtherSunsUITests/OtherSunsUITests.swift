@@ -157,7 +157,10 @@ final class OtherSunsUITests: XCTestCase {
 
     // MARK: Saved locations. Each launch passes -forget, so it starts with none saved and leaves none behind.
 
-    private func heart(_ app: XCUIApplication) -> XCUIElement { app.buttons["heart"] }
+    // The picked object's heart, "Save <name>"; the menu bar's heart icon also answers to "heart".
+    private func heart(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'heart' AND label BEGINSWITH 'Save '")).element
+    }
 
     private func openSaved(_ app: XCUIApplication) {
         app.buttons["Saved locations"].tap() // the heart in the menu bar, one tap
