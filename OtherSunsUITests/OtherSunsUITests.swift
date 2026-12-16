@@ -210,6 +210,43 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
     }
 
+    /// Opens Preferences with the gear and returns the Realism switch.
+    private func openRealism(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons["Preferences"].tap()
+        let realism = app.switches["Realism"]
+        XCTAssertTrue(realism.waitForExistence(timeout: 5))
+        return realism
+    }
+
+    /// A tap on the switch itself: the middle of the row is its label, which does not flip it.
+    private func flip(_ toggle: XCUIElement) {
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+    }
+
+    func testRealismIsOneTapAwayInTheLockedViewAndFreeRoamAndPersists() {
+        let locked = launch("-forget", "-focus", "Sun", "-dist", "70")
+        XCTAssertTrue(locked.buttons["Roam"].waitForExistence(timeout: 5))
+        XCTAssertTrue(openRealism(locked).exists)
+        locked.terminate()
+
+        let app = launch("-forget")
+        XCTAssertTrue(app.buttons["Navigate"].waitForExistence(timeout: 5)) // free roam
+        let realism = openRealism(app)
+        let was = realism.value as? String, flipped = was == "1" ? "0" : "1"
+        flip(realism)
+        XCTAssertTrue(waitFor(realism, value: flipped))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(realism.waitForNonExistence(timeout: 5))
+        app.terminate()
+
+        let again = launch("-forget")
+        XCTAssertTrue(again.buttons["Preferences"].waitForExistence(timeout: 5))
+        let saved = openRealism(again)
+        XCTAssertEqual(saved.value as? String, flipped) // kept on the device
+        flip(saved) // leave it as it was found
+        XCTAssertTrue(waitFor(saved, value: was ?? "0"))
+    }
+
     func testTheHeartBesideTheLockedStarStartsEmptyAndATapFillsIt() {
         let app = launch("-forget", "-focus", "TRAPPIST-1")
         XCTAssertTrue(heart(app).waitForExistence(timeout: 5))
