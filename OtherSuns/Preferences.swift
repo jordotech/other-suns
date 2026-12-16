@@ -8,7 +8,7 @@ struct PreferencesSheet: View {
     let sky: Sky
     @AppStorage("show") private var show = StarsToShow.all
     @AppStorage("tint") private var tint = false
-    /// Realism: true apparent magnitudes with no floor. Off by default, so the sky stays readable.
+    /// Realism: real star brightness and size at true scale. Off by default, which keeps the classic dots.
     @AppStorage("realism") private var realism = false
 
     var body: some View {
@@ -35,7 +35,7 @@ struct PreferencesSheet: View {
                     Toggle("Realism", isOn: $realism)
                         .tint(Theme.pink)
                         .listRowBackground(Color.clear)
-                    Text("Stars at their true brightness and size: most are very dim from home, and a star is a point until you are close enough to see its real disk. Off, brightness still comes from the real data, through a gentler curve so nothing vanishes.")
+                    Text("Real star brightness and size: most stars are very dim from home, and brighten as you fly close. Off keeps the classic dots.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.dim)
                         .listRowBackground(Color.clear)
