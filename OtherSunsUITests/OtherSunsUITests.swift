@@ -197,14 +197,15 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons[was].isSelected)
         let tint = app.switches["Color by planets"]
         let tintWas = tint.value as? String
-        tint.tap()
+        let knob = tint.switches.firstMatch // a tap on the row's centre lands on its label, which does not flip it
+        knob.tap()
         if tintWas == "1" {
             XCTAssertTrue(app.staticTexts["has planets"].waitForNonExistence(timeout: 5)) // legend follows the switch
-            tint.tap()
+            knob.tap()
         }
         XCTAssertTrue(app.staticTexts["has planets"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["none known"].exists)
-        tint.tap() // leave it as it was found
+        knob.tap() // leave it as it was found
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
     }
