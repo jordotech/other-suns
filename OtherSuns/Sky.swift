@@ -400,6 +400,12 @@ final class Sky {
             place = .roam(now.pose)
             trip = now.trip
             if let start = facing?.start, t - start >= Self.turn { facing = nil }
+            // Arrived, slow and at the saved view's distance: Fly to turns to that view and locks on its star from here.
+            if case .arrived(let there) = trip {
+                trip = .idle
+                idleSince = t
+                return go(to: there.saved, at: t)
+            }
         } else {
             place = place(at: t)
         }
