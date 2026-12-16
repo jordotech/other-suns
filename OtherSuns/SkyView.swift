@@ -49,7 +49,7 @@ struct SkyView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
                     if navigating && roaming { NavigatePanel(sky: sky) }
-                    if roaming { TripBar(sky: sky).padding(.horizontal, 16) }
+                    if roaming { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
                     MenuBar(sky: sky, navigating: roaming ? $navigating : nil).padding(.horizontal, 16)
                 }
                 .padding(.bottom, sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0)
@@ -314,6 +314,8 @@ private struct NavigatePanel: View {
 /// Cancel trip. Outside the Navigate panel, so a trip can be stopped in one tap with the panel closed.
 private struct TripBar: View {
     let sky: Sky
+    /// Reopened on Cancel trip: cancelling is coming back to plain free roam, where the controls are there.
+    @Binding var navigating: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -335,7 +337,7 @@ private struct TripBar: View {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
                 button("Resume trip", filled: true) { sky.resume(at: now()) }
-                button("Cancel trip", filled: false) { sky.cancelTrip(at: now()) }
+                button("Cancel trip", filled: false) { sky.cancelTrip(at: now()); navigating = true }
             }
         }
     }
