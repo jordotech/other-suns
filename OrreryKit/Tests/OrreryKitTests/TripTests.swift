@@ -5,48 +5,64 @@ import Testing
 // Navigate: the speed lever (the train) and a trip to a saved location, with Stop here, Resume and Cancel.
 
 let au = 1 / 206265 / 30.0, lightYear = 1 / 3.26156 / 30
-let top = 20 * lightYear
+let top = 40 * lightYear
 
-// The lever: a notch at the bottom for stopped, then 1 AU a second to 20 light years a second, logarithmic.
+// The lever: a dead zone at the center for stopped, then 1 AU a second to 40 light years a second each way, logarithmic.
 
-@Test func theLeverRunsFromOneAUToTwentyLightYearsASecond() {
-    #expect(Lever.speed(at: Lever.notch) == au)
+@Test func theLeverRunsFromMinusFortyToPlusFortyLightYearsASecond() {
+    #expect(Lever.speed(at: Lever.deadZone) == au)
+    #expect(Lever.speed(at: -Lever.deadZone) == -au)
     #expect(Lever.speed(at: 1) == top)
-    #expect(speedText(Lever.speed(at: Lever.notch)) == "1 AU per second")
-    #expect(speedText(Lever.speed(at: 1)) == "20 light years per second")
+    #expect(Lever.speed(at: -1) == -top)
+    #expect(speedText(Lever.speed(at: Lever.deadZone)) == "1 AU per second")
+    #expect(speedText(Lever.speed(at: -Lever.deadZone)) == "1 AU per second, backwards")
+    #expect(speedText(Lever.speed(at: 1)) == "40 light years per second")
+    #expect(speedText(Lever.speed(at: -1)) == "40 light years per second, backwards")
 }
 
-@Test func theNotchAtTheBottomIsStopped() {
-    for position in [0, Lever.notch / 2, Lever.notch.nextDown, -1] { #expect(Lever.speed(at: position) == 0, "\(position)") }
+@Test func theDeadZoneAtTheCenterIsStopped() {
+    for position in [0, Lever.deadZone / 2, -Lever.deadZone / 2, Lever.deadZone.nextDown, -Lever.deadZone.nextDown] {
+        #expect(Lever.speed(at: position) == 0, "\(position)")
+    }
     #expect(Lever.position(of: 0) == 0)
     #expect(speedText(0) == "Stopped")
 }
 
-@Test func theLeverIsLogarithmic() {
-    let middle = Lever.speed(at: (Lever.notch + 1) / 2)
+@Test func theLeverIsLogarithmicAndSymmetric() {
+    let middle = Lever.speed(at: (Lever.deadZone + 1) / 2)
     #expect(close(middle, (au * top).squareRoot(), 1e-12))
-    // Every equal step along the lever multiplies the speed by the same ratio.
-    let steps = stride(from: Lever.notch, through: 1, by: (1 - Lever.notch) / 10).map(Lever.speed(at:))
+    // Every equal step along the lever multiplies the speed by the same ratio, on either side of zero.
+    let steps = stride(from: Lever.deadZone, through: 1, by: (1 - Lever.deadZone) / 10).map(Lever.speed(at:))
     let ratios = zip(steps.dropFirst(), steps).map { $0 / $1 }
     #expect(ratios.allSatisfy { close($0, ratios[0], 1e-9) }, "\(ratios)")
+    for position in stride(from: -1, through: 1, by: 0.05) {
+        #expect(Lever.speed(at: -position) == -Lever.speed(at: position), "\(position)")
+    }
 }
 
-@Test func theLeverSpeedsUpAllTheWayToTheTop() {
-    let speeds = (0...200).map { Lever.speed(at: Double($0) / 200) }.filter { $0 > 0 }
-    #expect(zip(speeds, speeds.dropFirst()).allSatisfy { $0 < $1 })
+@Test func theLeverSpeedsUpAllTheWayToEachEnd() {
+    let speeds = (0...400).map { Lever.speed(at: Double($0) / 200 - 1) }
+    #expect(zip(speeds, speeds.dropFirst()).allSatisfy { $0 <= $1 })
     #expect(Lever.speed(at: 2) == top)
+    #expect(Lever.speed(at: -2) == -top)
 }
 
 @Test func theLeverSitsWhereItsSpeedIs() {
-    for position in stride(from: Lever.notch, through: 1, by: 0.05) {
+    for position in stride(from: Lever.deadZone, through: 1, by: 0.05) {
         #expect(close(Lever.position(of: Lever.speed(at: position)), position, 1e-12), "\(position)")
+        #expect(close(Lever.position(of: Lever.speed(at: -position)), -position, 1e-12), "\(-position)")
     }
+    // Slower than 1 AU a second, as in a halt's last moments, the thumb is inside the dead zone, on its way to center.
+    #expect(Lever.position(of: au / 2) == Lever.deadZone / 2)
+    #expect(Lever.position(of: -au / 2) == -Lever.deadZone / 2)
 }
 
 @Test func theSpeedReadsInPlainWords() {
     #expect(speedText(3 * lightYear) == "3 light years per second")
     #expect(speedText(lightYear) == "1 light year per second")
     #expect(speedText(500 * au) == "500 AU per second")
+    #expect(speedText(-3 * lightYear) == "3 light years per second, backwards")
+    #expect(speedText(-lightYear) == "1 light year per second, backwards")
 }
 
 // A trip: the Sun's system saved in the locked view, and an eye 40 light years off, looking away from it.
@@ -87,7 +103,7 @@ func ride(_ trip: Trip, from pose: Pose, for seconds: Double, fps: Double = 60) 
 @Test func choosingADestinationThenMovingTheLeverStartsTheTrip() {
     let chosen = Trip.idle.heading(to: toSun)
     #expect(chosen == .traveling(toSun, speed: 0) && chosen.speed == 0)
-    #expect(chosen.advance(farOff, by: 5).pose == farOff) // the lever is still in the notch
+    #expect(chosen.advance(farOff, by: 5).pose == farOff) // the lever is still at center zero
     let going = chosen.lever(top)
     #expect(going == .traveling(toSun, speed: top) && going.destination == toSun)
     #expect(distance(going.advance(farOff, by: 1).pose) < distance(farOff))
@@ -108,6 +124,16 @@ func ride(_ trip: Trip, from pose: Pose, for seconds: Double, fps: Double = 60) 
     #expect(Trip.idle.advance(farOff, by: 2).pose == farOff)
 }
 
+@Test func belowCenterTheLeverMovesTheEyeBackwards() {
+    let next = Trip.cruising(speed: -top).advance(farOff, by: 2).pose
+    #expect(gap(next.position, farOff.position - farOff.forward * 2 * top) < 1e-15)
+    #expect(next.yaw == farOff.yaw && next.pitch == farOff.pitch) // looking around still works
+    // Backwards is clamped within the locked view's zoom range of the Sun, as forwards is.
+    let edge = Pose(position: [0, 0, -1999], yaw: 0, pitch: 0)
+    let clamped = Trip.cruising(speed: -top).advance(edge, by: 1e6).pose
+    #expect(abs(gap(clamped.position, .zero) - 2000) < 1e-9, "\(clamped.position)")
+}
+
 @Test func theApproachSlowsDownAndNeverOvershoots() {
     for speed in [au, au * 1000, Lever.speed(at: 0.6), top] {
         let start = Pose(position: [0, 0, -(toSun.standoff + 20 * speed)], yaw: 1, pitch: 0) // 20 s off at full speed
@@ -126,14 +152,14 @@ func ride(_ trip: Trip, from pose: Pose, for seconds: Double, fps: Double = 60) 
 @Test func evenAtTheTopSpeedTheTripEndsInFiniteTime() throws {
     let trip = Trip.traveling(toSun, speed: top)
     let due = try #require(trip.untilChange(from: farOff))
-    #expect(due > 40 * lightYear / top - 1 && due < 40 * lightYear / top + 10, "\(due) s") // 2 s at full speed, then slowing
+    #expect(due > 40 * lightYear / top - 1 && due < 40 * lightYear / top + 10, "\(due) s") // 1 s at full speed, then slowing
     #expect(trip.advance(farOff, by: due).trip == .arrived(toSun))
     #expect(trip.advance(farOff, by: due - 0.01).trip == trip)
     #expect(close(distance(trip.advance(farOff, by: due + 100).pose), toSun.standoff, 1e-12))
 }
 
 @Test func whereTheEyeIsDoesNotDependOnTheFrameRate() {
-    for trip in [Trip.traveling(toSun, speed: top), .traveling(toSun, speed: au * 1e5), .cruising(speed: top)] {
+    for trip in [Trip.traveling(toSun, speed: top), .traveling(toSun, speed: au * 1e5), .cruising(speed: top), .cruising(speed: -top)] {
         for seconds in [0.5, 2.5, 4.0] {
             let once = trip.advance(farOff, by: seconds).pose, framed = ride(trip, from: farOff, for: seconds, fps: 120).pose
             #expect(gap(once.position, framed.position) < 1e-12 * max(1, gap(farOff.position, once.position)), "\(trip) \(seconds)")
@@ -146,7 +172,9 @@ func ride(_ trip: Trip, from pose: Pose, for seconds: Double, fps: Double = 60) 
 @Test func stopHereHaltsInHalfASecondAndCoversAQuarterOfTheSpeed() throws {
     for speed in [au * 1000, top] {
         let halting = Trip.traveling(toSun, speed: speed).stopHere(at: farOff)
-        #expect(halting.speed == 0) // the lever goes to the notch
+        #expect(halting.speed == speed) // the lever starts its slide to center from where it was
+        #expect(close(halting.advance(farOff, by: 0.25).trip.speed, speed / 2, 1e-12)) // slowing evenly
+        #expect(Lever.position(of: halting.advance(farOff, by: 0.25).trip.speed) < Lever.position(of: speed))
         #expect(halting.untilChange(from: farOff) == 0.5)
         #expect(halting.advance(farOff, by: 0.5).trip == .stopped(toSun, remembered: speed))
         let leg = ride(halting, from: farOff, for: 0.5 + 1 / 60) // thirty 60ths add up to a hair under 0.5
@@ -155,6 +183,23 @@ func ride(_ trip: Trip, from pose: Pose, for seconds: Double, fps: Double = 60) 
         #expect(halting.advance(farOff, by: 0.25).trip != leg.trip) // still slowing at a quarter of a second
         #expect(leg.trip.advance(leg.pose, by: 10).pose == leg.pose) // and then still
     }
+}
+
+@Test func stopHereWhileCruisingHaltsInHalfASecondEitherWay() {
+    for speed in [top, -top, au * 1000, -au * 1000] {
+        let halting = Trip.cruising(speed: speed).stopHere(at: farOff)
+        #expect(halting.destination == nil && halting.speed == speed, "\(speed)")
+        #expect(halting.untilChange(from: farOff) == 0.5)
+        #expect(close(halting.advance(farOff, by: 0.25).trip.speed, speed / 2, 1e-12), "\(speed)")
+        #expect(halting.advance(farOff, by: 0.5).trip == .idle) // stopped, in free roam, nothing to resume
+        #expect(halting.resumed.destination == nil)
+        let leg = ride(halting, from: farOff, for: 0.5 + 1 / 60)
+        #expect(leg.trip == .idle && leg.trip.speed == 0)
+        #expect(close(gap(leg.pose.position, farOff.position), abs(speed) / 4, 1e-9), "\(speed)")
+        #expect((leg.pose.position.x - farOff.position.x) * speed > 0, "\(speed)") // it kept going its way while slowing
+        #expect(leg.trip.advance(leg.pose, by: 10).pose == leg.pose) // and then still
+    }
+    #expect(Trip.idle.stopHere(at: farOff) == .idle) // already stopped: nothing to stop
 }
 
 @Test func stopHereDuringTheApproachStopsShortOfTheDestination() throws {
@@ -189,10 +234,23 @@ func ride(_ trip: Trip, from pose: Pose, for seconds: Double, fps: Double = 60) 
 
 @Test func movingTheLeverAfterStoppingCancelsTheTrip() {
     for trip in [Trip.stopped(toSun, remembered: top), Trip.traveling(toSun, speed: top).stopHere(at: farOff)] {
-        let cancelled = trip.lever(au)
-        #expect(cancelled == .cruising(speed: au) && cancelled.destination == nil)
-        #expect(trip.lever(0) == trip) // a touch that leaves it in the notch changes nothing
+        for speed in [au, -au] {
+            let cancelled = trip.lever(speed)
+            #expect(cancelled == .cruising(speed: speed) && cancelled.destination == nil)
+        }
     }
+    #expect(Trip.stopped(toSun, remembered: top).lever(0) == .stopped(toSun, remembered: top)) // center zero changes nothing
+    // Centering the lever during the halt ends the halt there and then, with Resume still on offer.
+    #expect(Trip.traveling(toSun, speed: top).stopHere(at: farOff).lever(0) == .stopped(toSun, remembered: top))
+    #expect(Trip.cruising(speed: -top).stopHere(at: farOff).lever(0) == .idle)
+}
+
+@Test func pullingTheLeverBackWithADestinationCancelsItAndCruisesBackwards() {
+    #expect(Trip.traveling(toSun, speed: top).lever(-au) == .cruising(speed: -au))
+    #expect(Trip.traveling(toSun, speed: 0).lever(-top) == .cruising(speed: -top))
+    #expect(Trip.traveling(toSun, speed: top).lever(0) == .traveling(toSun, speed: 0)) // center zero waits, destination kept
+    // Choosing a destination while cruising backwards stops the lever at center zero, ready to push forward.
+    #expect(Trip.cruising(speed: -top).heading(to: toSun) == .traveling(toSun, speed: 0))
 }
 
 @Test func cancellingLeavesTheEyeWhereItIs() {
@@ -207,6 +265,7 @@ func ride(_ trip: Trip, from pose: Pose, for seconds: Double, fps: Double = 60) 
     #expect(Trip.cruising(speed: au).heading(to: toHost) == .traveling(toHost, speed: au))
     #expect(Trip.traveling(toSun, speed: top).heading(to: nil) == .cruising(speed: top))
     #expect(Trip.stopped(toSun, remembered: top).heading(to: toHost) == .traveling(toHost, speed: 0))
+    #expect(Trip.cruising(speed: -au).heading(to: nil) == .cruising(speed: -au))
 }
 
 @Test func startingAtTheDestinationArrivesAtOnce() {
@@ -215,11 +274,3 @@ func ride(_ trip: Trip, from pose: Pose, for seconds: Double, fps: Double = 60) 
     #expect(Trip.traveling(toSun, speed: au).untilChange(from: there) == 0)
 }
 
-// Lock position: the locked view on the star nearest the eye.
-
-@Test func theNearestStarIsTheOneClosestToTheEye() throws {
-    #expect(pair.nearest(to: [0, 0, -0.1])?.id == "Sun")
-    let beyond = try #require(pair.place(of: "Beyond", .real))
-    let near = try #require(pair.nearest(to: beyond + [0, 0.01, 0]))
-    #expect(near.id == "Beyond" && close(near.distance, 0.01, 1e-12))
-}

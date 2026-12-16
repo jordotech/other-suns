@@ -3,33 +3,43 @@ import Foundation
 // Navigate, from #12: pinching walks, and the speed lever is the train. The lever moves the free roam eye the way it
 // faces, or with a destination chosen from the saved locations, straight there whichever way it looks.
 
-/// The speed lever: a notch at the bottom for stopped, then logarithmic from 1 AU to 20 light years a second, so every
-/// part of its length speeds up by the same ratio across the six powers of ten between them.
+/// The speed lever: a dead zone at the center for stopped, then logarithmic from 1 AU to 40 light years a second
+/// each way, so every part of its length speeds up by the same ratio across the powers of ten between them. Push it
+/// past center to move the way you face; pull it back to move backwards, away from where you face.
 public enum Lever {
-    /// Galaxy units a second just above the notch, and at the top.
+    /// Galaxy units a second just outside the dead zone, and at each end.
     public static let slowest = Scale.au
-    public static let fastest = 20 * Scale.lightYear
-    /// Positions below this, from 0 at the bottom, are the notch.
-    public static let notch = 0.08
+    public static let fastest = 40 * Scale.lightYear
+    /// Positions nearer the center than this, from -1 to 1, are the dead zone. At the edge the speed is 1 AU a second.
+    public static let deadZone = 0.08
 
-    /// Galaxy units a second at a position from 0 to 1; 0 in the notch.
+    /// Signed galaxy units a second at a position from -1 to 1; 0 in the dead zone around the center.
     public static func speed(at position: Double) -> Double {
-        if position < notch { return 0 }
-        if position >= 1 { return fastest }
-        return slowest * pow(fastest / slowest, (position - notch) / (1 - notch))
+        let side = abs(position)
+        if side < deadZone { return 0 }
+        if side >= 1 { return position < 0 ? -fastest : fastest }
+        let speed = slowest * pow(fastest / slowest, (side - deadZone) / (1 - deadZone))
+        return position < 0 ? -speed : speed
     }
 
-    /// Where the lever sits for a speed; 0, in the notch, for stopped.
+    /// Where the lever sits for a signed speed; 0, at the center, for stopped. A speed slower than 1 AU a second,
+    /// as in a halt's last moments, sits inside the dead zone in proportion, so the thumb glides into the center
+    /// instead of jumping to it.
     public static func position(of speed: Double) -> Double {
-        speed > 0 ? notch + (1 - notch) * log(speed / slowest) / log(fastest / slowest) : 0
+        let side = abs(speed)
+        if side == 0 { return 0 }
+        if side < slowest { return deadZone * speed / slowest }
+        let position = min(1, deadZone + (1 - deadZone) * log(side / slowest) / log(fastest / slowest))
+        return speed < 0 ? -position : position
     }
 }
 
-/// A speed in words, as the ruler writes lengths: "3 light years per second", or "Stopped".
+/// A speed in words, as the ruler writes lengths: "3 light years per second", "3 light years per second, backwards",
+/// or "Stopped".
 public func speedText(_ speed: Double) -> String {
-    guard speed > 0 else { return "Stopped" }
-    let length = lengthText(parsecs: speed * Scale.parsecs)
-    return (length == "1 light years" ? "1 light year" : length) + " per second"
+    guard speed != 0 else { return "Stopped" }
+    let length = lengthText(parsecs: abs(speed) * Scale.parsecs)
+    return (length == "1 light years" ? "1 light year" : length) + " per second" + (speed < 0 ? ", backwards" : "")
 }
 
 /// Where a trip goes: a saved location, its star at true scale, and how near the star the trip ends and the saved
@@ -58,14 +68,15 @@ public struct Destination: Equatable, Sendable {
 
 /// The lever and the trip it drives. Pure: `advance` says where the eye is any time later, in one step or many alike.
 public enum Trip: Equatable, Sendable {
-    /// No destination: the lever moves the eye the way it faces. At speed 0 the eye floats still.
+    /// No destination: the lever moves the eye the way it faces, or backwards below center. At speed 0 it floats still.
     case cruising(speed: Double)
-    /// Straight for the destination at the lever's speed, whichever way the eye looks. At speed 0 it waits in the notch.
+    /// Straight for the destination at the lever's speed, whichever way the eye looks. At speed 0 it waits at center.
     case traveling(Destination, speed: Double)
-    /// Stop here: slowing from `from` to a halt over `halt` seconds, with the lever's speed remembered for Resume.
-    case halting(Destination, from: Double, remembered: Double, elapsed: Double)
+    /// Stop here: slowing from the signed `from` to a halt over `halt` seconds. With a destination, the lever's speed
+    /// is remembered for Resume; without one, the halt just ends in free roam, with nothing to resume.
+    case halting(Destination?, from: Double, remembered: Double, elapsed: Double)
     /// Off the train, still, until Resume.
-    case stopped(Destination, remembered: Double)
+    case stopped(Destination?, remembered: Double)
     /// At the destination, where the saved view takes over.
     case arrived(Destination)
 
@@ -78,8 +89,18 @@ public enum Trip: Equatable, Sendable {
     /// ...but measured to a point this share of the standoff past it, so it gets there in finite time.
     static let landing = 0.05
 
-    /// What the lever reads. Stop here puts it in the notch.
+    /// How fast the eye is going now, signed. During a halt it slows evenly from `from` to 0, so a lever bound to it
+    /// slides to the center zero in step with the slowing.
     public var speed: Double {
+        switch self {
+        case .cruising(let speed), .traveling(_, let speed): speed
+        case .halting(_, let from, _, let elapsed): from * max(0, 1 - elapsed / Self.halt)
+        case .stopped, .arrived: 0
+        }
+    }
+
+    /// Where the lever itself sits, apart from a halt's slide: centered while halting, stopped or arrived.
+    private var leverSpeed: Double {
         switch self {
         case .cruising(let speed), .traveling(_, let speed): speed
         case .halting, .stopped, .arrived: 0
@@ -89,35 +110,46 @@ public enum Trip: Equatable, Sendable {
     public var destination: Destination? {
         switch self {
         case .cruising: nil
-        case .traveling(let d, _), .halting(let d, _, _, _), .stopped(let d, _), .arrived(let d): d
+        case .traveling(let d, _), .arrived(let d): d
+        case .halting(let d, _, _, _), .stopped(let d, _): d
         }
     }
 
-    /// The lever moved. Off the notch after getting off the train, it cancels the trip.
+    /// The lever moved. Off center after getting off the train, it cancels the trip; pulled below center with a
+    /// destination set, it cancels the destination and cruises backwards. Centering it during a halt ends the halt.
     public func lever(_ speed: Double) -> Trip {
         switch self {
         case .cruising: .cruising(speed: speed)
-        case .traveling(let d, _): .traveling(d, speed: speed)
-        case .halting, .stopped: speed > 0 ? .cruising(speed: speed) : self
+        case .traveling(let d, _): speed < 0 ? .cruising(speed: speed) : .traveling(d, speed: speed)
+        case .halting(let d, _, let remembered, _):
+            if speed != 0 { .cruising(speed: speed) } else if let d { .stopped(d, remembered: remembered) } else { .idle }
+        case .stopped: speed != 0 ? .cruising(speed: speed) : self
         case .arrived: .cruising(speed: speed)
         }
     }
 
-    /// A destination chosen, or cleared with nil. The lever stays where it is.
+    /// A destination chosen, or cleared with nil. The lever stays where it is, except that a destination chosen while
+    /// cruising backwards centers it: a trip only runs forward, so the eye waits for the lever to be pushed.
     public func heading(to destination: Destination?) -> Trip {
-        destination.map { .traveling($0, speed: speed) } ?? .cruising(speed: speed)
+        destination.map { .traveling($0, speed: max(0, leverSpeed)) } ?? .cruising(speed: leverSpeed)
     }
 
     /// Stop here, from wherever the eye is: it slows from the speed it is going, which the approach may have lowered.
+    /// Cruising either way halts too, with no destination and nothing to resume.
     public func stopHere(at pose: Pose) -> Trip {
-        guard case .traveling(let d, let speed) = self, speed > 0 else { return self }
-        return .halting(d, from: min(speed, (d.left(from: pose) + d.standoff * Self.landing) / Self.approach), remembered: speed, elapsed: 0)
+        switch self {
+        case .traveling(let d, let speed) where speed > 0:
+            .halting(d, from: min(speed, (d.left(from: pose) + d.standoff * Self.landing) / Self.approach), remembered: speed, elapsed: 0)
+        case .cruising(let speed) where speed != 0:
+            .halting(nil, from: speed, remembered: speed, elapsed: 0)
+        default: self
+        }
     }
 
-    /// Resume trip: back to the remembered speed.
+    /// Resume trip: back to the remembered speed. A halt with no destination has nothing to resume.
     public var resumed: Trip {
         switch self {
-        case .halting(let d, _, let speed, _), .stopped(let d, let speed): .traveling(d, speed: speed)
+        case .halting(let d?, _, let speed, _), .stopped(let d?, let speed): .traveling(d, speed: speed)
         default: self
         }
     }
@@ -147,8 +179,18 @@ public enum Trip: Equatable, Sendable {
             return (toward(d, pose, left: rest * exp(-t / Self.approach) - landing), self)
         case .halting(let d, let from, let remembered, let elapsed):
             let end = min(Self.halt, elapsed + dt), run = from * (end - elapsed - (end * end - elapsed * elapsed) / (2 * Self.halt))
-            let left = d.left(from: pose), next = left > 0 ? toward(d, pose, left: max(0, left - run)) : pose
-            return (next, end >= Self.halt ? .stopped(d, remembered: remembered) : .halting(d, from: from, remembered: remembered, elapsed: end))
+            let next: Pose
+            if let d {
+                let left = d.left(from: pose)
+                next = left > 0 ? toward(d, pose, left: max(0, left - run)) : pose
+            } else {
+                moved.position += pose.forward * run // signed: a backwards halt keeps backing up while it slows
+                let edge = Scale.real.zoomRange.upperBound, out = (moved.position * moved.position).sum().squareRoot()
+                if out > edge { moved.position *= edge / out }
+                next = moved
+            }
+            if end < Self.halt { return (next, .halting(d, from: from, remembered: remembered, elapsed: end)) }
+            return (next, d.map { .stopped($0, remembered: remembered) } ?? .idle)
         case .traveling, .stopped, .arrived:
             return (pose, self)
         }
