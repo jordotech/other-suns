@@ -53,7 +53,7 @@ func onScreen(_ point: SIMD3<Double>, _ pose: Pose) -> SIMD2<Double>? {
             let camera = Camera(yaw: yaw, pitch: pitch, dist: dist, target: target, scale: .real)
             let roam = Place.roam(camera.pose)
             var drawn = 0
-            galaxy.forEachDot(.locked(name, camera), phone, skipping: nil) { i, p in
+            galaxy.forEachDot(snap(.locked(name, camera)), phone, skipping: nil) { i, p in
                 drawn += 1
                 let same = roam.project(galaxy.catalog.stars[i].place(.real)!, phone)
                 #expect(same.map { gap($0, p) < 1e-6 * max(1, gap(p, .zero)) } == true, "\(galaxy.catalog.stars[i].name)")
