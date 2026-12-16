@@ -10,6 +10,10 @@ struct SkyView: View {
 
     @Bindable var sky: Sky
     var meter: FrameMeter?
+    /// The sky options, set in Preferences.swift and kept on the device; read here so changing them redraws the sky
+    /// at once, and handed to Sky for the snapshots the renderer and the tap handler read.
+    @AppStorage("show") private var show = StarsToShow.all
+    @AppStorage("tint") private var tint = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lastDrag = CGSize.zero
     @State private var moved = 0.0
@@ -58,6 +62,8 @@ struct SkyView: View {
         }
         .background(Theme.void)
         .onChange(of: reduceMotion, initial: true) { sky.reduceMotion = reduceMotion }
+        .onChange(of: show, initial: true) { sky.show = show }
+        .onChange(of: tint, initial: true) { sky.tint = tint }
         .onChange(of: roaming) { navigating = roaming } // entering free roam opens Navigate; leaving closes it
         .sheet(item: Binding(get: { sky.sheet }, set: { if $0 == nil { sky.overlay = nil } })) { sheet in
             switch sheet {
@@ -71,6 +77,7 @@ struct SkyView: View {
             case .search: SearchSheet(sky: sky).presentationBackground(Theme.surface)
             case .about: AboutSheet(sky: sky).presentationBackground(Theme.surface)
             case .saved: SavedSheet(sky: sky).presentationBackground(Theme.surface)
+            case .preferences: PreferencesSheet(sky: sky).presentationBackground(Theme.surface)
             }
         }
     }
@@ -146,8 +153,7 @@ private struct Chrome: View {
     }
 }
 
-/// The foot of the screen: Saved locations, the way home to the Sun, and in free roam, Navigate. The hamburger menu
-/// is gone for now: Saved locations was its only item, and an empty menu looks broken. It can return with Preferences.
+/// The foot of the screen: Saved locations, the way home, Preferences behind the gear, and in free roam, Navigate.
 private struct MenuBar: View {
     let sky: Sky
     /// Whether the Navigate panel is open; nil outside free roam, where there is no Navigate.
@@ -157,8 +163,10 @@ private struct MenuBar: View {
         HStack(spacing: 0) {
             Button { sky.overlay = .saved } label: { icon("heart") }
                 .accessibilityLabel("Saved locations")
-            Button { sky.visit("Sun", at: Date.timeIntervalSinceReferenceDate) } label: { icon("house") }
+            Button { sky.visit(Sky.home, at: Date.timeIntervalSinceReferenceDate) } label: { icon("house") }
                 .accessibilityLabel("Home")
+            Button { sky.overlay = .preferences } label: { icon("gearshape") }
+                .accessibilityLabel("Preferences")
             if let navigating {
                 Button { navigating.wrappedValue.toggle() } label: { icon("gauge.with.dots.needle.67percent") }
                     .foregroundStyle(navigating.wrappedValue ? Theme.pink : Theme.ink)
@@ -304,7 +312,8 @@ private struct NavigatePanel: View {
             let eye = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate).place.eye?.pose
             let left = eye.flatMap { sky.trip.destination?.left(from: $0) } ?? 0
             let speed = sky.trip(at: timeline.date.timeIntervalSinceReferenceDate).speed
-            Text("\(Text(speedText(speed)).font(.headline))\(left > 0 ? Text(" · \(lengthText(parsecs: left * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))")
+            Text("\(Text(speedText(speed)).font(.headline))\(left > 0 ? Text(" · \(countdownText(parsecs: left * Scale.parsecs, speed: speed * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))")
+                .monospacedDigit() // the countdown's digits hold their width as it counts
                 .accessibilityIdentifier("trip")
         }
     }

@@ -20,9 +20,11 @@ struct Renderer {
     private func drawGalaxy(_ ctx: inout GraphicsContext, circling: (id: Star.ID, camera: Camera)?) -> Int {
         let stars = galaxy.catalog.stars, scale = snap.place.scale
         var paths: [UInt32: Path] = [:], drawn = 0
-        galaxy.forEachDot(snap.place, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
+        galaxy.forEachDot(snap, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
             let d = galaxyDotDiameter(depth: p.z, planets: stars[i].planets.count, scale: scale)
-            paths[starColor(teff: stars[i].teff), default: Path()].addEllipse(in: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d))
+            // Colour by planets, as the web app: turquoise with planets, purple with none known, in place of temperature.
+            let color = snap.tint ? (stars[i].planets.isEmpty ? 0x8B5CF6 : 0x19E3D0) : starColor(teff: stars[i].teff)
+            paths[color, default: Path()].addEllipse(in: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d))
             drawn += 1
         }
         var sky = ctx

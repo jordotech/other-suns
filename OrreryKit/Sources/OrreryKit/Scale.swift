@@ -52,3 +52,35 @@ public func lengthText(parsecs: Double) -> String {
     return value.formatted(.number.precision(.significantDigits(1...2)).locale(Locale(identifier: "en_US")))
         + (small ? " AU" : " light years")
 }
+
+/// "1 light years" is the one length `lengthText` writes ungrammatically; the saved list and the countdown fix it.
+private func singular(_ text: String) -> String { text == "1 light years" ? "1 light year" : text }
+
+/// A saved row's distances: how far the place is from where the eye is, and from home, all in galaxy units at true
+/// scale. Home itself says "Home" rather than zero. A planet measures from its star, as its place is its star's.
+public func savedDistanceText(place: SIMD3<Double>, you: SIMD3<Double>, home: SIMD3<Double>) -> String {
+    let away = { (from: SIMD3<Double>) in
+        let off = place - from
+        return (off * off).sum().squareRoot() * Scale.parsecs
+    }
+    let fromHome = away(home)
+    return "\(singular(lengthText(parsecs: away(you)))) from you · "
+        + (fromHome == 0 ? "Home" : "\(singular(lengthText(parsecs: fromHome))) from home")
+}
+
+/// The trip countdown's distance, with enough decimals that the last digit shown moves within a second at `speed`
+/// parsecs a second: one unit in the last place is at most a second of travel. Light years above a tenth of one, AU
+/// below, as `lengthText`. The number is capped at about twelve characters, commas and point included, which the
+/// farthest star at the lever's slowest still fits. Stopped, it is `lengthText` and holds still; a halt's last
+/// moments, slower than the lever's slowest, keep that speed's decimals rather than growing more as they slow.
+public func countdownText(parsecs: Double, speed: Double) -> String {
+    guard speed != 0 else { return singular(lengthText(parsecs: parsecs)) }
+    let years = max(0, parsecs) * 3.26156, small = years < 0.1
+    let value = small ? max(0, parsecs) * 206265 : years
+    let perSecond = max(abs(speed), 1 / 206265) * (small ? 206265 : 3.26156)
+    var decimals = perSecond >= 1 ? 0 : Int(ceil(-log10(perSecond)))
+    let whole = value.formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "en_US")))
+    decimals = min(decimals, max(0, 12 - whole.count - (decimals > 0 ? 1 : 0)))
+    let number = value.formatted(.number.precision(.fractionLength(decimals)).locale(Locale(identifier: "en_US")))
+    return singular(number + (small ? " AU" : " light years"))
+}

@@ -45,7 +45,7 @@ struct OtherSunsApp: App {
         if let scale = Scale(rawValue: args.string(forKey: "scale") ?? "") { sky.setScale(scale, at: now + Sky.Flight.duration) }
         // -roam leaves the locked view for free roam once the flight is over: free roam beside that star.
         if raw.contains("-roam") { sky.roam(at: now + Sky.Flight.duration) }
-        // -sheet search, -sheet about or -sheet saved opens that sheet over the sky.
+        // -sheet search, -sheet about, -sheet saved or -sheet preferences opens that sheet over the sky.
         if let sheet = Sky.Sheet(rawValue: args.string(forKey: "sheet") ?? ""), sheet != .facts { sky.overlay = sheet }
         // -lever 0.5 sets the speed lever in free roam, from -1, full backwards, through 0 at the center, to 1, so
         // the eye moves the way it faces or backs up. Read raw, as -pose is: UserDefaults drops a minus value.
