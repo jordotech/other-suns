@@ -49,6 +49,7 @@ struct SkyView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
                     if navigating && roaming { NavigatePanel(sky: sky) }
+                    if roaming { TripBar(sky: sky).padding(.horizontal, 16) }
                     MenuBar(sky: sky, navigating: roaming ? $navigating : nil).padding(.horizontal, 16)
                 }
                 .padding(.bottom, sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0)
@@ -295,6 +296,37 @@ private struct NavigatePanel: View {
             Text("\(Text(speedText(sky.trip.speed)).font(.headline))\(left > 0 ? Text(" · \(lengthText(parsecs: left * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))")
                 .accessibilityIdentifier("trip")
         }
+    }
+}
+
+/// Stop here while a trip is under way; once stopped, Resume trip and Cancel trip. Outside the Navigate panel, so a trip
+/// can be stopped in one tap with the panel closed.
+private struct TripBar: View {
+    let sky: Sky
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let now = { Date.timeIntervalSinceReferenceDate }
+        switch sky.trip {
+        case .traveling(_, let speed) where speed > 0:
+            button("Stop here", filled: true) { sky.stopHere(at: now()) }
+        case .halting, .stopped:
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                button("Resume trip", filled: true) { sky.resume(at: now()) }
+                button("Cancel trip", filled: false) { sky.cancelTrip(at: now()) }
+            }
+        case .cruising, .traveling, .arrived:
+            EmptyView()
+        }
+    }
+
+    /// Filled pink for the way on, as Fly to is; a quiet tint for the way out, as Remove is.
+    private func button(_ title: String, filled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, 2).pill(filled ? Theme.pink : Theme.surface.opacity(0.85))
+        }
+        .foregroundStyle(filled ? Theme.void : Theme.ink)
     }
 }
 

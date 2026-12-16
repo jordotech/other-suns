@@ -270,6 +270,29 @@ final class Sky {
         wake()
     }
 
+    /// Stop here: a halt in half a second, with the lever in the notch and its speed kept for Resume.
+    func stopHere(at t: TimeInterval) {
+        settle(t)
+        guard case .roam(let pose) = place else { return }
+        trip = trip.stopHere(at: pose)
+        wake()
+    }
+
+    /// Resume trip: turn back toward the destination, at the speed the lever had.
+    func resume(at t: TimeInterval) {
+        settle(t)
+        guard case .roam(let pose) = place, let goal = trip.destination?.goal else { return }
+        trip = trip.resumed
+        turn(pose, toward: goal, at: t)
+        wake()
+    }
+
+    /// Cancel trip: free roam right where the eye is, with the lever in the notch.
+    func cancelTrip(at t: TimeInterval) {
+        settle(t)
+        trip = .idle
+    }
+
     /// Lock position: the locked view of the star nearest the eye, from right where it is. The view turns to face the
     /// star, and the camera keeps its distance.
     func lock(at t: TimeInterval) {
