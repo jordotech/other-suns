@@ -27,6 +27,18 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
     }
 
+    func testTappingTapToOpenOpensTheSystem() {
+        let app = launch("-focus", "TRAPPIST-1")
+        let open = app.buttons["open-system"]
+        XCTAssertTrue(open.waitForExistence(timeout: flight + 2)) // it appears once the flight arrives
+        XCTAssertEqual(open.label, "Open TRAPPIST-1")
+        XCTAssertGreaterThanOrEqual(open.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(open.frame.height, 44)
+        XCTAssertFalse(trappistFacts(app).exists)
+        open.tap()
+        XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
+
     func testSearchFliesToAStarAndASecondTapOpensIt() {
         let app = launch()
         app.buttons["Search"].tap()

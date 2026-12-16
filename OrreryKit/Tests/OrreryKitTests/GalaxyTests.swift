@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import OrreryKit
 
@@ -99,4 +100,103 @@ func openingASystemFitsItsWidestOrbitAboveTheFactsSheet(_ name: String, _ scale:
 @Test func aCircledStarWithNothingToFitOpensOnTheNextTapFromAnyDistance() {
     let camera = Camera(yaw: 0.6, pitch: 0.35, dist: 70, target: far.place(.real)!, scale: .real)
     #expect(small.tap(at: screen(far, camera), snap(.locked("Far", camera)), phone) == .open("Far", planet: nil))
+}
+
+// Tapping the object you are locked on must open it, never fly to a background star that happens to be under the
+// finger (#34): the "Tap to open" box and the orbits' footprint are protected, and only outside them does a tap on
+// a background star still fly there.
+
+/// A background star that lands exactly at a screen point from `camera`, so a test can put one under the finger.
+/// The point is unprojected to a depth behind the circled star, then turned back into the distance and sky
+/// coordinates a `Star` is placed by at that scale.
+func behind(_ point: SIMD2<Double>, _ camera: Camera) -> Star {
+    let depth = camera.scale == .real ? 2.0 : 20.0, focal = min(phone.width, phone.height) * 0.95
+    let x1 = (point.x - phone.width / 2) * depth / focal, y1 = (phone.height / 2 - point.y) * depth / focal
+    let y = y1 * cos(camera.pitch) + depth * sin(camera.pitch)
+    let z1 = -y1 * sin(camera.pitch) + depth * cos(camera.pitch)
+    let at = camera.pose.position + SIMD3(x1 * cos(camera.yaw) + z1 * sin(camera.yaw), y,
+                                          -x1 * sin(camera.yaw) + z1 * cos(camera.yaw))
+    let r = (at * at).sum().squareRoot()
+    return Star(name: "Behind", distance: camera.scale == .real ? r * Scale.parsecs : r * r,
+                ra: atan2(at.z, at.x) * 180 / .pi, dec: asin(at.y / r) * 180 / .pi,
+                teff: 4000, radius: nil, mass: nil, spectral: nil, planets: [])
+}
+
+/// `star` circled, with one background star at a screen point.
+func crowded(_ star: Star = host, at point: SIMD2<Double>, _ camera: Camera) -> Galaxy {
+    Galaxy(Catalog(stars: [star, behind(point, camera)]))
+}
+
+@Test(arguments: scales) func tappingTapToOpenOpensEvenWithABackgroundStarBesideIt(_ scale: Scale) throws {
+    let camera = circling(scale), s = snap(.locked("Host", camera))
+    let label = try #require(small.openLabel(s, phone))
+    #expect(label.box.size.x >= 44 && label.box.size.y >= 44) // a real tap target, not the drawn text
+    #expect(label.box.contains(label.nameAt)) // the star's name above the pill is inside the same box
+    #expect(small.openLabel(snap(.locked("Host", camera), arrived: 0.5), phone) == nil) // not while still flying in
+    let withBackground = crowded(at: label.box.center + [5, 0], camera) // a background star 5 points from the tap
+    #expect(withBackground.tap(at: label.box.center, s, phone) == .open("Host", planet: nil))
+    // The name itself opens too: the system, or the planet whose orbit line runs under the name.
+    let nameTap = withBackground.tap(at: label.nameAt, s, phone)
+    #expect(nameTap == .open("Host", planet: nil) || nameTap == .open("Host", planet: "Host b"))
+}
+
+@Test func tappingTapToOpenOn61VirAtTrueScaleOpensIt() throws {
+    // The reported case: 61 Vir at true scale, its orbits fitted to the phone, over a field of background stars.
+    let target = try #require(galaxy.place(of: "61 Vir", .real))
+    let dist = try #require(Scale.real.arrival(at: star("61 Vir")))
+    let camera = Camera(yaw: 0.6, pitch: 0.35, dist: dist, target: target, scale: .real)
+    let s = snap(.locked("61 Vir", camera)), label = try #require(galaxy.openLabel(s, phone))
+    #expect(galaxy.tap(at: label.box.center, s, phone) == .open("61 Vir", planet: nil))
+}
+
+@Test(arguments: scales) func tappingInsideTheOrbitsFootprintOpensInsteadOfFlyingToABackgroundStar(_ scale: Scale) throws {
+    let camera = circling(scale), s = snap(.locked("Host", camera))
+    let layout = try #require(small.focus(s, phone))
+    // A point inside the orbits' bounding circle, clear of every planet dot and orbit line, so only the
+    // footprint can be what opens the system.
+    var point: SIMD2<Double>?
+    for dx in stride(from: -layout.radius, through: layout.radius, by: 8) {
+        for dy in stride(from: -layout.radius, through: layout.radius, by: 8) {
+            let p = layout.center + [dx, dy]
+            if hypot(dx, dy) <= layout.radius - 8, !layout.openBox.contains(p),
+               layout.marks.allSatisfy({ hypot($0.at.x - p.x, $0.at.y - p.y) > 30 && pathDistance($0.path, to: p) > 30 }) {
+                point = p
+            }
+        }
+    }
+    let inside = try #require(point)
+    #expect(layout.covers(inside))
+    #expect(crowded(at: inside, camera).tap(at: inside, s, phone) == .open("Host", planet: nil))
+}
+
+@Test(arguments: scales) func tappingABackgroundStarOutsideTheFootprintStillFliesThere(_ scale: Scale) throws {
+    let camera = circling(scale), s = snap(.locked("Host", camera))
+    let layout = try #require(small.focus(s, phone)), outside = layout.center + [0, -layout.radius - 80]
+    #expect(!layout.covers(outside))
+    #expect(crowded(at: outside, camera).tap(at: outside, s, phone) == .fly("Behind"))
+}
+
+@Test(arguments: scales) func tappingAPlanetDotStillOpensThatPlanetWithABackgroundStarBesideIt(_ scale: Scale) throws {
+    let camera = circling(scale), s = snap(.locked("Host", camera))
+    let planet = try #require(small.focus(s, phone)?.marks.first)
+    #expect(crowded(at: planet.at + [5, 0], camera).tap(at: planet.at, s, phone) == .open("Host", planet: "Host b"))
+}
+
+@Test(arguments: scales) func whenNotCloseThereIsNoTapToOpenAndABackgroundStarStillFlies(_ scale: Scale) throws {
+    var away = circling(scale)
+    away.dist = 70
+    let s = snap(.locked("Host", away)), layout = try #require(small.focus(s, phone))
+    #expect(small.openLabel(s, phone) == nil)
+    // Where the label box would be, a background star is still just a star to fly to.
+    #expect(crowded(at: layout.openBox.center, away).tap(at: layout.openBox.center, s, phone) == .fly("Behind"))
+}
+
+@Test(arguments: scales) func aStarWithNoPlanetsHasNoTapToOpenAndNothingChanges(_ scale: Scale) throws {
+    let camera = Camera(yaw: 0.6, pitch: 0.35, dist: scale == .real ? 0.001 : 8, target: far.place(scale)!, scale: scale)
+    let s = snap(.locked("Far", camera)), layout = try #require(small.focus(s, phone))
+    #expect(small.openLabel(s, phone) == nil)
+    // The corner of where its label box would be: a background star there still flies, at either scale.
+    let corner = layout.center + [80, 62]
+    #expect(layout.openBox.contains(corner) && !layout.covers(corner))
+    #expect(crowded(far, at: corner, camera).tap(at: corner, s, phone) == .fly("Behind"))
 }

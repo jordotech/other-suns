@@ -61,11 +61,9 @@ struct Renderer {
         var rest = ctx
         if camera == nil { rest.opacity = layout.alpha }
         dot(&rest, at: center, diameter: 9, color: Color(hex: starColor(teff: layout.star.teff)))
-        let below = CGPoint(x: center.x, y: center.y + min(viewport.height * 0.35, r * layout.warp.squash) + 16)
-        label(&rest, layout.star.name, at: below, anchor: .top, color: Theme.ink)
-        if let camera, snap.arrived >= 1, galaxy.isClose(to: layout.star, camera) {
-            label(&ctx, "Tap to open", at: CGPoint(x: below.x, y: below.y + 18), anchor: .top, color: Theme.dim)
-        }
+        // The name only: "Tap to open" under it is a real button over the sky (SkyView's OpenButton), in the
+        // layout's open box, so what is drawn is what is tappable.
+        label(&rest, layout.star.name, at: CGPoint(x: layout.nameAt.x, y: layout.nameAt.y), anchor: .top, color: Theme.ink)
     }
 
     private func drawSystem(_ ctx: inout GraphicsContext, selected: Planet.ID?) {

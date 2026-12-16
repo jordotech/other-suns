@@ -69,6 +69,17 @@ public struct Viewport: Sendable, Equatable {
     public var systemRadius: Double { min(width, height - top - bottom) * 0.37 }
 }
 
+/// The "Tap to open" target under a circled star: one box holding the star's name and the pill below it, computed
+/// here so the button drawn over the sky and `Galaxy.tap` agree on exactly what is tappable.
+public struct OpenBox: Equatable, Sendable {
+    public let center: SIMD2<Double>
+    public let size: SIMD2<Double>
+
+    public func contains(_ point: SIMD2<Double>) -> Bool {
+        abs(point.x - center.x) <= size.x / 2 && abs(point.y - center.y) <= size.y / 2
+    }
+}
+
 /// The star the galaxy camera circles, with its orbits as they fade in.
 public struct FocusLayout: Sendable {
     public let star: Star
@@ -78,6 +89,31 @@ public struct FocusLayout: Sendable {
     public let alpha: Double
     public let warp: Warp
     public let marks: [PlanetMark]
+    /// Where the star's name is drawn, by its top centre, below the orbits.
+    public let nameAt: SIMD2<Double>
+    /// The name and the "Tap to open" pill below it as one tap target: 66 points tall, the name's line over a
+    /// 44-point pill, and wide enough for the name at caption size (about 7 points a character) or the pill,
+    /// whichever is wider.
+    public let openBox: OpenBox
+
+    /// Whether a point is inside the object's protected footprint: the orbits' bounding circle, or the label
+    /// box below it. A star with no known planets has no footprint and no "Tap to open", so nothing is protected.
+    /// A planet host with no measured orbit has only the label box: there are no orbits to bound.
+    public func covers(_ point: SIMD2<Double>) -> Bool {
+        guard !star.planets.isEmpty else { return false }
+        let off = point - center
+        return openBox.contains(point) || (star.reach != nil && (off * off).sum() <= radius * radius)
+    }
+
+    /// The name's place and the label box under a star at `center` whose orbits span `radius` points, squashed
+    /// by the camera's tilt. The name sits below the orbits, capped so a huge system does not push it off the
+    /// screen; the pill's top is 18 points below the name's top, as the drawn label was.
+    static func label(center: SIMD2<Double>, radius: Double, squash: Double, name: String, viewport vp: Viewport)
+        -> (nameAt: SIMD2<Double>, box: OpenBox) {
+        let below = center.y + min(vp.height * 0.35, radius * squash) + 16
+        let width = min(max(168, 32 + Double(name.count) * 7), max(168, vp.width - 16))
+        return (SIMD2(center.x, below), OpenBox(center: SIMD2(center.x, below + 29), size: SIMD2(width, 66)))
+    }
 }
 
 /// How strongly to show a passed star's orbits, by how many points its widest orbit spans on a screen whose
@@ -161,8 +197,19 @@ public struct Galaxy: Sendable {
         // The orbit plane lies level in the galaxy, so it turns and tilts with the camera.
         let warp = Warp(star: star, center: center, radius: radius, squash: max(0.2, abs(sin(camera.pitch))),
                         lift: cos(camera.pitch), spin: camera.yaw, power: real ? 1 : 0.45)
+        let label = FocusLayout.label(center: center, radius: radius, squash: warp.squash, name: star.name, viewport: vp)
         return FocusLayout(star: star, center: center, radius: radius, alpha: alpha, warp: warp,
-                           marks: alpha > 0 ? warp.marks(for: star, at: snap.jd) : [])
+                           marks: alpha > 0 ? warp.marks(for: star, at: snap.jd) : [],
+                           nameAt: label.nameAt, openBox: label.box)
+    }
+
+    /// The "Tap to open" button under the circled star, when there is one: the locked view, the flight arrived,
+    /// close enough that a tap opens the system, and planets known to open. A star with no known planets has no
+    /// such button. The box is the layout's, so the button drawn is the box `tap` protects.
+    public func openLabel(_ snap: Snapshot, _ vp: Viewport) -> (star: Star, nameAt: SIMD2<Double>, box: OpenBox)? {
+        guard case .locked(_, let camera) = snap.place, snap.arrived >= 1, let layout = focus(snap, vp),
+              !layout.star.planets.isEmpty, isClose(to: layout.star, camera) else { return nil }
+        return (layout.star, layout.nameAt, layout.openBox)
     }
 
     /// Stars whose orbits show because the eye is passing close to them in free roam, nearest first: the web's
@@ -189,8 +236,11 @@ public struct Galaxy: Sendable {
         return found.sorted { $0.depth < $1.depth }.prefix(2).map { near in
             let warp = Warp(star: near.star, center: near.center, radius: near.radius,
                             squash: max(0.2, abs(sin(pose.pitch))), lift: cos(pose.pitch), spin: pose.yaw, power: 1)
+            let label = FocusLayout.label(center: near.center, radius: near.radius, squash: warp.squash,
+                                          name: near.star.name, viewport: vp)
             return FocusLayout(star: near.star, center: near.center, radius: near.radius, alpha: near.alpha,
-                               warp: warp, marks: warp.marks(for: near.star, at: snap.jd))
+                               warp: warp, marks: warp.marks(for: near.star, at: snap.jd),
+                               nameAt: label.nameAt, openBox: label.box)
         }
     }
 
@@ -242,10 +292,16 @@ public struct Galaxy: Sendable {
         case .roam: break
         case .locked(let id, let camera):
             circled = id
-            if let layout, let target = hit(layout.marks, star: layout.center, at: point, within: reach) {
-                guard isClose(to: layout.star, camera) else { return .fly(id) }
-                if case .planet(let p) = target { return .open(id, planet: p) }
-                return .open(id, planet: nil)
+            if let layout {
+                if let target = hit(layout.marks, star: layout.center, at: point, within: reach) {
+                    guard isClose(to: layout.star, camera) else { return .fly(id) }
+                    if case .planet(let p) = target { return .open(id, planet: p) }
+                    return .open(id, planet: nil)
+                }
+                // Close to a star with planets, a tap anywhere in its footprint — the orbits' bounding circle
+                // or the "Tap to open" box — opens the system. It never falls through to a background star (or
+                // the Sun) that happens to lie under the finger, at true scale as at compressed.
+                if isClose(to: layout.star, camera), layout.covers(point) { return .open(id, planet: nil) }
             }
         }
         // The Sun's labelled ring wins over the crowd of stars that surround it on screen from afar.
@@ -253,7 +309,8 @@ public struct Galaxy: Sendable {
             let off = SIMD2(sun.x, sun.y) - point
             if (off * off).sum() <= Self.sunRing * Self.sunRing { return .fly("Sun") }
         }
-        // Enlarged orbits cover the stars behind them, which are dimmed and cannot be tapped.
+        // Enlarged orbits cover the stars behind them, which are dimmed and cannot be tapped. Close to a star
+        // with planets the footprint above has already opened it; this still guards the rest.
         let cover = layout.flatMap { $0.alpha > 0 && snap.place.scale == .compressed ? $0 : nil }
         var best: (index: Int, distance: Double)?
         forEachDot(snap, vp, skipping: circled.flatMap { index[$0] }) { i, p in
