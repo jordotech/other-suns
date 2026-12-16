@@ -33,7 +33,8 @@ struct Renderer {
         let stars = galaxy.catalog.stars, scale = snap.place.scale
         let focal = min(viewport.width, viewport.height) * 0.95
         // One path per colour and opacity level: a few dozen paths, never one per star.
-        var paths: [UInt64: Path] = [:], styles: [UInt64: (color: UInt32, opacity: Double)] = [:], drawn = 0
+        var paths: [UInt64: Path] = [:], drawn = 0
+        let thresholds = Self.opacityThresholds // hoisted: a static read per star costs a lazy-init check
         var glows: [(magnitude: Double, at: CGPoint, diameter: Double, color: UInt32, opacity: Double)] = []
         galaxy.forEachDot(snap, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
             // Colour by planets, as the web app: turquoise with planets, purple with none known, in place of temperature.
@@ -54,9 +55,9 @@ struct Renderer {
                 diameter = galaxyDotDiameter(depth: p.z, planets: stars[i].planets.count, scale: scale)
                 opacity = 1
             }
-            let level = Self.opacityThresholds.lastIndex { $0 <= opacity }.map { $0 + 1 } ?? 0
-            let key = UInt64(color) << 3 | UInt64(level)
-            if styles[key] == nil { styles[key] = (color, Self.opacityLevels[level]) }
+            var level = 0
+            while level < thresholds.count, opacity >= thresholds[level] { level += 1 }
+            let key = UInt64(color) << 3 | UInt64(level) // colour and level both live in the key, so one lookup per star
             paths[key, default: Path()].addEllipse(in: CGRect(x: p.x - diameter / 2, y: p.y - diameter / 2, width: diameter, height: diameter))
             drawn += 1
         }
@@ -71,8 +72,7 @@ struct Renderer {
                      with: .radialGradient(fade, center: glow.at, startRadius: 0, endRadius: r))
         }
         for (key, path) in paths {
-            let style = styles[key]!
-            sky.fill(path, with: .color(Color(hex: style.color, opacity: style.opacity)))
+            sky.fill(path, with: .color(Color(hex: UInt32(key >> 3), opacity: Self.opacityLevels[Int(key & 7)])))
         }
 
         // In free roam, a star passed close enough shows its orbits, drawn as the locked view draws its star's.
