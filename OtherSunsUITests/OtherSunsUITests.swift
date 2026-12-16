@@ -96,10 +96,40 @@ final class OtherSunsUITests: XCTestCase {
     func testBackLeavesTheSystemForTheLockedViewOfItsStar() {
         let app = launch("-star", "TRAPPIST-1")
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
-        app.buttons["Back to the galaxy"].tap()
+        let back = app.buttons["Back to the galaxy"]
+        XCTAssertTrue(back.isHittable)
+        XCTAssertGreaterThan(back.frame.width, back.frame.height) // the labeled Galaxy pill, not a round chevron (#30)
+        XCTAssertTrue(app.buttons["Search"].isHittable) // the pill does not push them off the screen
+        XCTAssertTrue(app.buttons["About"].isHittable)
+        back.tap()
         XCTAssertTrue(trappistFacts(app).waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing TRAPPIST-1")
         XCTAssertTrue(app.buttons["Roam"].exists)
+    }
+
+    func testTheSystemViewShowsTheTimeBarAndTodayBringsTheDateBack() {
+        let app = launch("-star", "TRAPPIST-1")
+        let slider = app.sliders["Speed of time"], rate = app.buttons["rate"], date = app.staticTexts["date"]
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5)) // playing, as a system opens
+        XCTAssertTrue(app.buttons["Today"].exists)
+        XCTAssertTrue(slider.exists)
+        XCTAssertTrue(rate.exists)
+        XCTAssertTrue(date.exists)
+        let today = Date.now.formatted(.dateTime.day().month(.abbreviated).year())
+        slider.adjust(toNormalizedSliderPosition: 1) // 10,000 days a second
+        XCTAssertTrue(waitFor(rate, label: "27.4 years a second"), rate.label)
+        // The date races away from today; then pause, and Today brings it back and it stays.
+        let raced = expectation(for: NSPredicate(format: "label != %@", today), evaluatedWith: date)
+        XCTAssertEqual(XCTWaiter().wait(for: [raced], timeout: 5), .completed, date.label)
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.buttons["Play"].exists)
+        app.buttons["Today"].tap()
+        XCTAssertTrue(waitFor(date, label: today), date.label)
+    }
+
+    private func waitFor(_ element: XCUIElement, label: String) -> Bool {
+        let shown = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: element)
+        return XCTWaiter().wait(for: [shown], timeout: 5) == .completed
     }
 
     func testTheSolarSystemOpensWithItsPlanetNames() {

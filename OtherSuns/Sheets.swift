@@ -1,7 +1,8 @@
 import OrreryKit
 import SwiftUI
 
-/// The system view's sheet: the star's or the chosen planet's facts, with the clock in its header.
+/// The system view's sheet: the star's or the chosen planet's facts. The clock lives in the time bar above the
+/// menu bar (#31), so the date is not shown twice and the controls do not scroll away with this sheet.
 struct FactsSheet: View {
     let sky: Sky
     private let year = Calendar.current.component(.year, from: .now)
@@ -11,19 +12,7 @@ struct FactsSheet: View {
             let planet = star.planets.first { $0.id == planetID }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(planet?.name ?? star.name).font(.title2.bold()).foregroundStyle(Theme.ink)
-                            clock
-                        }
-                        Spacer()
-                        Button { sky.togglePlay(at: Date.timeIntervalSinceReferenceDate) } label: {
-                            Image(systemName: sky.clock.playing ? "pause.fill" : "play.fill")
-                                .frame(width: 44, height: 44)
-                                .background(Theme.button, in: Circle())
-                        }
-                        .accessibilityLabel(sky.clock.playing ? "Pause" : "Play")
-                    }
+                    Text(planet?.name ?? star.name).font(.title2.bold()).foregroundStyle(Theme.ink)
                     if let planet {
                         lines(Facts.of(planet, around: star))
                         Text(star.name).font(.headline).foregroundStyle(Theme.pink).padding(.top, 8)
@@ -36,41 +25,8 @@ struct FactsSheet: View {
         }
     }
 
-    /// The simulated date, and how fast it runs; tap the speed to change it.
-    private var clock: some View {
-        HStack(spacing: 6) {
-            TimelineView(.periodic(from: .now, by: 0.1)) { timeline in
-                let jd = sky.clock.jd(at: timeline.date.timeIntervalSinceReferenceDate)
-                Text(Date(timeIntervalSince1970: (jd - 2440587.5) * 86400), format: .dateTime.day().month(.abbreviated).year())
-                    .monospacedDigit()
-            }
-            Text("·")
-            Menu {
-                ForEach(Self.speeds, id: \.0) { name, days in
-                    Button(name) { sky.setSpeed(log10(days), at: Date.timeIntervalSinceReferenceDate) }
-                }
-            } label: {
-                Text(Self.rate(sky.clock.speed)).foregroundStyle(Theme.pink)
-            }
-        }
-        .font(.subheadline)
-        .foregroundStyle(Theme.dim)
-    }
-
     private func lines(_ lines: [String]) -> some View {
         ForEach(lines, id: \.self) { Text($0).font(.body).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true) }
-    }
-
-    private static let speeds: [(String, Double)] = [
-        ("An hour a second", 1 / 24), ("A day a second", 1), ("A week a second", 7),
-        ("A month a second", 30.44), ("A year a second", 365.25), ("Ten years a second", 3652.5),
-    ]
-
-    private static func rate(_ speed: Double) -> String {
-        let days = pow(10, speed)
-        if days < 1 { return "\(max(1, Int((days * 24).rounded()))) hours a second" }
-        if days < 365 { return "\(days.formatted(.number.precision(.significantDigits(2)))) days a second" }
-        return "\((days / 365.25).formatted(.number.precision(.fractionLength(1)))) years a second"
     }
 }
 

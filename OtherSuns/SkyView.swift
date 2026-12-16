@@ -51,11 +51,13 @@ struct SkyView: View {
                 }
                 // The menu bar keeps to the foot of the sky: under the zoom bar, or riding just above the facts sheet
                 // through its medium height (a little over half the screen), after which the large sheet covers it.
-                // Navigate rides above the menu bar in free roam, as the zoom bar does in the locked view.
+                // Navigate rides above the menu bar in free roam, as the zoom bar does in the locked view, and the
+                // time bar does in a system, so the clock never scrolls away with the facts sheet (#31).
                 VStack(alignment: .leading, spacing: 8) {
                     if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
                     if navigating && roaming { NavigatePanel(sky: sky) }
                     if roaming { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
+                    if case .system = sky.place { TimeBar(sky: sky).padding(.horizontal, 16) }
                     MenuBar(sky: sky, navigating: roaming ? $navigating : nil).padding(.horizontal, 16)
                 }
                 .padding(.bottom, sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0)
@@ -186,7 +188,19 @@ private struct Chrome: View {
         VStack(spacing: 8) {
             HStack(spacing: 12) {
                 if case .system = sky.place {
-                    RoundButton(symbol: "chevron.backward", label: "Back to the galaxy") { sky.back(at: Date.timeIntervalSinceReferenceDate) }
+                    // The way out, labeled and outlined in pink as Roam is in the locked view: a bare chevron in a
+                    // dark circle read as Search or About, and nothing on the screen said how to leave (#30).
+                    Button { sky.back(at: Date.timeIntervalSinceReferenceDate) } label: {
+                        Label("Galaxy", systemImage: "chevron.backward")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(Theme.surface.opacity(0.85), in: Capsule())
+                            .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
+                    }
+                    .foregroundStyle(Theme.pink)
+                    .fixedSize() // the spacer gives way first, so Search and About stay on screen
+                    .accessibilityLabel("Back to the galaxy")
                 }
                 Spacer()
                 RoundButton(symbol: "magnifyingglass", label: "Search") { sky.overlay = .search }
@@ -228,6 +242,106 @@ private struct MenuBar: View {
 
     private func icon(_ symbol: String) -> some View {
         Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 52, height: 44).contentShape(Rectangle())
+    }
+}
+
+/// The system view's time bar, as the web's #time panel: Play/Pause, Today, the simulated date, a log-scale speed
+/// slider and the rate in words, pinned above the menu bar where the facts sheet cannot scroll it away (#31). The
+/// rate is still a menu of the old presets, now with a chevron so it looks tappable; the slider is the point.
+private struct TimeBar: View {
+    let sky: Sky
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private static let speeds: [(String, Double)] = [
+        ("An hour a second", 1 / 24), ("A day a second", 1), ("A week a second", 7),
+        ("A month a second", 30.44), ("A year a second", 365.25), ("Ten years a second", 3652.5),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            // At accessibility text sizes one row leaves the date a few letters wide, so the rate goes below it.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                HStack(spacing: 10) {
+                    playPause
+                    today
+                    date
+                }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                rate
+            }
+            slider
+        }
+        .font(.subheadline)
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var playPause: some View {
+        Button { sky.togglePlay(at: Date.timeIntervalSinceReferenceDate) } label: {
+            Image(systemName: sky.clock.playing ? "pause.fill" : "play.fill")
+                .font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .background(Theme.button, in: Circle())
+        }
+        .accessibilityLabel(sky.clock.playing ? "Pause" : "Play")
+    }
+
+    private var today: some View {
+        Button { sky.today(at: Date.timeIntervalSinceReferenceDate) } label: {
+            Text("Today").font(.subheadline.weight(.semibold)).pill(Theme.button)
+        }
+        .fixedSize()
+    }
+
+    /// The simulated date, ten times a second as it was in the facts sheet; no per-frame redraw.
+    private var date: some View {
+        TimelineView(.periodic(from: .now, by: 0.1)) { timeline in
+            let jd = sky.clock.jd(at: timeline.date.timeIntervalSinceReferenceDate)
+            Text(Date(timeIntervalSince1970: (jd - 2440587.5) * 86400), format: .dateTime.day().month(.abbreviated).year())
+                .monospacedDigit()
+                .lineLimit(1)
+                .accessibilityIdentifier("date")
+        }
+    }
+
+    private var rate: some View {
+        Menu {
+            ForEach(Self.speeds, id: \.0) { name, days in
+                Button(name) { sky.setSpeed(Clock.speed(daysPerSecond: days), at: Date.timeIntervalSinceReferenceDate) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(rateText(speed: sky.clock.speed))
+                Image(systemName: "chevron.up.chevron.down").font(.caption)
+            }
+            .foregroundStyle(Theme.pink)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .fixedSize()
+        .accessibilityIdentifier("rate")
+        .accessibilityLabel(rateText(speed: sky.clock.speed))
+        .accessibilityHint("Choose a preset speed")
+    }
+
+    /// Log scale, -3 to 4, as the web's slider: every part of its length speeds time up by the same ratio. The
+    /// slider's value is the speed itself, log10 of days a second, clamped to its ends for a pace outside them.
+    private var slider: some View {
+        Slider(value: Binding(get: { min(Clock.speedRange.upperBound, max(Clock.speedRange.lowerBound, sky.clock.speed)) },
+                              set: { sky.setSpeed($0, at: Date.timeIntervalSinceReferenceDate) }),
+               in: Clock.speedRange, step: 0.01) {
+            Text("Speed of time")
+        } minimumValueLabel: {
+            Image(systemName: "tortoise.fill").foregroundStyle(Theme.dim)
+        } maximumValueLabel: {
+            Image(systemName: "hare.fill").foregroundStyle(Theme.dim)
+        }
+        .tint(Theme.pink)
+        .accessibilityValue(rateText(speed: sky.clock.speed))
     }
 }
 
