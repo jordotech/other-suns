@@ -1,13 +1,15 @@
 import OrreryKit
 import SwiftUI
 
-/// The Preferences sheet, from the gear in the menu bar: the web app's sky options. Each setting is an @AppStorage
-/// key, so it persists on the device and applies at once, with no restart. SkyView reads the same keys and hands
-/// them to Sky for every snapshot. Realism (#20) joins this sheet rather than opening a second one.
+/// The Preferences sheet, from the gear in the menu bar: the web app's sky options and Realism (#20). Each setting is
+/// an @AppStorage key, so it persists on the device and applies at once, with no restart. SkyView reads the same keys
+/// and hands them on for every frame.
 struct PreferencesSheet: View {
     let sky: Sky
     @AppStorage("show") private var show = StarsToShow.all
     @AppStorage("tint") private var tint = false
+    /// Realism: true apparent magnitudes with no floor. Off by default, so the sky stays readable.
+    @AppStorage("realism") private var realism = false
 
     var body: some View {
         NavigationStack {
@@ -27,6 +29,16 @@ struct PreferencesSheet: View {
                         .tint(Theme.pink)
                         .listRowBackground(Color.clear)
                     if tint { legend }
+                }
+                .foregroundStyle(Theme.ink)
+                Section {
+                    Toggle("Realism", isOn: $realism)
+                        .tint(Theme.pink)
+                        .listRowBackground(Color.clear)
+                    Text("Stars at their true brightness and size: most are very dim from home, and a star is a point until you are close enough to see its real disk. Off, brightness still comes from the real data, through a gentler curve so nothing vanishes.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.dim)
+                        .listRowBackground(Color.clear)
                 }
                 .foregroundStyle(Theme.ink)
             }
