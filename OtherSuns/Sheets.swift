@@ -148,11 +148,14 @@ struct SavedSheet: View {
         }
     }
 
-    /// How far it is, and for a planet, which star it circles.
+    /// How far it is from you and from home, and for a planet, which star it circles (it measures from that star).
+    /// Worked out as the sheet opens; you cannot move with it open, so it needs no live count.
     private func detail(_ save: SavedLocation) -> String {
         guard let star = sky.galaxy.star(save.star) else { return "" }
-        if case .planet = save.view { return "\(star.name) · \(Facts.away(star))" }
-        return Facts.away(star)
+        let prefix = if case .planet = save.view { "\(star.name) · " } else { "" }
+        guard let place = sky.galaxy.place(of: save.star, .real) else { return prefix + "Distance not measured" }
+        return prefix + savedDistanceText(place: place, you: sky.you(at: Date.timeIntervalSinceReferenceDate),
+                                          home: sky.homePlace)
     }
 
     /// Both buttons stay in sight, so neither hides behind a swipe. Borderless, so a tap on the row presses neither.

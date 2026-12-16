@@ -92,6 +92,14 @@ public func starColor(teff: Double?) -> UInt32 {
     return k < 5000 ? 0xFF2E93 : k < 5600 ? 0xFF93C6 : k < 6200 ? 0xC4B5FD : k < 8000 ? 0x19E3D0 : 0x8B5CF6
 }
 
+/// Which stars the galaxy shows, as the web app's Stars to show (`O.shows` in orbit.js), with its values, so the
+/// persisted choice reads the same. "No known planets" is an empty planet list, which includes the Yale catalog stars.
+public enum StarsToShow: String, CaseIterable, Sendable {
+    case all, planets, bare
+
+    public func shows(_ star: Star) -> Bool { self == .all || (self == .planets) == !star.planets.isEmpty }
+}
+
 /// Hot planets pink, temperate or unknown turquoise, cold purple.
 public func planetColor(temp: Double?) -> UInt32 {
     guard let temp, temp != 0 else { return 0x19E3D0 }

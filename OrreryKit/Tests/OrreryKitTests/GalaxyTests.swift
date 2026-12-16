@@ -14,8 +14,8 @@ func overview(_ scale: Scale) -> Camera { Camera(yaw: 0.6, pitch: 0.35, dist: 70
 func circling(_ scale: Scale) -> Camera {
     Camera(yaw: 0.6, pitch: 0.35, dist: scale.arrival(at: host)!, target: host.place(scale)!, scale: scale)
 }
-func snap(_ place: Place, arrived: Double = 1) -> Snapshot {
-    Snapshot(place: place, arrived: arrived, jd: 2461389.123, tilt: 0, zoom: 1)
+func snap(_ place: Place, arrived: Double = 1, show: StarsToShow = .all, destination: Star.ID? = nil) -> Snapshot {
+    Snapshot(place: place, arrived: arrived, jd: 2461389.123, tilt: 0, zoom: 1, show: show, destination: destination)
 }
 func screen(_ star: Star, _ camera: Camera) -> SIMD2<Double> {
     let p = camera.project(star.place(camera.scale)!, width: phone.width, height: phone.height)!

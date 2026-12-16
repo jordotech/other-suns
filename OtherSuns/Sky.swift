@@ -8,7 +8,7 @@ import OrreryKit
 @MainActor @Observable
 final class Sky {
     enum Sheet: String, Identifiable {
-        case facts, search, about, saved
+        case facts, search, about, saved, preferences
         var id: Self { self }
     }
 
@@ -48,8 +48,13 @@ final class Sky {
     private(set) var place: Place {
         didSet { if case .roam = place {} else { trip = .idle; facing = nil } } // a trip is free roam's alone
     }
-    /// Search, About or the saved locations, over whatever else is showing.
+    /// Search, About, the saved locations or Preferences, over whatever else is showing.
     var overlay: Sheet?
+    /// Home, for the saved list's distances and the way back. The Sun for now; override home (#12) changes this one value.
+    static let home: Star.ID = "Sun"
+    /// The sky options from Preferences, kept on the device by SkyView and read into every snapshot.
+    var show = StarsToShow.all
+    var tint = false
     private(set) var favorites: Favorites
     private(set) var clock: Clock
     var reduceMotion = false
@@ -92,7 +97,21 @@ final class Sky {
 
     func snapshot(at t: TimeInterval) -> Snapshot {
         Snapshot(place: place(at: t), arrived: flight.map { max(0, (progress($0, t) - 0.6) / 0.4) } ?? 1,
-                 jd: clock.jd(at: t), tilt: tilt, zoom: zoom)
+                 jd: clock.jd(at: t), tilt: tilt, zoom: zoom, show: show, tint: tint,
+                 destination: trip.destination?.saved.star)
+    }
+
+    /// Where home is in the galaxy at true scale.
+    var homePlace: SIMD3<Double> { galaxy.place(of: Self.home, .real) ?? .zero }
+
+    /// Where you are in the galaxy at true scale, for the saved list: the eye in free roam and in the locked view, and
+    /// inside a system, or at compressed scale where the eye's place is squeezed, the star you are looking at.
+    func you(at t: TimeInterval) -> SIMD3<Double> {
+        switch snapshot(at: t).place {
+        case .roam(let pose): pose.position
+        case .locked(let id, let camera): camera.scale == .real ? camera.pose.position : galaxy.place(of: id, .real) ?? homePlace
+        case .system(let id, _, _): galaxy.place(of: id, .real) ?? homePlace
+        }
     }
 
     /// The trip as it stands at time t, without settling it: during a halt its speed is the slowing speed, so the

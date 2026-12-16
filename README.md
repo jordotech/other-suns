@@ -43,7 +43,7 @@ The app starts in free roam, outside the star cloud and looking at the Sun. Free
 - Spread two fingers to move the way you face, and pinch to move back. Each step is a share of the distance to the nearest star, so you slow down beside a star and speed up in the empty space between them.
 - Tap a star or the Sun's ring to fly there, or choose a star in Search. The view then locks on that star: a banner says which star you are viewing, the view circles it, pinching zooms, and the ruler, zoom slider and scale switch appear. Tap the star again to open its system.
 - Tap **Roam**, the pink outlined button beside the banner, to float free again from exactly where you are. Back from a system returns to the locked view of its star.
-- The bar at the foot of the screen holds **Saved locations** (the heart), **Home**, and in free roam **Navigate**. Home flies to the Sun and locks the view on it, from wherever you are.
+- The bar at the foot of the screen holds **Saved locations** (the heart), **Home**, **Preferences** (the gear), and in free roam **Navigate**. Home flies to the Sun and locks the view on it, from wherever you are. Preferences holds the web app's sky options: **Stars to show** (all stars, with planets, or no known planets) and **Color by planets** (turquoise for stars with planets, purple for none known, with a legend). They apply to the galaxy and to free roam, and are kept on the device. The Sun, a trip's destination, and the star you are viewing always show, whatever the filter says.
 
 ### Travel
 
@@ -51,14 +51,14 @@ Pinching walks. The speed lever is the train.
 
 - In free roam, the Navigate panel is open above the bottom bar. The **Navigate** button hides it, and it opens again each time you come back to free roam.
 - The **speed lever** runs from -40 light years a second at the left, through a dead zone at the center zero marker for stopped, to +40 at the right. Just outside the dead zone it is 1 AU a second. It is logarithmic each way, so each part of its length speeds up by the same ratio. The speed is written above it, as in "3 light years per second" or "3 light years per second, backwards". With no destination, pushing the lever forward moves you the way you face, and pulling it below center backs you up, away from where you face. You can still look around while moving either way.
-- **Where to?** lists your saved locations, with how far each is from here. Choose one and the view turns to face it. Push the lever forward and the trip starts. The panel shows how far there is still to go. You can still look around, and pinch to walk, while you travel. The trip keeps heading for the destination. Pulling the lever below center cancels the destination and backs you up instead.
+- **Where to?** lists your saved locations, with how far each is from here. Choose one and the view turns to face it. Push the lever forward and the trip starts. The panel shows how far there is still to go, with enough decimals that the number visibly counts down at any speed. You can still look around, and pinch to walk, while you travel. The trip keeps heading for the destination. Pulling the lever below center cancels the destination and backs you up instead.
 - **Stop here** shows above the bottom bar whenever you are moving, with or without a destination, and with the panel open or closed. It halts in half a second while the lever slides back to center zero. On a trip, **Resume trip** then turns you back toward the destination at the speed you had, and **Cancel trip** leaves you floating where you are. Moving the lever after stopping also cancels the trip. With no destination there is nothing to resume: you just stop, and can push the lever either way.
 - Near the destination the trip slows down, so it never overshoots. It ends where the view you saved is, then turns to that view in the locked view, with the "Viewing" banner and Roam. A saved planet opens its system.
 
 ### Save a place
 
 - A heart floats beside the star the view is locked on once you are close to it, where a tap on the star opens it, and beside the planet you pick in a system. From farther away there is no heart: fly in to save a star. Tap the heart to save that place with the view you have of it. The heart fills in. Tap it again to forget the place.
-- Tap the heart in the bottom bar to open **Saved locations**. The list shows each place, newest first, with how far away it is. **Fly to** flies there and ends on the view you saved. A saved planet opens its system with the planet picked. **Remove** forgets the place.
+- Tap the heart in the bottom bar to open **Saved locations**. The list shows each place, newest first, with how far it is from you and from home, as in "950 light years from you · 1,200 light years from home"; the Sun's row says "Home". A saved planet measures from its star. **Fly to** flies there and ends on the view you saved. A saved planet opens its system with the planet picked. **Remove** forgets the place.
 - Saved places stay on this device, in a file in the app's Application Support folder. There is no account and nothing is sent anywhere.
 
 ### Open on a given view
@@ -76,7 +76,7 @@ Launch arguments skip the taps, so a screenshot can show any state:
 | `-pose -10,0,0,0,0` | Free roam with the eye at x, y, z parsecs from the Sun, facing yaw and pitch degrees. |
 | `-debug` | The eye's place and facing under the buttons, written as `-pose` takes them. |
 | `-lever 0.5` | Free roam with the speed lever at that position, from -1, full backwards, through 0 at the center, to 1, full forward. `-lever -0.5` backs you up. |
-| `-sheet search`, `-sheet about`, `-sheet saved` | That sheet over the sky. |
+| `-sheet search`, `-sheet about`, `-sheet saved`, `-sheet preferences` | That sheet over the sky. |
 | `-forget` | Saved places kept in memory only: none at launch, and none left behind. The UI tests use it. |
 | `-bench 8` | Prints frame times after 8 seconds while the view turns. |
 
@@ -107,13 +107,14 @@ To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then cir
 ### Where things are
 
 - `OrreryKit/Sources/OrreryKit/Catalog.swift` loads the stars and planets.
-- `OrreryKit/Sources/OrreryKit/Scale.swift` holds every rule that differs between true and compressed scale: where a flight ends, the zoom range and the ruler's words.
+- `OrreryKit/Sources/OrreryKit/Scale.swift` holds every rule that differs between true and compressed scale: where a flight ends, the zoom range and the ruler's words. It also writes the saved list's distances and the trip countdown.
 - `OrreryKit/Sources/OrreryKit/Orbit.swift` holds the Kepler orbits, the flight easing and the system warp.
 - `OrreryKit/Sources/OrreryKit/Camera.swift` holds the free roam eye (`Pose`) and the locked view's camera, which circles a star.
 - `OrreryKit/Sources/OrreryKit/Galaxy.swift` holds the three places a viewer can be (`Place`: free roam, locked on a star, or inside a system). It lays out a frame, decides what a tap means, and walks the free roam eye.
 - `OrreryKit/Sources/OrreryKit/Trip.swift` holds the speed lever (`Lever`) and a trip (`Trip`): traveling, halting, stopped or arrived, and where the eye is any time later.
 - `OrreryKit/Sources/OrreryKit/SavedLocation.swift` holds a saved place (`SavedLocation`: the object and the view of it) and the store that keeps them on the device (`Favorites`).
-- `OrreryKit/Sources/OrreryKit/Facts.swift` writes the plain sentences in the bottom sheet and the saved list.
+- `OrreryKit/Sources/OrreryKit/Facts.swift` writes the plain sentences in the bottom sheet.
+- `OtherSuns/Preferences.swift` is the Preferences sheet behind the gear: the sky options, kept on the device.
 - `OtherSuns/Sky.swift` is the one view model. It owns the place, the trip, the clock, the saved places and the sheets.
 - `OtherSuns/Heart.swift` draws the heart beside the picked star or planet.
 - `OtherSuns/Renderer.swift` draws a frame into a SwiftUI `Canvas`.

@@ -43,9 +43,16 @@ public struct Snapshot: Sendable {
     public let jd: Double
     /// The system view's tilt in radians and zoom factor.
     public let tilt, zoom: Double
+    /// The sky options from Preferences: which stars show, and whether they are coloured by planets.
+    public let show: StarsToShow
+    public let tint: Bool
+    /// The star a trip is heading for, which shows even when the filter would hide it.
+    public let destination: Star.ID?
 
-    public init(place: Place, arrived: Double, jd: Double, tilt: Double, zoom: Double) {
+    public init(place: Place, arrived: Double, jd: Double, tilt: Double, zoom: Double,
+                show: StarsToShow = .all, tint: Bool = false, destination: Star.ID? = nil) {
         self.place = place; self.arrived = arrived; self.jd = jd; self.tilt = tilt; self.zoom = zoom
+        self.show = show; self.tint = tint; self.destination = destination
     }
 }
 
@@ -120,11 +127,23 @@ public struct Galaxy: Sendable {
         camera.scale.arrival(at: star).map { camera.dist <= 3 * $0 } ?? true
     }
 
-    /// Calls `body` with each star's index and screen position (x, y, depth) that lands on or near the screen.
-    public func forEachDot(_ place: Place, _ vp: Viewport, skipping skip: Int?, _ body: (Int, SIMD3<Double>) -> Void) {
-        guard let eye = place.eye else { return }
-        for (i, at) in places(place.scale).enumerated() where i != skip {
-            guard let at, let p = eye.pose.project(at, width: vp.width, height: vp.height, near: eye.near),
+    /// Whether a star is drawn and can be tapped under the sky options: the filter, except the Sun always shows, so
+    /// home cannot be lost, and neither a trip's destination nor the star being viewed is hidden under the viewer.
+    func shown(_ star: Star, _ snap: Snapshot) -> Bool {
+        if star.id == "Sun" || star.id == snap.destination { return true }
+        switch snap.place {
+        case .locked(let id, _), .system(let id, _, _): if star.id == id { return true }
+        case .roam: break
+        }
+        return snap.show.shows(star)
+    }
+
+    /// Calls `body` with each shown star's index and screen position (x, y, depth) that lands on or near the screen.
+    public func forEachDot(_ snap: Snapshot, _ vp: Viewport, skipping skip: Int?, _ body: (Int, SIMD3<Double>) -> Void) {
+        guard let eye = snap.place.eye else { return }
+        for (i, at) in places(snap.place.scale).enumerated() where i != skip {
+            guard let at, shown(catalog.stars[i], snap),
+                  let p = eye.pose.project(at, width: vp.width, height: vp.height, near: eye.near),
                   p.x > -20, p.x < vp.width + 20, p.y > -20, p.y < vp.height + 20 else { continue }
             body(i, p)
         }
@@ -158,7 +177,7 @@ public struct Galaxy: Sendable {
         let cutoff = maxDepth * (1 + pow(vp.width / 2 / focal, 2) + pow(vp.height / 2 / focal, 2)).squareRoot()
         var found: [(depth: Double, star: Star, center: SIMD2<Double>, radius: Double, alpha: Double)] = []
         for (i, at) in real.enumerated() {
-            guard let at, let reach = reaches[i] else { continue }
+            guard let at, let reach = reaches[i], shown(catalog.stars[i], snap) else { continue }
             let off = at - pose.position
             if (off * off).sum() > cutoff * cutoff { continue }
             guard let p = pose.project(at, width: vp.width, height: vp.height, near: Pose.near),
@@ -237,7 +256,7 @@ public struct Galaxy: Sendable {
         // Enlarged orbits cover the stars behind them, which are dimmed and cannot be tapped.
         let cover = layout.flatMap { $0.alpha > 0 && snap.place.scale == .compressed ? $0 : nil }
         var best: (index: Int, distance: Double)?
-        forEachDot(snap.place, vp, skipping: circled.flatMap { index[$0] }) { i, p in
+        forEachDot(snap, vp, skipping: circled.flatMap { index[$0] }) { i, p in
             let at = SIMD2(p.x, p.y), d = ((at - point) * (at - point)).sum().squareRoot()
             if let cover, ((at - cover.center) * (at - cover.center)).sum().squareRoot() <= cover.radius { return }
             if d < best?.distance ?? reach { best = (i, d) }

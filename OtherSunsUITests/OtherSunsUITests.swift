@@ -171,12 +171,39 @@ final class OtherSunsUITests: XCTestCase {
     func testTheMenuBarIsThereInFreeRoamAndHomeFliesToTheSun() {
         let app = launch("-forget", "-pose", "0,0,-20,0,0")
         XCTAssertTrue(app.buttons["Saved locations"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Menu"].exists) // the hamburger went with its only item
+        XCTAssertFalse(app.buttons["Menu"].exists) // no hamburger; the gear is where it was headed
+        XCTAssertTrue(app.buttons["Preferences"].exists) // the gear, between Home and Navigate
         XCTAssertTrue(lever(app).exists) // Navigate is open on entering free roam
         XCTAssertFalse(heart(app).exists) // nothing is picked in free roam
         app.buttons["Home"].tap()
         XCTAssertTrue(app.staticTexts["viewing"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing Sun")
+    }
+
+    func testTheGearOpensPreferencesWithTheSkyOptions() {
+        let app = launch("-forget")
+        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
+        app.buttons["Preferences"].tap()
+        XCTAssertTrue(app.navigationBars["Preferences"].waitForExistence(timeout: 5))
+        // The choice persists on the device, so note what was chosen and put it back.
+        let options = ["All stars", "With planets", "No known planets"]
+        let was = options.first { app.buttons[$0].isSelected } ?? "All stars"
+        app.buttons["With planets"].tap()
+        XCTAssertTrue(app.buttons["With planets"].isSelected)
+        app.buttons[was].tap()
+        XCTAssertTrue(app.buttons[was].isSelected)
+        let tint = app.switches["Color by planets"]
+        let tintWas = tint.value as? String
+        tint.tap()
+        if tintWas == "1" {
+            XCTAssertTrue(app.staticTexts["has planets"].waitForNonExistence(timeout: 5)) // legend follows the switch
+            tint.tap()
+        }
+        XCTAssertTrue(app.staticTexts["has planets"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["none known"].exists)
+        tint.tap() // leave it as it was found
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
     }
 
     func testTheHeartBesideTheLockedStarStartsEmptyAndATapFillsIt() {
@@ -208,7 +235,9 @@ final class OtherSunsUITests: XCTestCase {
         sleep(UInt32(flight))
         heart(app).tap()
         openSaved(app)
-        XCTAssertTrue(app.staticTexts["41 light years away"].waitForExistence(timeout: 5))
+        // From you (circling it, so AU) and from home, 41 light years.
+        let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'from you · 41 light years from home'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), row.label)
         XCTAssertTrue(app.staticTexts["TRAPPIST-1"].exists)
         XCTAssertTrue(app.buttons["Fly to TRAPPIST-1"].exists)
         app.buttons["Remove TRAPPIST-1"].tap()
@@ -247,7 +276,8 @@ final class OtherSunsUITests: XCTestCase {
         app.buttons["Roam"].tap()
         XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
         openSaved(app)
-        XCTAssertTrue(app.staticTexts["TRAPPIST-1 · 41 light years away"].waitForExistence(timeout: 5))
+        let row = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'TRAPPIST-1 · ' AND label CONTAINS '41 light years from home'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), row.label)
         app.buttons["Fly to TRAPPIST-1 e"].tap()
         let facts = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A year there lasts 6.1 days'")).firstMatch
         XCTAssertTrue(facts.waitForExistence(timeout: 5))
