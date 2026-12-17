@@ -156,6 +156,15 @@ This research has made use of the NASA Exoplanet Archive, which is operated by t
 python3 -I tools/build-stars.py BSC5P-JSON-XYZ/catalogs Orrery/stars.csv
 ```
 
+## Constellations
+
+Both CSVs end in a `con` column, the IAU constellation of each star, and `Orrery/constellations.json` holds the 88 constellations with a name, a colour that no neighbour shares, and their boundaries as J2000 right ascension and declination in degrees. Serpens is one entry with two rings, Caput and Cauda. The rings run counter-clockwise as seen on the sky and do not repeat their first point; Ursa Minor's and Octans's ring circles a pole. Both come from the IAU boundaries in [`tools/iau-boundaries`](tools/iau-boundaries/README.md). Run this after refreshing either CSV, then its check:
+
+```sh
+python3 -I tools/build-constellations.py
+python3 -I tools/test-constellations.py
+```
+
 ## License
 
 The code is under the [MIT License](LICENSE). The planet data comes from the NASA Exoplanet Archive and is not covered by it.

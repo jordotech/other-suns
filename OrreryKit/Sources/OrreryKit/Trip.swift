@@ -32,6 +32,30 @@ public enum Lever {
         let position = min(1, deadZone + (1 - deadZone) * log(side / slowest) / log(fastest / slowest))
         return speed < 0 ? -position : position
     }
+
+    /// The notches forward: a power of ten of AU a second up to 10,000 AU, then 1 and 10 light years, and the end.
+    public static let notches = [1.0, 10, 100, 1000, 10000].map { $0 * slowest } + [Scale.lightYear, 10 * Scale.lightYear, fastest]
+    /// Every notch, fastest backwards through stopped to fastest forwards.
+    public static let ladder = notches.reversed().map { -$0 } + [0] + notches
+
+    /// The arrows: the first notch past `speed` the way they point, held at the ends. Compared by lever position, so a
+    /// notch that came back from the slider with rounding still counts as that notch.
+    public static func notch(after speed: Double, forward: Bool) -> Double {
+        let at = position(of: speed), tie = 1e-9
+        return forward ? ladder.first { position(of: $0) > at + tie } ?? fastest
+            : ladder.last { position(of: $0) < at - tie } ?? -fastest
+    }
+
+    /// The notch nearest a lever position, for a tap on the scale.
+    public static func notch(nearest at: Double) -> Double {
+        ladder.min { abs(position(of: $0) - at) < abs(position(of: $1) - at) }!
+    }
+
+    /// The name written under a notch: only 1 AU and 1 light year, which a phone's lever has room to keep apart even at
+    /// the largest text sizes. A third, at 100 AU, ran into "1 AU" at the default size.
+    public static func label(of notch: Double) -> String? {
+        notch == slowest ? "1 AU" : notch == Scale.lightYear ? "1 ly" : nil
+    }
 }
 
 /// A speed in words, as the ruler writes lengths: "3 light years per second", "3 light years per second, backwards",

@@ -11,6 +11,8 @@ struct PreferencesSheet: View {
     /// Realism (#20): real star brightness and size at true scale. Off by default, which keeps the classic dots.
     /// SkyView reads the same key and hands it to the renderer every frame.
     @AppStorage("realism") private var realism = false
+    /// The cross at the middle of free roam, for pointing at a star to name it and travel to it. SkyView reads it.
+    @AppStorage("cross") private var cross = true
 
     var body: some View {
         NavigationStack {
@@ -37,6 +39,16 @@ struct PreferencesSheet: View {
                         .tint(Theme.pink)
                         .listRowBackground(Color.clear)
                     Text("Real star brightness and size: most stars are very dim from home, and brighten as you fly close. Off keeps the classic dots.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.dim)
+                        .listRowBackground(Color.clear)
+                }
+                .foregroundStyle(Theme.ink)
+                Section {
+                    Toggle("Center cross", isOn: $cross)
+                        .tint(Theme.pink)
+                        .listRowBackground(Color.clear)
+                    Text("A small cross at the middle of free roam, to point at a star. The star it points at is named either way.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.dim)
                         .listRowBackground(Color.clear)
