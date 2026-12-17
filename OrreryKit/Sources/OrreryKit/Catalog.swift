@@ -36,6 +36,8 @@ public struct Star: Sendable, Identifiable {
     /// Apparent visual magnitude from the Sun, where the catalog gives one (the bright stars; not the
     /// planet hosts, and not the Sun, whose size and temperature say it all).
     public let vmag: Double?
+    /// IAU constellation code (for example "UMa") from the catalogs' `con` column; nil for the Sun.
+    public let constellation: String?
     /// Absolute magnitude: how bright the star is, as its apparent magnitude from 10 parsecs. Worked out
     /// once here, at load, so a frame never recomputes it. From the visual magnitude and distance where
     /// both are known (M = V - 5 log10(d/10)), else from radius and temperature through the luminosity
@@ -50,9 +52,10 @@ public struct Star: Sendable, Identifiable {
     public var id: String { name }
 
     public init(name: String, distance: Double?, ra: Double?, dec: Double?, teff: Double?, radius: Double?, mass: Double?,
-                spectral: String?, vmag: Double? = nil, planets: [Planet]) {
+                spectral: String?, vmag: Double? = nil, constellation: String? = nil, planets: [Planet]) {
         self.name = name; self.distance = distance; self.ra = ra; self.dec = dec; self.teff = teff
-        self.radius = radius; self.mass = mass; self.spectral = spectral; self.vmag = vmag; self.planets = planets
+        self.radius = radius; self.mass = mass; self.spectral = spectral; self.vmag = vmag
+        self.constellation = constellation; self.planets = planets
         if let vmag, let distance, distance > 0 {
             absoluteMagnitude = vmag - 5 * log10(distance / 10)
         } else if let radius, radius > 0, let teff, teff > 0 {
@@ -169,7 +172,8 @@ public struct Catalog: Sendable {
             if let alias, let r = name.range(of: host) { name.replaceSubrange(r, with: alias) }
             let i = index[host] ?? {
                 stars.append(Star(name: alias ?? host, distance: number("sy_dist"), ra: number("ra"), dec: number("dec"),
-                                  teff: number("st_teff"), radius: number("st_rad"), mass: number("st_mass"), spectral: nil, planets: []))
+                                  teff: number("st_teff"), radius: number("st_rad"), mass: number("st_mass"), spectral: nil,
+                                  constellation: text("con").isEmpty ? nil : text("con"), planets: []))
                 index[host] = stars.count - 1
                 return stars.count - 1
             }()
@@ -203,7 +207,7 @@ public struct Catalog: Sendable {
             return Star(name: f[0], distance: Double(f[3]), ra: ra, dec: dec,
                         teff: spectral.first { classTemp[$0] != nil }.flatMap { classTemp[$0] } ?? 5500,
                         radius: nil, mass: nil, spectral: spectral,
-                        vmag: f.count > 5 ? Double(f[5]) : nil, planets: [])
+                        vmag: f.count > 5 ? Double(f[5]) : nil, constellation: f.count > 6 ? f[6] : nil, planets: [])
         }
     }
 

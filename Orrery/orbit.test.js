@@ -239,3 +239,18 @@ test('flying close past a star fades its orbits in, then out as the camera goes 
   assert.ok(Math.abs(O.flyby(0.4, 0.35) - 0.5) < 1e-9);
   assert.equal(O.flyby(2, 0.1), 0); // alongside or behind the camera
 });
+
+test('the trailing constellation column leaves both catalogs parsing as before', () => {
+  const read = name => fs.readFileSync(__dirname + '/' + name, 'utf8');
+  const codes = new Set(JSON.parse(read('constellations.json')).map(c => c.code));
+  assert.equal(codes.size, 88);
+  for (const name of ['planets.csv', 'stars.csv']) {
+    const [head, ...lines] = read(name).trim().split('\n');
+    assert.ok(head.endsWith(',con'));
+    assert.deepEqual(lines.filter(line => !codes.has(line.slice(line.lastIndexOf(',') + 1))), []);
+  }
+  const proxima = O.load(read('planets.csv')).find(s => s.name === 'Proxima Cen');
+  assert.equal(proxima.planets.at(-1).method, 'Radial Velocity');
+  const sirius = O.otherStars([], read('stars.csv')).find(s => s.name === 'Sirius');
+  assert.deepEqual([sirius.distance, sirius.spectral], [2.64, 'A0mA1Va']);
+});
