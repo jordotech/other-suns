@@ -130,6 +130,14 @@ curl -fsS -o Orrery/planets.csv "https://exoplanetarchive.ipac.caltech.edu/TAP/s
 
 The archive has no entry for the Sun, so `orbit.js` holds the eight Solar System planets, from NASA JPL's approximate orbital elements.
 
+`Orrery/moons.csv` holds the Solar System's 460 known moons — mean orbital elements, radius where JPL lists one, discoverer and year — built from JPL Solar System Dynamics' satellite tables (see [docs/moon-data-sources.md](docs/moon-data-sources.md)). To refresh it:
+
+```sh
+python3 -I tools/build-moons.py Orrery/moons.csv
+```
+
+NASA/JPL Solar System Dynamics. Data retrieved on 2026-12-17. Planetary Satellite Mean Elements, Planetary Satellite Physical Parameters, and Planetary Satellite Discovery Circumstances. https://ssd.jpl.nasa.gov — public domain; columns selected and joined, as noted in the file header. Mean elements describe an orbit's shape and orientation, not an ephemeris. There are no confirmed exomoons, so these are all the known moons there are.
+
 The composite table mixes values from different studies, some of them calculated, so do not cite them as research figures.
 
 This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.

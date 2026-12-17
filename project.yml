@@ -28,6 +28,8 @@ targets:
         buildPhase: resources
       - path: Orrery/constellations.json
         buildPhase: resources
+      - path: Orrery/moons.csv
+        buildPhase: resources
     dependencies:
       - package: OrreryKit
     scheme:
