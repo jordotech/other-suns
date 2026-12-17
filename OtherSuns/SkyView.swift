@@ -461,26 +461,33 @@ private struct LockedBanner: View {
 private struct NavigatePanel: View {
     let sky: Sky
     @Binding var navigating: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let saves = sky.favorites.found(in: sky.galaxy)
-        VStack(alignment: .leading, spacing: 10) {
-            Group {
+        VStack(alignment: .leading, spacing: 8) {
+            // Stop here, Resume and Cancel take the trailing end of the destination row, which is 44 points tall
+            // whatever it holds, so they cost the panel no height of their own and the panel never changes height as
+            // a trip starts or stops. At accessibility text sizes the row has no room, so they go below it.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 if saves.isEmpty {
                     Text("Save a star with the heart to travel to it.").font(.footnote).foregroundStyle(Theme.dim)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
                 } else {
                     destination(saves)
                 }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                TripBar(sky: sky, navigating: $navigating, short: true).layoutPriority(1) // the destination's name gives way first
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             readout
             lever
-            TripBar(sky: sky, navigating: $navigating)
         }
         .font(.subheadline)
         .foregroundStyle(Theme.ink)
-        .padding(14)
+        .padding(12)
         .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("navigate-panel")
@@ -598,20 +605,26 @@ private struct NavigatePanel: View {
             let speed = sky.trip(at: timeline.date.timeIntervalSinceReferenceDate).speed
             Text("\(Text(speedText(speed)).font(.headline))\(left > 0 ? Text(" · \(countdownText(parsecs: left * Scale.parsecs, speed: speed * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))")
                 .monospacedDigit() // the countdown's digits hold their width as it counts
-                .lineLimit(2, reservesSpace: true) // on a phone the countdown wraps; held open, the panel keeps its height
+                // On a phone the countdown wraps; held open, the panel keeps its height. Without a destination there is
+                // no countdown, so one line, unless accessibility text sizes wrap the speed alone.
+                .lineLimit(sky.trip.destination == nil && !typeSize.isAccessibilitySize ? 1 : 2, reservesSpace: true)
                 .accessibilityIdentifier("trip")
         }
     }
 }
 
 /// Stop here whenever the eye is moving, with or without a destination; once stopped on a trip, Resume trip and
-/// Cancel trip. At the foot of the Navigate panel, and above the menu bar while the panel is closed, so a trip can
-/// still be stopped in one tap. An invisible copy of the tallest row always holds the bar's height, so it never
-/// changes as a trip starts or stops and nothing above it moves.
+/// Cancel trip. Beside the Navigate panel's destination, and above the menu bar while the panel is closed, so a trip
+/// can still be stopped in one tap. An invisible copy of the tallest row always holds the bar's height, so it never
+/// changes as a trip starts or stops and nothing above it moves; it holds no width, so the destination beside it keeps
+/// its room until a button shows.
 private struct TripBar: View {
     let sky: Sky
     /// Reopened on Cancel trip: cancelling is coming back to plain free roam, where the controls are there.
     @Binding var navigating: Bool
+    /// "Resume" and "Cancel" beside the panel's destination, which says what trip they mean; "Resume trip" and
+    /// "Cancel trip" alone above the menu bar. VoiceOver hears the long names either way.
+    var short = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -629,13 +642,16 @@ private struct TripBar: View {
         }
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
         ZStack(alignment: .topLeading) {
-            layout { pill("Resume trip", filled: true); pill("Cancel trip", filled: false) }.hidden().accessibilityHidden(true)
+            layout { pill("Resume trip", filled: true); pill("Cancel trip", filled: false) }
+                .fixedSize().frame(width: 0, alignment: .leading).hidden().accessibilityHidden(true)
             if moving {
                 button("Stop here", filled: true) { sky.stopHere(at: now()) }
             } else if stoppedOnTrip {
                 layout {
-                    button("Resume trip", filled: true) { sky.resume(at: now()) }
-                    button("Cancel trip", filled: false) { sky.cancelTrip(at: now()); navigating = true }
+                    button(short ? "Resume" : "Resume trip", filled: true) { sky.resume(at: now()) }
+                        .accessibilityLabel("Resume trip")
+                    button(short ? "Cancel" : "Cancel trip", filled: false) { sky.cancelTrip(at: now()); navigating = true }
+                        .accessibilityLabel("Cancel trip")
                 }
             }
         }
