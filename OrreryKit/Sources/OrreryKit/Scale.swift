@@ -68,6 +68,14 @@ public func savedDistanceText(place: SIMD3<Double>, you: SIMD3<Double>, home: SI
         + (fromHome == 0 ? "Home" : "\(singular(lengthText(parsecs: fromHome))) from home")
 }
 
+/// The tag under free roam's center cross: "Host · 1 planet · 3.3 light years away". The distance counts down as the
+/// trip countdown does at `speed` parsecs a second.
+public func starTagText(_ star: Star, parsecs: Double, speed: Double) -> String {
+    let n = star.planets.count
+    return "\(star.name) · \(n == 0 ? "No known planets" : "\(n) planet\(n == 1 ? "" : "s")") · "
+        + "\(countdownText(parsecs: parsecs, speed: speed)) away"
+}
+
 /// The trip countdown's distance, with enough decimals that the last digit shown moves within a second at `speed`
 /// parsecs a second: one unit in the last place is at most a second of travel. Light years above a tenth of one, AU
 /// below, as `lengthText`. The number is capped at about twelve characters, commas and point included, which the

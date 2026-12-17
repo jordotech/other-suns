@@ -16,6 +16,7 @@ struct SkyView: View {
     /// at once, and handed to Sky for the snapshots the renderer and the tap handler read.
     @AppStorage("show") private var show = StarsToShow.all
     @AppStorage("tint") private var tint = false
+    @AppStorage("cross") private var cross = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lastDrag = CGSize.zero
     @State private var moved = 0.0
@@ -45,6 +46,7 @@ struct SkyView: View {
                 .accessibilityValue(systemPlanetNames)
                 .accessibilityHint(hint)
                 // Under the buttons and bars, so they never take their taps.
+                if roaming { CenterCross(sky: sky, viewport: viewport, drawn: cross, realism: realism) }
                 if case .locked = sky.place { OpenButton(sky: sky, viewport: viewport) }
                 if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
                 VStack(alignment: .leading, spacing: 8) {
@@ -180,6 +182,55 @@ private struct OpenButton: View {
             }
         }
         .ignoresSafeArea()
+    }
+}
+
+/// Free roam's center cross, where the eye looks, and under it the one star `Galaxy.tagged` names: the star the cross
+/// points at, or else one within a light year, with its distance counting down as the eye nears it. The tag stays put
+/// under the cross, so nothing pops up or moves. With the cross off in Preferences, the tag still shows.
+private struct CenterCross: View {
+    let sky: Sky
+    let viewport: Viewport
+    let drawn: Bool
+    let realism: Bool
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let tag = sky.galaxy.tagged(sky.snapshot(at: t), realism: realism)
+            ZStack(alignment: .top) {
+                if drawn {
+                    // Four arms around an open middle about as wide as `Galaxy.aim`, so the star pointed at shows.
+                    Path { path in
+                        for (x, y) in [(1.0, 0.0), (-1, 0), (0, 1), (0, -1)] {
+                            path.move(to: CGPoint(x: 11 + x * 5, y: 11 + y * 5))
+                            path.addLine(to: CGPoint(x: 11 + x * 11, y: 11 + y * 11))
+                        }
+                    }
+                    .stroke(Theme.ink.opacity(0.6), lineWidth: 1.5)
+                    .frame(width: 22, height: 22)
+                    .position(x: viewport.width / 2, y: viewport.height / 2)
+                    .accessibilityHidden(true)
+                }
+                if let tag {
+                    Text(starTagText(tag.star, parsecs: tag.distance * Scale.parsecs, speed: abs(sky.trip(at: t).speed) * Scale.parsecs))
+                        .font(.caption.weight(.medium))
+                        .monospacedDigit() // the countdown's digits hold their width as it counts
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Theme.surface.opacity(0.85), in: Capsule())
+                        .frame(maxWidth: viewport.width - 32)
+                        .accessibilityIdentifier("star-tag")
+                        .padding(.top, viewport.height / 2 + 20) // its top just under the cross, whatever its size
+                }
+            }
+            .frame(width: viewport.width, height: viewport.height, alignment: .top)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 }
 
