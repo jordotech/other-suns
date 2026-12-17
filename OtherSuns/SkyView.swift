@@ -45,27 +45,38 @@ struct SkyView: View {
                 .accessibilityLabel("Star map")
                 .accessibilityValue(systemPlanetNames)
                 .accessibilityHint(hint)
-                // Under the buttons and bars, so they never take their taps.
-                if roaming { CenterCross(sky: sky, viewport: viewport, drawn: cross, realism: realism) }
-                if case .locked = sky.place { OpenButton(sky: sky, viewport: viewport) }
-                if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
-                VStack(alignment: .leading, spacing: 8) {
-                    Chrome(sky: sky)
-                    if Self.debug { PoseReadout(sky: sky) }
+                // The buttons and bars over the sky stop growing at xxxLarge text: larger, the panel, its lever and the
+                // round buttons outgrow a phone's screen and run into each other. The sky's own labels still grow.
+                Group {
+                    // Under the buttons and bars, so they never take their taps.
+                    if roaming { CenterCross(sky: sky, viewport: viewport, drawn: cross, realism: realism) }
+                    if case .locked = sky.place { OpenButton(sky: sky, viewport: viewport) }
+                    if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
+                    // The menu bar keeps to the foot of the sky: under the zoom bar, or riding just above the facts sheet
+                    // through its medium height (a little over half the screen), after which the large sheet covers it.
+                    // Navigate rides above the menu bar in free roam, as the zoom bar does in the locked view, and the
+                    // time bar does in a system, so the clock never scrolls away with the facts sheet (#31).
+                    // The menu bar is its own layer, pinned to the foot, and the bars get only the room above it. In one
+                    // stack, bars taller than the screen (Navigate in landscape at large text sizes) grew the stack past
+                    // its container and pushed the menu bar below the screen's edge. Now they scroll instead.
+                    let lift = sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0
+                    ViewThatFits(in: .vertical) {
+                        bars(viewport)
+                        ScrollView { bars(viewport) }.defaultScrollAnchor(.bottom)
+                    }
+                    .padding(.bottom, lift + MenuBar.height + 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    MenuBar(sky: sky, navigating: roaming ? $navigating : nil)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, lift)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    // Over the bars, so Search, About and Roam keep their taps when the bars fill the screen and scroll.
+                    VStack(alignment: .leading, spacing: 8) {
+                        Chrome(sky: sky)
+                        if Self.debug { PoseReadout(sky: sky) }
+                    }
                 }
-                // The menu bar keeps to the foot of the sky: under the zoom bar, or riding just above the facts sheet
-                // through its medium height (a little over half the screen), after which the large sheet covers it.
-                // Navigate rides above the menu bar in free roam, as the zoom bar does in the locked view, and the
-                // time bar does in a system, so the clock never scrolls away with the facts sheet (#31).
-                VStack(alignment: .leading, spacing: 8) {
-                    if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
-                    if navigating && roaming { NavigatePanel(sky: sky, navigating: $navigating) }
-                    if roaming && !navigating { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
-                    if case .system = sky.place { TimeBar(sky: sky).padding(.horizontal, 16) }
-                    MenuBar(sky: sky, navigating: roaming ? $navigating : nil).padding(.horizontal, 16)
-                }
-                .padding(.bottom, sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
         .background(Theme.void)
@@ -87,6 +98,16 @@ struct SkyView: View {
             case .saved: SavedSheet(sky: sky).presentationBackground(Theme.surface)
             case .preferences: PreferencesSheet(sky: sky).presentationBackground(Theme.surface)
             }
+        }
+    }
+
+    /// What rides above the menu bar: the zoom bar, Navigate or the trip bar, or the time bar.
+    private func bars(_ viewport: Viewport) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
+            if navigating && roaming { NavigatePanel(sky: sky, navigating: $navigating) }
+            if roaming && !navigating { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
+            if case .system = sky.place { TimeBar(sky: sky).padding(.horizontal, 16) }
         }
     }
 
@@ -272,6 +293,7 @@ private struct Chrome: View {
 
 /// The foot of the screen: Saved locations, the way home, Preferences behind the gear, and in free roam, Navigate.
 private struct MenuBar: View {
+    static let height = 44.0
     let sky: Sky
     /// Whether the Navigate panel is open; nil outside free roam, where there is no Navigate.
     let navigating: Binding<Bool>?
@@ -296,7 +318,7 @@ private struct MenuBar: View {
     }
 
     private func icon(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 52, height: 44).contentShape(Rectangle())
+        Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 52, height: Self.height).contentShape(Rectangle())
     }
 }
 
@@ -644,11 +666,12 @@ private struct PoseReadout: View {
         TimelineView(.animation) { timeline in
             let place = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate).place
             Text(place.eye.map { "-pose \($0.pose.argument)" } ?? "")
-                .font(.caption.monospaced())
+                .font(.system(size: 11, design: .monospaced)) // a fixed size: a debugging aid, not part of the HUD
                 .foregroundStyle(Theme.dim)
                 .accessibilityIdentifier("pose")
                 .padding(.horizontal, 16)
         }
+        .allowsHitTesting(false) // drawn over the bars, and only read
     }
 }
 
