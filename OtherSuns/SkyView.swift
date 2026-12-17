@@ -59,8 +59,8 @@ struct SkyView: View {
                 // time bar does in a system, so the clock never scrolls away with the facts sheet (#31).
                 VStack(alignment: .leading, spacing: 8) {
                     if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
-                    if navigating && roaming { NavigatePanel(sky: sky) }
-                    if roaming { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
+                    if navigating && roaming { NavigatePanel(sky: sky, navigating: $navigating) }
+                    if roaming && !navigating { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
                     if case .system = sky.place { TimeBar(sky: sky).padding(.horizontal, 16) }
                     MenuBar(sky: sky, navigating: roaming ? $navigating : nil).padding(.horizontal, 16)
                 }
@@ -227,7 +227,9 @@ private struct CenterCross: View {
                         .padding(.top, viewport.height / 2 + 20) // its top just under the cross, whatever its size
                 }
             }
-            .frame(width: viewport.width, height: viewport.height, alignment: .top)
+            // Flexible, not the viewport's size: a fixed full-screen height made the ZStack taller than the safe area
+            // and pushed the bottom bars below the screen's edge.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -436,6 +438,7 @@ private struct LockedBanner: View {
 /// its center zero. Choose a destination, push the lever forward, and the trip starts; pull it back to back up.
 private struct NavigatePanel: View {
     let sky: Sky
+    @Binding var navigating: Bool
 
     var body: some View {
         let saves = sky.favorites.found(in: sky.galaxy)
@@ -451,11 +454,14 @@ private struct NavigatePanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             readout
             lever
+            TripBar(sky: sky, navigating: $navigating)
         }
         .font(.subheadline)
         .foregroundStyle(Theme.ink)
         .padding(14)
         .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("navigate-panel")
         .frame(maxWidth: 460)
         .padding(.horizontal, 16)
     }
@@ -510,7 +516,7 @@ private struct NavigatePanel: View {
         .font(.caption2)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // larger, "1 AU" runs into "1 ly"; the readout above says it in full
         .foregroundStyle(Theme.dim)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .top) // a 44-point tap target for the notches
         .contentShape(Rectangle())
         .onGeometryChange(for: Double.self) { $0.size.width } action: { scaleWidth = $0 }
         .onTapGesture { at in set(Lever.position(of: Lever.notch(nearest: (at.x - Self.thumbInset) / track * 2 - 1))) }
@@ -576,7 +582,9 @@ private struct NavigatePanel: View {
 }
 
 /// Stop here whenever the eye is moving, with or without a destination; once stopped on a trip, Resume trip and
-/// Cancel trip. Outside the Navigate panel, so a trip can be stopped in one tap with the panel closed.
+/// Cancel trip. At the foot of the Navigate panel, and above the menu bar while the panel is closed, so a trip can
+/// still be stopped in one tap. An invisible copy of the tallest row always holds the bar's height, so it never
+/// changes as a trip starts or stops and nothing above it moves.
 private struct TripBar: View {
     let sky: Sky
     /// Reopened on Cancel trip: cancelling is coming back to plain free roam, where the controls are there.
@@ -596,23 +604,27 @@ private struct TripBar: View {
         case .halting(.some, _, _, _), .stopped(.some, _): true
         case .cruising, .traveling, .halting, .stopped, .arrived: false
         }
-        if moving {
-            button("Stop here", filled: true) { sky.stopHere(at: now()) }
-        } else if stoppedOnTrip {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
-            layout {
-                button("Resume trip", filled: true) { sky.resume(at: now()) }
-                button("Cancel trip", filled: false) { sky.cancelTrip(at: now()); navigating = true }
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+        ZStack(alignment: .topLeading) {
+            layout { pill("Resume trip", filled: true); pill("Cancel trip", filled: false) }.hidden().accessibilityHidden(true)
+            if moving {
+                button("Stop here", filled: true) { sky.stopHere(at: now()) }
+            } else if stoppedOnTrip {
+                layout {
+                    button("Resume trip", filled: true) { sky.resume(at: now()) }
+                    button("Cancel trip", filled: false) { sky.cancelTrip(at: now()); navigating = true }
+                }
             }
         }
     }
 
     /// Filled pink for the way on, as Fly to is; a quiet tint for the way out, as Remove is.
     private func button(_ title: String, filled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, 2).pill(filled ? Theme.pink : Theme.surface.opacity(0.85))
-        }
-        .foregroundStyle(filled ? Theme.void : Theme.ink)
+        Button(action: action) { pill(title, filled: filled) }.foregroundStyle(filled ? Theme.void : Theme.ink)
+    }
+
+    private func pill(_ title: String, filled: Bool) -> some View {
+        Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, 2).pill(filled ? Theme.pink : Theme.surface.opacity(0.85))
     }
 }
 

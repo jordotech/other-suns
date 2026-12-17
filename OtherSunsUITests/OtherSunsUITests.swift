@@ -423,6 +423,37 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(lever(app).waitForExistence(timeout: 5))
     }
 
+    /// The whole menu bar, Navigate included, sits on screen above the panel, on iPhone and iPad alike.
+    private func assertMenuBarOnScreen(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let navigate = app.buttons["Navigate"], window = app.windows.firstMatch.frame
+        XCTAssertTrue(navigate.isHittable, file: file, line: line)
+        XCTAssertLessThanOrEqual(navigate.frame.maxY, window.maxY, "\(navigate.frame) in \(window)", file: file, line: line)
+    }
+
+    func testTheMenuBarStaysOnScreenUnderTheNavigatePanel() {
+        let app = launch("-forget")
+        XCTAssertTrue(lever(app).waitForExistence(timeout: 5))
+        assertMenuBarOnScreen(app)
+    }
+
+    func testStopResumeAndCancelLiveInThePanelWithoutChangingItsHeight() {
+        let app = trappistChosen()
+        let panel = app.otherElements["navigate-panel"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        let idle = panel.frame
+        lever(app).adjust(toNormalizedSliderPosition: 0.75)
+        let stop = app.buttons["Stop here"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        XCTAssertEqual(panel.frame, idle) // nothing grows or moves as the trip starts
+        XCTAssertTrue(idle.contains(stop.frame), "\(stop.frame) outside \(idle)")
+        assertMenuBarOnScreen(app)
+        stop.tap()
+        XCTAssertTrue(app.buttons["Resume trip"].waitForExistence(timeout: 5))
+        XCTAssertEqual(panel.frame, idle)
+        XCTAssertTrue(idle.contains(app.buttons["Cancel trip"].frame))
+        assertMenuBarOnScreen(app)
+    }
+
     func testNavigateIsFreeRoamOnly() {
         let app = launch("-forget", "-focus", "Sun", "-dist", "70")
         XCTAssertTrue(app.buttons["Roam"].waitForExistence(timeout: 5))
@@ -529,6 +560,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertEqual(heart(app).value as? String, "saved")
         tapCentre(app) // it ends circling the star at the saved view, close enough to open it
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
 
     // MARK: Preferences
 
