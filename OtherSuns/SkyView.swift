@@ -45,27 +45,45 @@ struct SkyView: View {
                 .accessibilityLabel("Star map")
                 .accessibilityValue(systemPlanetNames)
                 .accessibilityHint(hint)
-                // Under the buttons and bars, so they never take their taps.
-                if roaming { CenterCross(sky: sky, viewport: viewport, drawn: cross, realism: realism) }
-                if case .locked = sky.place { OpenButton(sky: sky, viewport: viewport) }
-                if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
-                VStack(alignment: .leading, spacing: 8) {
-                    Chrome(sky: sky)
-                    if Self.debug { PoseReadout(sky: sky) }
+                // The buttons and bars over the sky stop growing at xxxLarge text: larger, the panel, its lever and the
+                // round buttons outgrow a phone's screen and run into each other. The sky's own labels still grow.
+                Group {
+                    // Under the buttons and bars, so they never take their taps.
+                    // In landscape the open Navigate panel stops short of the center cross, and the cross's star tag
+                    // moves to the free side of it, so the panel covers neither.
+                    let side = navigating && roaming && geo.size.width > geo.size.height
+                    let panelWidth = side ? min(460, (geo.size.width + geo.safeAreaInsets.trailing - geo.safeAreaInsets.leading) / 2 - 38) : 460
+                    if roaming {
+                        CenterCross(sky: sky, viewport: viewport, drawn: cross, realism: realism,
+                                    clear: side ? geo.safeAreaInsets.leading + 16 + panelWidth + 8 : 0)
+                    }
+                    if case .locked = sky.place { OpenButton(sky: sky, viewport: viewport) }
+                    if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
+                    // The menu bar keeps to the foot of the sky: under the zoom bar, or riding just above the facts sheet
+                    // through its medium height (a little over half the screen), after which the large sheet covers it.
+                    // Navigate rides above the menu bar in free roam, as the zoom bar does in the locked view, and the
+                    // time bar does in a system, so the clock never scrolls away with the facts sheet (#31).
+                    // The menu bar is its own layer, pinned to the foot, and the bars get only the room above it. In one
+                    // stack, bars taller than the screen (Navigate in landscape at large text sizes) grew the stack past
+                    // its container and pushed the menu bar below the screen's edge. Now they scroll instead.
+                    let lift = sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0
+                    ViewThatFits(in: .vertical) {
+                        bars(viewport, panelWidth: panelWidth)
+                        ScrollView { bars(viewport, panelWidth: panelWidth) }.defaultScrollAnchor(.bottom)
+                    }
+                    .padding(.bottom, lift + MenuBar.height + 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    MenuBar(sky: sky, navigating: roaming ? $navigating : nil)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, lift)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    // Over the bars, so Search, About and Roam keep their taps when the bars fill the screen and scroll.
+                    VStack(alignment: .leading, spacing: 8) {
+                        Chrome(sky: sky)
+                        if Self.debug { PoseReadout(sky: sky) }
+                    }
                 }
-                // The menu bar keeps to the foot of the sky: under the zoom bar, or riding just above the facts sheet
-                // through its medium height (a little over half the screen), after which the large sheet covers it.
-                // Navigate rides above the menu bar in free roam, as the zoom bar does in the locked view, and the
-                // time bar does in a system, so the clock never scrolls away with the facts sheet (#31).
-                VStack(alignment: .leading, spacing: 8) {
-                    if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
-                    if navigating && roaming { NavigatePanel(sky: sky, navigating: $navigating) }
-                    if roaming && !navigating { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
-                    if case .system = sky.place { TimeBar(sky: sky).padding(.horizontal, 16) }
-                    MenuBar(sky: sky, navigating: roaming ? $navigating : nil).padding(.horizontal, 16)
-                }
-                .padding(.bottom, sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
         .background(Theme.void)
@@ -87,6 +105,16 @@ struct SkyView: View {
             case .saved: SavedSheet(sky: sky).presentationBackground(Theme.surface)
             case .preferences: PreferencesSheet(sky: sky).presentationBackground(Theme.surface)
             }
+        }
+    }
+
+    /// What rides above the menu bar: the zoom bar, Navigate or the trip bar, or the time bar.
+    private func bars(_ viewport: Viewport, panelWidth: Double) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
+            if navigating && roaming { NavigatePanel(sky: sky, navigating: $navigating, width: panelWidth) }
+            if roaming && !navigating { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
+            if case .system = sky.place { TimeBar(sky: sky).padding(.horizontal, 16) }
         }
     }
 
@@ -193,6 +221,8 @@ private struct CenterCross: View {
     let viewport: Viewport
     let drawn: Bool
     let realism: Bool
+    /// Window x left of which the tag must not reach (the Navigate panel's edge in landscape); 0 for none.
+    var clear = 0.0
 
     var body: some View {
         TimelineView(.animation) { timeline in
@@ -222,8 +252,9 @@ private struct CenterCross: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
                         .background(Theme.surface.opacity(0.85), in: Capsule())
-                        .frame(maxWidth: viewport.width - 32)
+                        .frame(maxWidth: viewport.width - 32 - clear)
                         .accessibilityIdentifier("star-tag")
+                        .padding(.leading, clear) // centered in the room right of `clear`
                         .padding(.top, viewport.height / 2 + 20) // its top just under the cross, whatever its size
                 }
             }
@@ -272,6 +303,7 @@ private struct Chrome: View {
 
 /// The foot of the screen: Saved locations, the way home, Preferences behind the gear, and in free roam, Navigate.
 private struct MenuBar: View {
+    static let height = 44.0
     let sky: Sky
     /// Whether the Navigate panel is open; nil outside free roam, where there is no Navigate.
     let navigating: Binding<Bool>?
@@ -296,7 +328,7 @@ private struct MenuBar: View {
     }
 
     private func icon(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 52, height: 44).contentShape(Rectangle())
+        Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 52, height: Self.height).contentShape(Rectangle())
     }
 }
 
@@ -439,30 +471,41 @@ private struct LockedBanner: View {
 private struct NavigatePanel: View {
     let sky: Sky
     @Binding var navigating: Bool
+    /// At most this wide: in landscape, narrower, so the panel stops short of the center cross.
+    var width = 460.0
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Compact in landscape on a phone, where the panel must stay short.
+    @Environment(\.verticalSizeClass) private var heightClass
 
     var body: some View {
         let saves = sky.favorites.found(in: sky.galaxy)
-        VStack(alignment: .leading, spacing: 10) {
-            Group {
+        VStack(alignment: .leading, spacing: 8) {
+            // Stop here, Resume and Cancel take the trailing end of the destination row, which is 44 points tall
+            // whatever it holds, so they cost the panel no height of their own and the panel never changes height as
+            // a trip starts or stops. At accessibility text sizes the row has no room, so they go below it.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 if saves.isEmpty {
                     Text("Save a star with the heart to travel to it.").font(.footnote).foregroundStyle(Theme.dim)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
                 } else {
                     destination(saves)
                 }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                TripBar(sky: sky, navigating: $navigating, short: true).layoutPriority(1) // the destination's name gives way first
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             readout
             lever
-            TripBar(sky: sky, navigating: $navigating)
         }
         .font(.subheadline)
         .foregroundStyle(Theme.ink)
-        .padding(14)
+        .padding(12)
         .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("navigate-panel")
-        .frame(maxWidth: 460)
+        .frame(maxWidth: width)
         .padding(.horizontal, 16)
     }
 
@@ -516,7 +559,7 @@ private struct NavigatePanel: View {
         .font(.caption2)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // larger, "1 AU" runs into "1 ly"; the readout above says it in full
         .foregroundStyle(Theme.dim)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .top) // a 44-point tap target for the notches
+        .frame(maxWidth: .infinity, minHeight: heightClass == .compact ? 24 : 44, alignment: .top) // a tap target for the notches; shorter in landscape, where the arrows step them too
         .contentShape(Rectangle())
         .onGeometryChange(for: Double.self) { $0.size.width } action: { scaleWidth = $0 }
         .onTapGesture { at in set(Lever.position(of: Lever.notch(nearest: (at.x - Self.thumbInset) / track * 2 - 1))) }
@@ -576,20 +619,29 @@ private struct NavigatePanel: View {
             let speed = sky.trip(at: timeline.date.timeIntervalSinceReferenceDate).speed
             Text("\(Text(speedText(speed)).font(.headline))\(left > 0 ? Text(" · \(countdownText(parsecs: left * Scale.parsecs, speed: speed * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))")
                 .monospacedDigit() // the countdown's digits hold their width as it counts
-                .lineLimit(2, reservesSpace: true) // on a phone the countdown wraps; held open, the panel keeps its height
+                // On a phone the countdown wraps; held open, the panel keeps its height. Without a destination there is
+                // no countdown, so one line, unless accessibility text sizes wrap the speed alone. In landscape, one
+                // line that shrinks to fit, so the panel stays short.
+                .lineLimit(heightClass == .compact || (sky.trip.destination == nil && !typeSize.isAccessibilitySize) ? 1 : 2,
+                           reservesSpace: true)
+                .minimumScaleFactor(heightClass == .compact ? 0.7 : 1)
                 .accessibilityIdentifier("trip")
         }
     }
 }
 
 /// Stop here whenever the eye is moving, with or without a destination; once stopped on a trip, Resume trip and
-/// Cancel trip. At the foot of the Navigate panel, and above the menu bar while the panel is closed, so a trip can
-/// still be stopped in one tap. An invisible copy of the tallest row always holds the bar's height, so it never
-/// changes as a trip starts or stops and nothing above it moves.
+/// Cancel trip. Beside the Navigate panel's destination, and above the menu bar while the panel is closed, so a trip
+/// can still be stopped in one tap. An invisible copy of the tallest row always holds the bar's height, so it never
+/// changes as a trip starts or stops and nothing above it moves; it holds no width, so the destination beside it keeps
+/// its room until a button shows.
 private struct TripBar: View {
     let sky: Sky
     /// Reopened on Cancel trip: cancelling is coming back to plain free roam, where the controls are there.
     @Binding var navigating: Bool
+    /// "Resume" and "Cancel" beside the panel's destination, which says what trip they mean; "Resume trip" and
+    /// "Cancel trip" alone above the menu bar. VoiceOver hears the long names either way.
+    var short = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -607,13 +659,16 @@ private struct TripBar: View {
         }
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
         ZStack(alignment: .topLeading) {
-            layout { pill("Resume trip", filled: true); pill("Cancel trip", filled: false) }.hidden().accessibilityHidden(true)
+            layout { pill("Resume trip", filled: true); pill("Cancel trip", filled: false) }
+                .fixedSize().frame(width: 0, alignment: .leading).hidden().accessibilityHidden(true)
             if moving {
                 button("Stop here", filled: true) { sky.stopHere(at: now()) }
             } else if stoppedOnTrip {
                 layout {
-                    button("Resume trip", filled: true) { sky.resume(at: now()) }
-                    button("Cancel trip", filled: false) { sky.cancelTrip(at: now()); navigating = true }
+                    button(short ? "Resume" : "Resume trip", filled: true) { sky.resume(at: now()) }
+                        .accessibilityLabel("Resume trip")
+                    button(short ? "Cancel" : "Cancel trip", filled: false) { sky.cancelTrip(at: now()); navigating = true }
+                        .accessibilityLabel("Cancel trip")
                 }
             }
         }
@@ -644,11 +699,12 @@ private struct PoseReadout: View {
         TimelineView(.animation) { timeline in
             let place = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate).place
             Text(place.eye.map { "-pose \($0.pose.argument)" } ?? "")
-                .font(.caption.monospaced())
+                .font(.system(size: 11, design: .monospaced)) // a fixed size: a debugging aid, not part of the HUD
                 .foregroundStyle(Theme.dim)
                 .accessibilityIdentifier("pose")
                 .padding(.horizontal, 16)
         }
+        .allowsHitTesting(false) // drawn over the bars, and only read
     }
 }
 
