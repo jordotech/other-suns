@@ -274,3 +274,58 @@ func ride(_ trip: Trip, from pose: Pose, for seconds: Double, fps: Double = 60) 
     #expect(Trip.traveling(toSun, speed: au).untilChange(from: there) == 0)
 }
 
+
+// The lever's notches: a tick a power of ten apart from 1 AU a second, then 1 and 10 light years, and the end.
+
+@Test func theNotchesRunFromOneAUToFortyLightYearsASecond() {
+    let decades: [Double] = [1, 10, 100, 1000, 10000].map { $0 * au }
+    #expect(Lever.notches == decades + [lightYear, 10 * lightYear, top])
+    #expect(Lever.ladder.count == 17 && Lever.ladder[8] == 0 && Lever.ladder.first == -top && Lever.ladder.last == top)
+    #expect(zip(Lever.ladder, Lever.ladder.dropFirst()).allSatisfy { $0 < $1 })
+}
+
+@Test func theArrowsStepToTheNextNotch() {
+    #expect(Lever.notch(after: 0, forward: true) == au)
+    #expect(Lever.notch(after: au, forward: true) == 10 * au)
+    #expect(Lever.notch(after: 10000 * au, forward: true) == lightYear)
+    #expect(Lever.notch(after: top, forward: true) == top) // held at the end
+    #expect(Lever.notch(after: -top, forward: false) == -top)
+    // Going back down passes through stopped, then on backwards the same steps.
+    #expect(Lever.notch(after: 10 * au, forward: false) == au)
+    #expect(Lever.notch(after: au, forward: false) == 0)
+    #expect(Lever.notch(after: 0, forward: false) == -au)
+    #expect(Lever.notch(after: -au, forward: false) == -10 * au)
+    #expect(Lever.notch(after: -au, forward: true) == 0)
+    // Between notches, as the slider leaves it or a halt slows through, the next one beyond.
+    #expect(Lever.notch(after: 5 * au, forward: true) == 10 * au)
+    #expect(Lever.notch(after: 5 * au, forward: false) == au)
+    #expect(Lever.notch(after: au / 2, forward: true) == au)
+    #expect(Lever.notch(after: au / 2, forward: false) == 0)
+    #expect(Lever.notch(after: -au / 2, forward: false) == -au)
+}
+
+@Test func aNotchReachedThroughTheLeverStillStepsOn() {
+    // The arrows set the lever by its position, so the speed comes back through `speed(at:)` with rounding.
+    for notch in Lever.ladder.dropFirst().dropLast() {
+        let set = Lever.speed(at: Lever.position(of: notch))
+        let up = Lever.ladder[Lever.ladder.firstIndex(of: notch)! + 1], down = Lever.ladder[Lever.ladder.firstIndex(of: notch)! - 1]
+        #expect(Lever.notch(after: set, forward: true) == up, "\(notch)")
+        #expect(Lever.notch(after: set, forward: false) == down, "\(notch)")
+    }
+}
+
+@Test func tappingTheScaleGoesToTheNearestNotch() {
+    #expect(Lever.notch(nearest: 0) == 0)
+    #expect(Lever.notch(nearest: 0.02) == 0)
+    #expect(Lever.notch(nearest: Lever.deadZone - 0.01) == au)
+    #expect(Lever.notch(nearest: Lever.position(of: 100 * au) + 0.01) == 100 * au)
+    #expect(Lever.notch(nearest: -Lever.position(of: lightYear) - 0.01) == -lightYear)
+    #expect(Lever.notch(nearest: 1) == top)
+    #expect(Lever.notch(nearest: -1) == -top)
+}
+
+@Test func onlyAFewNotchesAreNamedSoTheNamesNeverMeet() {
+    let named = Lever.ladder.compactMap { notch in Lever.label(of: notch).map { (notch, $0) } }
+    #expect(named.map(\.1) == ["1 AU", "1 ly"])
+    #expect(named.map(\.0) == [au, lightYear])
+}
