@@ -340,6 +340,37 @@ extension Galaxy {
         return moved
     }
 
+    /// The center cross points at a star within this many radians of dead ahead: a degree, about 6 points on a phone.
+    public static let aim = Double.pi / 180
+    /// A star nearer the eye than this is named wherever the eye looks: a light year, about where the Sun's Oort cloud
+    /// ends, so it means being among a star's own comets, and the nearest neighbors are still several times farther.
+    public static let nearby = Scale.lightYear
+
+    /// With Realism, the cross only points at a star at least this opaque, about magnitude 5, so it never names a star
+    /// too faint to see: the renderer draws a magnitude-6 star, 5% opaque, as a speck no one can make out.
+    public static let seen = 0.15
+
+    /// The one star free roam names under the center cross, and how far it is: the shown star the cross points at,
+    /// nearest dead ahead, or else the nearest shown star within `nearby`. nil outside free roam.
+    public func tagged(_ snap: Snapshot, realism: Bool = false) -> (star: Star, distance: Double)? {
+        guard case .roam(let pose) = snap.place else { return nil }
+        let forward = pose.forward, within = cos(Self.aim)
+        var pointed: (index: Int, cosine: Double, distance: Double)?, close: (index: Int, distance: Double)?
+        for (i, at) in real.enumerated() {
+            guard let at else { continue }
+            let off = at - pose.position, distance = (off * off).sum().squareRoot()
+            guard distance > 0, shown(catalog.stars[i], snap) else { continue }
+            let cosine = (off * forward).sum() / distance
+            if cosine >= within, cosine > pointed?.cosine ?? -1,
+               !realism || catalog.stars[i].id == "Sun" // always ringed and named, so always seen
+                || starDot(catalog.stars[i], distance: distance * Scale.parsecs, focal: 1).opacity >= Self.seen {
+                pointed = (i, cosine, distance)
+            }
+            if distance < Self.nearby, distance < close?.distance ?? .infinity { close = (i, distance) }
+        }
+        return (pointed.map { ($0.index, $0.distance) } ?? close).map { (catalog.stars[$0.0], $0.1) }
+    }
+
     /// The star nearest a place in the galaxy at true scale, and how far it is.
     public func nearest(to point: SIMD3<Double>) -> (id: Star.ID, distance: Double)? {
         var best: (index: Int, squared: Double)?

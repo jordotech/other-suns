@@ -16,6 +16,7 @@ struct SkyView: View {
     /// at once, and handed to Sky for the snapshots the renderer and the tap handler read.
     @AppStorage("show") private var show = StarsToShow.all
     @AppStorage("tint") private var tint = false
+    @AppStorage("cross") private var cross = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lastDrag = CGSize.zero
     @State private var moved = 0.0
@@ -45,6 +46,7 @@ struct SkyView: View {
                 .accessibilityValue(systemPlanetNames)
                 .accessibilityHint(hint)
                 // Under the buttons and bars, so they never take their taps.
+                if roaming { CenterCross(sky: sky, viewport: viewport, drawn: cross, realism: realism) }
                 if case .locked = sky.place { OpenButton(sky: sky, viewport: viewport) }
                 if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
                 VStack(alignment: .leading, spacing: 8) {
@@ -180,6 +182,55 @@ private struct OpenButton: View {
             }
         }
         .ignoresSafeArea()
+    }
+}
+
+/// Free roam's center cross, where the eye looks, and under it the one star `Galaxy.tagged` names: the star the cross
+/// points at, or else one within a light year, with its distance counting down as the eye nears it. The tag stays put
+/// under the cross, so nothing pops up or moves. With the cross off in Preferences, the tag still shows.
+private struct CenterCross: View {
+    let sky: Sky
+    let viewport: Viewport
+    let drawn: Bool
+    let realism: Bool
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let tag = sky.galaxy.tagged(sky.snapshot(at: t), realism: realism)
+            ZStack(alignment: .top) {
+                if drawn {
+                    // Four arms around an open middle about as wide as `Galaxy.aim`, so the star pointed at shows.
+                    Path { path in
+                        for (x, y) in [(1.0, 0.0), (-1, 0), (0, 1), (0, -1)] {
+                            path.move(to: CGPoint(x: 11 + x * 5, y: 11 + y * 5))
+                            path.addLine(to: CGPoint(x: 11 + x * 11, y: 11 + y * 11))
+                        }
+                    }
+                    .stroke(Theme.ink.opacity(0.6), lineWidth: 1.5)
+                    .frame(width: 22, height: 22)
+                    .position(x: viewport.width / 2, y: viewport.height / 2)
+                    .accessibilityHidden(true)
+                }
+                if let tag {
+                    Text(starTagText(tag.star, parsecs: tag.distance * Scale.parsecs, speed: abs(sky.trip(at: t).speed) * Scale.parsecs))
+                        .font(.caption.weight(.medium))
+                        .monospacedDigit() // the countdown's digits hold their width as it counts
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Theme.surface.opacity(0.85), in: Capsule())
+                        .frame(maxWidth: viewport.width - 32)
+                        .accessibilityIdentifier("star-tag")
+                        .padding(.top, viewport.height / 2 + 20) // its top just under the cross, whatever its size
+                }
+            }
+            .frame(width: viewport.width, height: viewport.height, alignment: .top)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 }
 
@@ -400,14 +451,6 @@ private struct NavigatePanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             readout
             lever
-            HStack {
-                Text("-40").frame(maxWidth: .infinity, alignment: .leading)
-                Text("0")
-                Text("+40 light years a second").frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .font(.caption2)
-            .foregroundStyle(Theme.dim)
-            .accessibilityHidden(true)
         }
         .font(.subheadline)
         .foregroundStyle(Theme.ink)
@@ -419,28 +462,77 @@ private struct NavigatePanel: View {
 
     /// The lever, -1 to 1 with the center zero ticked. Read from the trip at each frame, so during a halt the thumb
     /// slides to the center in step with the slowing. Logarithmic each way, so every part of its length speeds up by
-    /// the same ratio; inside the dead zone it reads 0, so the thumb drops into the center.
+    /// the same ratio; inside the dead zone it reads 0, so the thumb drops into the center. The arrows each side step
+    /// it to the next notch, and the scale under it jumps to the notch tapped.
     private var lever: some View {
         // Frames only while a halt is sliding the thumb; otherwise the stored trip is the whole story.
         let halting = if case .halting = sky.trip { true } else { false }
         return TimelineView(.animation(paused: !halting)) { timeline in
             let speed = sky.trip(at: timeline.date.timeIntervalSinceReferenceDate).speed
-            Slider(value: Binding(get: { Lever.position(of: speed) },
-                                  set: { sky.setLever($0, at: Date.timeIntervalSinceReferenceDate) }), in: -1...1) {
-                Text("Speed")
-            } minimumValueLabel: {
-                Image(systemName: "backward.fill").foregroundStyle(Theme.dim)
-            } maximumValueLabel: {
-                Image(systemName: "forward.fill").foregroundStyle(Theme.dim)
+            HStack(alignment: .top, spacing: 0) {
+                step(forward: false)
+                VStack(spacing: 0) {
+                    Slider(value: Binding(get: { Lever.position(of: speed) }, set: set), in: -1...1) { Text("Speed") }
+                        .tint(Theme.pink)
+                        .frame(minHeight: 44)
+                        .overlay { // the center zero marker, under the thumb's travel
+                            Rectangle().fill(Theme.ink).frame(width: 2, height: 14).allowsHitTesting(false)
+                        }
+                        .accessibilityValue(speedText(speed))
+                    scale
+                }
+                step(forward: true)
             }
-            .tint(Theme.pink)
-            .overlay { // the center zero marker, under the thumb's travel
-                Rectangle().fill(Theme.ink).frame(width: 2, height: 14).allowsHitTesting(false)
-            }
-            .accessibilityValue(speedText(speed))
             .sensoryFeedback(.selection, trigger: speed == 0) // a click into the dead zone and out of it
         }
     }
+
+    /// How far in from each end of the slider the thumb's center stops, so a notch sits where the thumb would. Measured
+    /// on the iOS 26 slider at rest: half its thumb's width.
+    private static let thumbInset = 19.0
+    @State private var scaleWidth = 0.0
+
+    /// Every notch ticked, a few named, and the whole row a tap target for the nearest notch.
+    private var scale: some View {
+        let track = max(1, scaleWidth - 2 * Self.thumbInset)
+        let x = { (speed: Double) in Self.thumbInset + (Lever.position(of: speed) + 1) / 2 * track }
+        return ZStack(alignment: .top) {
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 0) // the full width, so the center is the slider's
+            ForEach(Lever.ladder, id: \.self) { notch in
+                VStack(spacing: 2) {
+                    Rectangle().fill(notch == 0 ? Theme.ink : Theme.dim).frame(width: 1.5, height: notch == 0 ? 8 : 5)
+                    if let label = Lever.label(of: notch) { Text(label) }
+                }
+                .fixedSize()
+                .alignmentGuide(HorizontalAlignment.center) { $0.width / 2 - (x(notch) - scaleWidth / 2) }
+            }
+        }
+        .font(.caption2)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // larger, "1 AU" runs into "1 ly"; the readout above says it in full
+        .foregroundStyle(Theme.dim)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .top)
+        .contentShape(Rectangle())
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { scaleWidth = $0 }
+        .onTapGesture { at in set(Lever.position(of: Lever.notch(nearest: (at.x - Self.thumbInset) / track * 2 - 1))) }
+        .accessibilityHidden(true) // the slider and the arrows say and do the same
+    }
+
+    /// An arrow beside the lever: one notch faster forwards, or one toward backwards, through stopped.
+    private func step(forward: Bool) -> some View {
+        Button {
+            let speed = sky.trip(at: Date.timeIntervalSinceReferenceDate).speed
+            set(Lever.position(of: Lever.notch(after: speed, forward: forward)))
+        } label: {
+            Image(systemName: forward ? "forward.fill" : "backward.fill")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // larger, the glyph outgrows its 44 points and squeezes the lever
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(Theme.dim)
+        .accessibilityLabel(forward ? "Next notch forward" : "Next notch back")
+    }
+
+    private func set(_ position: Double) { sky.setLever(position, at: Date.timeIntervalSinceReferenceDate) }
 
     /// The saved locations, with how far each is from here, as the saved list shows them.
     private func destination(_ saves: [SavedLocation]) -> some View {
