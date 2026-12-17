@@ -103,6 +103,7 @@ struct Renderer {
     private func drawSystem(_ ctx: inout GraphicsContext, selected: Planet.ID?) {
         guard let system = galaxy.system(snap, viewport) else { return }
         drawOrbits(&ctx, system.warp, system.star, system.marks, selected: selected, zoneLimit: .infinity)
+        drawMoons(&ctx)
         let center = CGPoint(x: viewport.systemCenter.x, y: viewport.systemCenter.y)
         dot(&ctx, at: center, diameter: 12, color: Color(hex: starColor(teff: system.star.teff)))
         if system.marks.isEmpty {
@@ -158,6 +159,51 @@ struct Renderer {
         for index in planetLabelOrder(depths: depths, selected: picked).reversed() {
             let mark = marks[index]
             dot(&ctx, at: point(mark.at), diameter: mark.radius * 2, color: Color(hex: mark.color))
+            var labelCtx = ctx
+            labelCtx.opacity *= opacities[index]
+            labelCtx.draw(labels[index].resolved, at: labels[index].at, anchor: labels[index].anchor)
+        }
+    }
+
+    /// The selected planet's moons (#46), enlarged around its dot on the log scale
+    /// MoonOrbit lays out. Orbit lines first, then dots and the largest moons' names
+    /// in the planet-label palette, dimmed where they collide as planet labels are.
+    private func drawMoons(_ ctx: inout GraphicsContext) {
+        let marks = galaxy.moonMarks(snap, viewport)
+        guard !marks.isEmpty else { return }
+        for mark in marks where mark.showsOrbit {
+            var line = Path()
+            line.addLines(mark.path.map { CGPoint(x: $0.x, y: $0.y) })
+            let picked = mark.moon.code == snap.selectedMoon
+            ctx.stroke(line, with: .color(picked ? Theme.pink : Theme.orbit.opacity(0.55)),
+                       style: StrokeStyle(lineWidth: picked ? 1.5 : 1))
+        }
+        let named = marks.filter(\.labelled)
+        let colors = planetLabelColors(named.map(\.moon.name))
+        let labels = named.enumerated().map { index, mark in
+            let resolved = ctx.resolve(Text(mark.moon.name).font(.caption2.weight(.medium))
+                .foregroundStyle(Color(hex: colors[index])))
+            let size = resolved.measure(in: CGSize(width: 400, height: 100))
+            let right = mark.at.x + mark.radius + 3, left = mark.at.x - mark.radius - 3
+            let flipped = right + size.width > viewport.width - 4 && left - size.width >= 4
+            return (resolved: resolved, at: CGPoint(x: flipped ? left : right, y: mark.at.y),
+                    anchor: flipped ? UnitPoint.trailing : .leading,
+                    rect: LabelRect(x: flipped ? left - size.width : right, y: mark.at.y - size.height / 2,
+                                    width: size.width, height: size.height))
+        }
+        let depths = named.map(\.depth)
+        let picked = named.firstIndex { $0.moon.code == snap.selectedMoon }
+        let opacities = planetLabelOpacities(rects: labels.map(\.rect), depths: depths, selected: picked)
+        for mark in marks {
+            dot(&ctx, at: CGPoint(x: mark.at.x, y: mark.at.y), diameter: mark.radius * 2,
+                color: mark.labelled ? Theme.ink : Theme.dim.opacity(0.7))
+            if mark.moon.code == snap.selectedMoon {
+                let r = mark.radius + 4
+                ctx.stroke(Path(ellipseIn: CGRect(x: mark.at.x - r, y: mark.at.y - r, width: r * 2, height: r * 2)),
+                           with: .color(Theme.pink), style: StrokeStyle(lineWidth: 1.5))
+            }
+        }
+        for index in planetLabelOrder(depths: depths, selected: picked).reversed() {
             var labelCtx = ctx
             labelCtx.opacity *= opacities[index]
             labelCtx.draw(labels[index].resolved, at: labels[index].at, anchor: labels[index].anchor)

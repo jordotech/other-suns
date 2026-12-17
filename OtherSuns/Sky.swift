@@ -33,6 +33,8 @@ final class Sky {
     }
     /// Search, About, the saved locations or Preferences, over whatever else is showing.
     var overlay: Sheet?
+    /// The moon picked around the selected planet (#46); its facts head the sheet.
+    private(set) var selectedMoon: Moon?
     /// Home, for the saved list's distances and the way back. The Sun for now; override home (#12) changes this one value.
     static let home: Star.ID = "Sun"
     /// The sky options from Preferences, kept on the device by SkyView and read into every snapshot.
@@ -81,7 +83,7 @@ final class Sky {
     func snapshot(at t: TimeInterval) -> Snapshot {
         Snapshot(place: place(at: t), arrived: flight.map { max(0, (progress($0, t) - 0.6) / 0.4) } ?? 1,
                  jd: clock.jd(at: t), tilt: tilt, zoom: zoom, show: show, tint: tint,
-                 destination: trip.destination?.saved.star)
+                 destination: trip.destination?.saved.star, selectedMoon: selectedMoon?.code)
     }
 
     /// Where home is in the galaxy at true scale.
@@ -176,7 +178,10 @@ final class Sky {
         switch galaxy.tap(at: point, snapshot(at: t), viewport) {
         case .fly(let id): fly(to: id, at: t)
         case .open(let id, let planet): open(id, planet: planet, at: t)
-        case .select(let planet): if case .system(let id, _, let camera) = place { place = .system(id, planet: planet, camera: camera) }
+        case .select(let planet):
+            selectedMoon = nil
+            if case .system(let id, _, let camera) = place { place = .system(id, planet: planet, camera: camera) }
+        case .selectMoon(let code): selectedMoon = code.flatMap { code in galaxy.moons.first { $0.code == code } }
         case .nothing: break
         }
     }
@@ -194,6 +199,7 @@ final class Sky {
 
     func open(_ id: Star.ID, planet: Planet.ID? = nil, at t: TimeInterval) {
         settle(t)
+        selectedMoon = nil
         flight = nil
         if case .locked(id, _) = place {} else { pace(for: id, at: t) }
         place = .system(id, planet: planet, camera: galaxyCamera(toward: id))
@@ -204,6 +210,7 @@ final class Sky {
     /// Out of a system into the locked view of its star; for a star with no place in the galaxy, back to free roam.
     func back(at t: TimeInterval) {
         guard case .system(let id, _, var camera) = place else { return }
+        selectedMoon = nil
         flight = nil
         idleSince = t
         guard let at = galaxy.place(of: id, camera.scale) else {

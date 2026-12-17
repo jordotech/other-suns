@@ -12,6 +12,12 @@ public enum Place: Equatable, Sendable {
     /// Inside one star's system. `camera` is the galaxy camera behind it: it sets the scale and the way back.
     case system(Star.ID, planet: Planet.ID?, camera: Camera)
 
+    /// The picked planet inside a system, if any.
+    public var planetID: Planet.ID? {
+        if case .system(_, let planet, _) = self { return planet }
+        return nil
+    }
+
     /// How the galaxy is laid out. Free roam is always true scale.
     public var scale: Scale {
         switch self {
@@ -48,11 +54,14 @@ public struct Snapshot: Sendable {
     public let tint: Bool
     /// The star a trip is heading for, which shows even when the filter would hide it.
     public let destination: Star.ID?
+    /// The picked moon's JPL code, in the Sun's system with its parent picked (#46).
+    public let selectedMoon: Int?
 
     public init(place: Place, arrived: Double, jd: Double, tilt: Double, zoom: Double,
-                show: StarsToShow = .all, tint: Bool = false, destination: Star.ID? = nil) {
+                show: StarsToShow = .all, tint: Bool = false, destination: Star.ID? = nil,
+                selectedMoon: Int? = nil) {
         self.place = place; self.arrived = arrived; self.jd = jd; self.tilt = tilt; self.zoom = zoom
-        self.show = show; self.tint = tint; self.destination = destination
+        self.show = show; self.tint = tint; self.destination = destination; self.selectedMoon = selectedMoon
     }
 }
 
@@ -129,12 +138,16 @@ public enum TapResult: Equatable, Sendable {
     case fly(Star.ID)
     case open(Star.ID, planet: Planet.ID?)
     case select(Planet.ID?)
+    /// A moon picked by its JPL code; nil puts the moon down, keeping its parent picked.
+    case selectMoon(Int?)
     case nothing
 }
 
 /// The catalog placed in the galaxy. Built once; every frame reads it.
 public struct Galaxy: Sendable {
     public let catalog: Catalog
+    /// The Solar System's moons (#46); empty when the caller did not load moons.csv.
+    public let moons: [Moon]
     /// Each star's position at each scale, in catalog order; nil for the few with no measured distance.
     private let real, compressed: [SIMD3<Double>?]
     /// Each star's widest orbit in AU, in catalog order; nil when no orbit can be drawn. Worked out once, so a
@@ -143,8 +156,9 @@ public struct Galaxy: Sendable {
     private let widestReach: Double
     private let index: [Star.ID: Int]
 
-    public init(_ catalog: Catalog) {
+    public init(_ catalog: Catalog, moons: [Moon] = []) {
         self.catalog = catalog
+        self.moons = moons
         real = catalog.stars.map { $0.place(.real) }
         compressed = catalog.stars.map { $0.place(.compressed) }
         reaches = catalog.stars.map(\.reach)
@@ -252,6 +266,19 @@ public struct Galaxy: Sendable {
         return (star, warp, warp.marks(for: star, at: snap.jd))
     }
 
+    /// The picked planet's moons as drawn around its dot (#46); empty outside the Sun's
+    /// system, with no planet picked, or for a planet with no known moons. The enlarged
+    /// moon system spans a good share of the system view and grows a little with zoom.
+    public func moonMarks(_ snap: Snapshot, _ vp: Viewport) -> [MoonMark] {
+        guard case .system(let id, let planet?, _) = snap.place, id == "Sun",
+              let system = system(snap, vp),
+              let mark = system.marks.first(where: { $0.planet.id == planet }) else { return [] }
+        let maxRadius = min(88, vp.systemRadius * 0.6) * min(1.5, max(0.75, snap.zoom.squareRoot()))
+        return OrreryKit.moonMarks(moons, star: id, parent: planet, center: mark.at,
+                                   maxRadius: maxRadius, squash: system.warp.squash, lift: system.warp.lift,
+                                   selectedCode: snap.selectedMoon, at: snap.jd)
+    }
+
     /// What the heart sits beside and where it is drawn: the star the locked view circles, or the planet picked in a
     /// system. nil when nothing is picked, or when it is not drawn.
     public func selection(_ snap: Snapshot, _ vp: Viewport) -> (object: SavedLocation.Object, at: SIMD2<Double>)? {
@@ -286,8 +313,20 @@ public struct Galaxy: Sendable {
         var circled: Star.ID?
         switch snap.place {
         case .system:
-            guard let system = system(snap, vp), case .planet(let p)? = hit(system.marks, star: vp.systemCenter, at: point, within: reach)
-            else { return .select(nil) }
+            guard let system = system(snap, vp) else { return .select(nil) }
+            // A moon dot wins over orbit lines, but not over its own parent's dot:
+            // tapping the planet itself still picks (or re-picks) the planet.
+            let parent = system.marks.first { mark in
+                snap.place.planetID == mark.planet.id
+            }
+            let onParent = parent.map { hypot($0.at.x - point.x, $0.at.y - point.y) <= $0.radius + 4 } ?? false
+            if !onParent, let moon = moonMarks(snap, vp)
+                .min(by: { hypot($0.at.x - point.x, $0.at.y - point.y) < hypot($1.at.x - point.x, $1.at.y - point.y) }),
+               hypot(moon.at.x - point.x, moon.at.y - point.y) < reach {
+                return .selectMoon(moon.moon.code)
+            }
+            guard case .planet(let p)? = hit(system.marks, star: vp.systemCenter, at: point, within: reach)
+            else { return snap.selectedMoon == nil ? .select(nil) : .selectMoon(nil) }
             return .select(p)
         case .roam: break
         case .locked(let id, let camera):

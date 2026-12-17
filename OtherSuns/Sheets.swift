@@ -10,11 +10,26 @@ struct FactsSheet: View {
     var body: some View {
         if case .system(let id, let planetID, _) = sky.place, let star = sky.galaxy.star(id) {
             let planet = star.planets.first { $0.id == planetID }
+            let moon = sky.selectedMoon.flatMap { $0.parent == planet?.name ? $0 : nil }
+            let planetMoons = planet.map { systemMoons(sky.galaxy.moons, star: star.name, parent: $0.name) } ?? []
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(planet?.name ?? star.name).font(.title2.bold()).foregroundStyle(Theme.ink)
+                    Text(moon?.name ?? planet?.name ?? star.name).font(.title2.bold()).foregroundStyle(Theme.ink)
+                    if let moon {
+                        lines(moonFacts(moon))
+                        if let planet {
+                            Text(planet.name).font(.headline).foregroundStyle(Theme.pink).padding(.top, 8)
+                        }
+                    }
                     if let planet {
                         lines(Facts.of(planet, around: star))
+                        if moon == nil, !planetMoons.isEmpty {
+                            Text("\(planetMoons.count) known moon\(planetMoons.count == 1 ? "" : "s") "
+                                + "orbit\(planetMoons.count == 1 ? "s" : "") \(planet.name), drawn enlarged "
+                                + "around it. Tap one for its facts.")
+                                .font(.body).foregroundStyle(Theme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         Text(star.name).font(.headline).foregroundStyle(Theme.pink).padding(.top, 8)
                     }
                     lines(Facts.of(star, year: year))
