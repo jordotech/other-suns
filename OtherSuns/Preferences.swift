@@ -1,7 +1,7 @@
 import OrreryKit
 import SwiftUI
 
-/// The Preferences sheet, from the gear in the menu bar: the web app's sky options. Each setting is an @AppStorage
+/// The Preferences sheet, from the gear in the menu rail: the web app's sky options. Each setting is an @AppStorage
 /// key, so it persists on the device and applies at once, with no restart. SkyView reads the same keys and hands
 /// them to Sky for every snapshot. Realism (#20) joins this sheet rather than opening a second one.
 struct PreferencesSheet: View {

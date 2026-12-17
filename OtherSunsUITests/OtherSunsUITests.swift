@@ -211,13 +211,13 @@ final class OtherSunsUITests: XCTestCase {
 
     // MARK: Saved locations. Each launch passes -forget, so it starts with none saved and leaves none behind.
 
-    // The picked object's heart, "Save <name>"; the menu bar's heart icon also answers to "heart".
+    // The picked object's heart, "Save <name>"; the menu rail's heart icon also answers to "heart".
     private func heart(_ app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == 'heart' AND label BEGINSWITH 'Save '")).element
     }
 
     private func openSaved(_ app: XCUIApplication) {
-        app.buttons["Saved locations"].tap() // the heart in the menu bar, one tap
+        app.buttons["Saved locations"].tap() // the heart in the menu rail, one tap
     }
 
     private func waitFor(_ element: XCUIElement, value: String) -> Bool {
@@ -423,7 +423,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(lever(app).waitForExistence(timeout: 5))
     }
 
-    /// The whole menu bar, all four buttons, on screen and tappable, on iPhone and iPad alike.
+    /// The whole menu rail, all four buttons, on screen and tappable, on iPhone and iPad alike.
     private func assertMenuBarOnScreen(_ app: XCUIApplication, _ state: String = "", short: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let window = app.windows.firstMatch.frame
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -437,14 +437,16 @@ final class OtherSunsUITests: XCTestCase {
             XCTAssertTrue(window.contains(button.frame), "\(name) at \(button.frame) outside \(window): \(state)", file: file, line: line)
         }
         XCTAssertTrue(app.buttons["Search"].isHittable, "Search not hittable: \(state)", file: file, line: line)
-        // The panel holds its own content, clear of the menu bar under it.
+        // The panel holds its own content, and keeps clear of the menu rail beside it.
         let panel = app.otherElements["navigate-panel"]
         guard panel.exists else { return }
         for part in [app.staticTexts["trip"], lever(app)] {
             XCTAssertTrue(panel.frame.contains(part.frame), "\(part.frame) outside the panel \(panel.frame): \(state)", file: file, line: line)
         }
-        let menu = app.buttons["Navigate"].frame
-        XCTAssertLessThanOrEqual(panel.frame.maxY, menu.minY, "panel \(panel.frame) over the menu bar \(menu): \(state)", file: file, line: line)
+        for name in ["Saved locations", "Home", "Preferences", "Navigate"] {
+            let menu = app.buttons[name].frame
+            XCTAssertFalse(panel.frame.intersects(menu), "panel \(panel.frame) over \(name) \(menu) in the menu rail: \(state)", file: file, line: line)
+        }
         // Nor does it cover the center cross or the star tag under it.
         XCTAssertFalse(panel.frame.contains(CGPoint(x: window.midX, y: window.midY)), "panel \(panel.frame) over the cross: \(state)", file: file, line: line)
         let tag = app.staticTexts["star-tag"]
@@ -471,7 +473,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: turned, object: nil)], timeout: 10), .completed)
     }
 
-    /// Free roam's menu bar must always be there: every Navigate and trip state, the panel open and closed, in
+    /// Free roam's menu rail must always be there: every Navigate and trip state, the panel open and closed, in
     /// `orientation` and at `textSize`, and turned the other way in the middle of a trip.
     private func walkFreeRoam(_ orientation: UIDeviceOrientation, textSize: String? = nil) {
         XCUIDevice.shared.orientation = orientation

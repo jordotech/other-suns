@@ -51,36 +51,40 @@ struct SkyView: View {
                     // Under the buttons and bars, so they never take their taps.
                     // In landscape the open Navigate panel stops short of the center cross, and the cross's star tag
                     // moves to the free side of it, so the panel covers neither.
-                    let side = navigating && roaming && geo.size.width > geo.size.height
+                    let wide = geo.size.width > geo.size.height
+                    let side = navigating && roaming && wide
                     let panelWidth = side ? min(460, (geo.size.width + geo.safeAreaInsets.trailing - geo.safeAreaInsets.leading) / 2 - 38) : 460
+                    // In landscape the menu rail reaches the cross's height, so the tag keeps out of the rail's column.
+                    let rail = wide ? geo.safeAreaInsets.trailing + 16 + MenuBar.width + 8 : 0
                     if roaming {
                         CenterCross(sky: sky, viewport: viewport, drawn: cross, realism: realism,
-                                    clear: side ? geo.safeAreaInsets.leading + 16 + panelWidth + 8 : 0)
+                                    clear: side ? geo.safeAreaInsets.leading + 16 + panelWidth + 8 : rail, trailing: rail)
                     }
                     if case .locked = sky.place { OpenButton(sky: sky, viewport: viewport) }
                     if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
-                    // The menu bar keeps to the foot of the sky: under the zoom bar, or riding just above the facts sheet
-                    // through its medium height (a little over half the screen), after which the large sheet covers it.
-                    // Navigate rides above the menu bar in free roam, as the zoom bar does in the locked view, and the
-                    // time bar does in a system, so the clock never scrolls away with the facts sheet (#31).
-                    // The menu bar is its own layer, pinned to the foot, and the bars get only the room above it. In one
-                    // stack, bars taller than the screen (Navigate in landscape at large text sizes) grew the stack past
-                    // its container and pushed the menu bar below the screen's edge. Now they scroll instead.
+                    // The bars keep to the foot of the sky, riding just above the facts sheet through its medium height
+                    // (a little over half the screen), after which the large sheet covers them: Navigate in free roam,
+                    // the zoom bar in the locked view, and the time bar in a system, so the clock never scrolls away with
+                    // the facts sheet (#31). Taller than the screen (Navigate in landscape at large text sizes), they
+                    // scroll. They stop short of the menu rail's column on the right, so they never run under it.
                     let lift = sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0
                     ViewThatFits(in: .vertical) {
                         bars(viewport, panelWidth: panelWidth)
                         ScrollView { bars(viewport, panelWidth: panelWidth) }.defaultScrollAnchor(.bottom)
                     }
-                    .padding(.bottom, lift + MenuBar.height + 8)
+                    .padding(.bottom, lift)
+                    .padding(.trailing, MenuBar.width + 8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    MenuBar(sky: sky, navigating: roaming ? $navigating : nil)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, lift)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    // Over the bars, so Search, About and Roam keep their taps when the bars fill the screen and scroll.
+                    // Over the bars, so Search, About, Roam and the menu rail keep their taps when the bars fill the
+                    // screen and scroll. The rail hangs under Search and About (and the locked view's banner), its own
+                    // column, so no bar, panel or sheet below can push it off the screen.
                     VStack(alignment: .leading, spacing: 8) {
                         Chrome(sky: sky)
-                        if Self.debug { PoseReadout(sky: sky) }
+                        HStack(alignment: .top, spacing: 0) {
+                            if Self.debug { PoseReadout(sky: sky) }
+                            Spacer(minLength: 0)
+                            MenuBar(sky: sky, navigating: roaming ? $navigating : nil).padding(.trailing, 16)
+                        }
                     }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -108,7 +112,7 @@ struct SkyView: View {
         }
     }
 
-    /// What rides above the menu bar: the zoom bar, Navigate or the trip bar, or the time bar.
+    /// The bars at the foot of the sky: the zoom bar, Navigate or the trip bar, or the time bar.
     private func bars(_ viewport: Viewport, panelWidth: Double) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
@@ -223,6 +227,8 @@ private struct CenterCross: View {
     let realism: Bool
     /// Window x left of which the tag must not reach (the Navigate panel's edge in landscape); 0 for none.
     var clear = 0.0
+    /// How far in from the right edge the tag must stay (the menu rail's column in landscape); 0 for none.
+    var trailing = 0.0
 
     var body: some View {
         TimelineView(.animation) { timeline in
@@ -252,9 +258,10 @@ private struct CenterCross: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
                         .background(Theme.surface.opacity(0.85), in: Capsule())
-                        .frame(maxWidth: viewport.width - 32 - clear)
+                        .frame(maxWidth: viewport.width - 32 - clear - trailing)
                         .accessibilityIdentifier("star-tag")
-                        .padding(.leading, clear) // centered in the room right of `clear`
+                        .padding(.leading, clear) // centered in the room between `clear` and `trailing`
+                        .padding(.trailing, trailing)
                         .padding(.top, viewport.height / 2 + 20) // its top just under the cross, whatever its size
                 }
             }
@@ -301,15 +308,16 @@ private struct Chrome: View {
     }
 }
 
-/// The foot of the screen: Saved locations, the way home, Preferences behind the gear, and in free roam, Navigate.
+/// The rail down the right edge, under Search and About: Saved locations, the way home, Preferences behind the gear,
+/// and in free roam, Navigate.
 private struct MenuBar: View {
-    static let height = 44.0
+    static let width = 44.0
     let sky: Sky
     /// Whether the Navigate panel is open; nil outside free roam, where there is no Navigate.
     let navigating: Binding<Bool>?
 
     var body: some View {
-        HStack(spacing: 0) {
+        VStack(spacing: 0) {
             Button { sky.overlay = .saved } label: { icon("heart") }
                 .accessibilityLabel("Saved locations")
             Button { sky.visit(Sky.home, at: Date.timeIntervalSinceReferenceDate) } label: { icon("house") }
@@ -328,12 +336,12 @@ private struct MenuBar: View {
     }
 
     private func icon(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 52, height: Self.height).contentShape(Rectangle())
+        Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: Self.width, height: 52).contentShape(Rectangle())
     }
 }
 
 /// The system view's time bar, as the web's #time panel: Play/Pause, Today, the simulated date, a log-scale speed
-/// slider and the rate in words, pinned above the menu bar where the facts sheet cannot scroll it away (#31). The
+/// slider and the rate in words, pinned at the foot of the sky where the facts sheet cannot scroll it away (#31). The
 /// rate is still a menu of the old presets, now with a chevron so it looks tappable; the slider is the point.
 private struct TimeBar: View {
     let sky: Sky
@@ -631,7 +639,7 @@ private struct NavigatePanel: View {
 }
 
 /// Stop here whenever the eye is moving, with or without a destination; once stopped on a trip, Resume trip and
-/// Cancel trip. Beside the Navigate panel's destination, and above the menu bar while the panel is closed, so a trip
+/// Cancel trip. Beside the Navigate panel's destination, and at the foot of the sky while the panel is closed, so a trip
 /// can still be stopped in one tap. An invisible copy of the tallest row always holds the bar's height, so it never
 /// changes as a trip starts or stops and nothing above it moves; it holds no width, so the destination beside it keeps
 /// its room until a button shows.
@@ -640,7 +648,7 @@ private struct TripBar: View {
     /// Reopened on Cancel trip: cancelling is coming back to plain free roam, where the controls are there.
     @Binding var navigating: Bool
     /// "Resume" and "Cancel" beside the panel's destination, which says what trip they mean; "Resume trip" and
-    /// "Cancel trip" alone above the menu bar. VoiceOver hears the long names either way.
+    /// "Cancel trip" alone at the foot of the sky. VoiceOver hears the long names either way.
     var short = false
     @Environment(\.dynamicTypeSize) private var typeSize
 

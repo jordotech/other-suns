@@ -1,8 +1,8 @@
 import OrreryKit
 import SwiftUI
 
-/// The system view's sheet: the star's or the chosen planet's facts. The clock lives in the time bar above the
-/// menu bar (#31), so the date is not shown twice and the controls do not scroll away with this sheet.
+/// The system view's sheet: the star's or the chosen planet's facts. The clock lives in the time bar at the foot
+/// of the sky (#31), so the date is not shown twice and the controls do not scroll away with this sheet.
 struct FactsSheet: View {
     let sky: Sky
     private let year = Calendar.current.component(.year, from: .now)
