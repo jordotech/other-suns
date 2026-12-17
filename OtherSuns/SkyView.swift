@@ -576,6 +576,7 @@ private struct NavigatePanel: View {
             let speed = sky.trip(at: timeline.date.timeIntervalSinceReferenceDate).speed
             Text("\(Text(speedText(speed)).font(.headline))\(left > 0 ? Text(" · \(countdownText(parsecs: left * Scale.parsecs, speed: speed * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))")
                 .monospacedDigit() // the countdown's digits hold their width as it counts
+                .lineLimit(2, reservesSpace: true) // on a phone the countdown wraps; held open, the panel keeps its height
                 .accessibilityIdentifier("trip")
         }
     }
