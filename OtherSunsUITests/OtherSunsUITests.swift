@@ -211,13 +211,13 @@ final class OtherSunsUITests: XCTestCase {
 
     // MARK: Saved locations. Each launch passes -forget, so it starts with none saved and leaves none behind.
 
-    // The picked object's heart, "Save <name>"; the menu bar's heart icon also answers to "heart".
+    // The picked object's heart, "Save <name>"; the menu rail's heart icon also answers to "heart".
     private func heart(_ app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == 'heart' AND label BEGINSWITH 'Save '")).element
     }
 
     private func openSaved(_ app: XCUIApplication) {
-        app.buttons["Saved locations"].tap() // the heart in the menu bar, one tap
+        app.buttons["Saved locations"].tap() // the heart in the menu rail, one tap
     }
 
     private func waitFor(_ element: XCUIElement, value: String) -> Bool {
@@ -423,17 +423,118 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(lever(app).waitForExistence(timeout: 5))
     }
 
-    /// The whole menu bar, Navigate included, sits on screen above the panel, on iPhone and iPad alike.
-    private func assertMenuBarOnScreen(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let navigate = app.buttons["Navigate"], window = app.windows.firstMatch.frame
-        XCTAssertTrue(navigate.isHittable, file: file, line: line)
-        XCTAssertLessThanOrEqual(navigate.frame.maxY, window.maxY, "\(navigate.frame) in \(window)", file: file, line: line)
+    /// The whole menu rail, all four buttons, on screen and tappable, on iPhone and iPad alike.
+    private func assertMenuBarOnScreen(_ app: XCUIApplication, _ state: String = "", short: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        let window = app.windows.firstMatch.frame
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = state
+        shot.lifetime = .keepAlways
+        add(shot)
+        for name in ["Saved locations", "Home", "Preferences", "Navigate"] {
+            let button = app.buttons[name]
+            XCTAssertTrue(button.waitForExistence(timeout: 5), "\(name) missing: \(state)", file: file, line: line)
+            XCTAssertTrue(button.isHittable, "\(name) not hittable: \(state)", file: file, line: line)
+            XCTAssertTrue(window.contains(button.frame), "\(name) at \(button.frame) outside \(window): \(state)", file: file, line: line)
+        }
+        XCTAssertTrue(app.buttons["Search"].isHittable, "Search not hittable: \(state)", file: file, line: line)
+        // The panel holds its own content, and keeps clear of the menu rail beside it.
+        let panel = app.otherElements["navigate-panel"]
+        guard panel.exists else { return }
+        for part in [app.staticTexts["trip"], lever(app)] {
+            XCTAssertTrue(panel.frame.contains(part.frame), "\(part.frame) outside the panel \(panel.frame): \(state)", file: file, line: line)
+        }
+        for name in ["Saved locations", "Home", "Preferences", "Navigate"] {
+            let menu = app.buttons[name].frame
+            XCTAssertFalse(panel.frame.intersects(menu), "panel \(panel.frame) over \(name) \(menu) in the menu rail: \(state)", file: file, line: line)
+        }
+        // Nor does it cover the center cross or the star tag under it.
+        XCTAssertFalse(panel.frame.contains(CGPoint(x: window.midX, y: window.midY)), "panel \(panel.frame) over the cross: \(state)", file: file, line: line)
+        let tag = app.staticTexts["star-tag"]
+        if tag.exists {
+            XCTAssertFalse(panel.frame.intersects(tag.frame), "panel \(panel.frame) over the tag \(tag.frame): \(state)", file: file, line: line)
+        }
+        if short {
+            XCTAssertLessThan(panel.frame.height, window.height * 0.45, "panel \(panel.frame) in \(window): \(state)", file: file, line: line)
+        }
     }
 
-    func testTheMenuBarStaysOnScreenUnderTheNavigatePanel() {
-        let app = launch("-forget")
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+        super.tearDown()
+    }
+
+    /// Turns the device and waits for the window to finish turning: mid-turn, its frame is neither shape.
+    private func turn(_ app: XCUIApplication, to orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        let turned = NSPredicate { _, _ in
+            let frame = app.windows.firstMatch.frame
+            return frame.origin == .zero && (frame.width > frame.height) == orientation.isLandscape
+        }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: turned, object: nil)], timeout: 10), .completed)
+    }
+
+    /// Free roam's menu rail must always be there: every Navigate and trip state, the panel open and closed, in
+    /// `orientation` and at `textSize`, and turned the other way in the middle of a trip.
+    private func walkFreeRoam(_ orientation: UIDeviceOrientation, textSize: String? = nil) {
+        XCUIDevice.shared.orientation = orientation
+        let size = textSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? []
+        let at = { (state: String) in "\(state); orientation \(orientation.rawValue), text \(textSize ?? "default")" }
+
+        let empty = XCUIApplication()
+        empty.launchArguments = ["-forget", "-pose", "0,0,-20,0,0"] + size
+        empty.launch()
+        XCTAssertTrue(lever(empty).waitForExistence(timeout: 5))
+        assertMenuBarOnScreen(empty, at("Navigate open, nothing saved"), short: textSize == nil)
+        empty.buttons["Search"].tap() // still reachable when the panel fills the screen and scrolls
+        XCTAssertTrue(empty.searchFields.firstMatch.waitForExistence(timeout: 5), at("Search over Navigate"))
+        empty.terminate()
+
+        // Saved in portrait: at large text the locked view's Roam button covers the heart in landscape.
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["-forget", "-debug", "-focus", "TRAPPIST-1"] + size // -debug: the pose readout too
+        app.launch()
+        sleep(UInt32(flight))
+        heart(app).tap()
+        XCTAssertTrue(waitFor(heart(app), value: "saved"))
+        if orientation != .portrait { turn(app, to: orientation) }
+        app.buttons["Home"].tap()
+        sleep(UInt32(flight))
+        app.buttons["Roam"].tap()
         XCTAssertTrue(lever(app).waitForExistence(timeout: 5))
-        assertMenuBarOnScreen(app)
+        // The state of the report: stopped, Navigate open, and the cross's star tag drawn over the sky (the Sun here).
+        XCTAssertTrue(app.staticTexts["star-tag"].exists)
+        assertMenuBarOnScreen(app, at("Navigate open, no destination, star tag shown"), short: textSize == nil)
+        app.buttons["Destination"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'TRAPPIST-1'")).firstMatch.tap()
+        assertMenuBarOnScreen(app, at("destination chosen"), short: textSize == nil)
+        lever(app).adjust(toNormalizedSliderPosition: 0.6)
+        XCTAssertTrue(app.buttons["Stop here"].waitForExistence(timeout: 5))
+        assertMenuBarOnScreen(app, at("traveling, panel open"), short: textSize == nil)
+        turn(app, to: orientation.isPortrait ? .landscapeLeft : .portrait)
+        assertMenuBarOnScreen(app, at("traveling, panel open, turned"), short: textSize == nil)
+        turn(app, to: orientation)
+        assertMenuBarOnScreen(app, at("traveling, panel open, turned back"), short: textSize == nil)
+        app.buttons["Navigate"].tap()
+        assertMenuBarOnScreen(app, at("traveling, panel closed"), short: textSize == nil)
+        app.buttons["Stop here"].tap()
+        XCTAssertTrue(app.buttons["Resume trip"].waitForExistence(timeout: 5))
+        assertMenuBarOnScreen(app, at("stopped on a trip, panel closed"), short: textSize == nil)
+        app.buttons["Navigate"].tap()
+        assertMenuBarOnScreen(app, at("stopped on a trip, panel open"), short: textSize == nil)
+        app.buttons["Navigate"].tap()
+        app.buttons["Cancel trip"].tap() // reopens the panel
+        XCTAssertTrue(lever(app).waitForExistence(timeout: 5))
+        assertMenuBarOnScreen(app, at("trip cancelled, panel reopened"), short: textSize == nil)
+    }
+
+    func testTheMenuBarStaysOnScreenUnderTheNavigatePanel() { walkFreeRoam(.portrait) }
+    func testTheMenuBarStaysOnScreenInLandscape() { walkFreeRoam(.landscapeLeft) }
+    func testTheMenuBarStaysOnScreenAtLargeText() { walkFreeRoam(.portrait, textSize: "UICTContentSizeCategoryXXXL") }
+    func testTheMenuBarStaysOnScreenAtTheLargestText() { walkFreeRoam(.portrait, textSize: "UICTContentSizeCategoryAccessibilityXXXL") }
+    func testTheMenuBarStaysOnScreenInLandscapeAtLargeText() { walkFreeRoam(.landscapeLeft, textSize: "UICTContentSizeCategoryXXXL") }
+    func testTheMenuBarStaysOnScreenInLandscapeAtTheLargestText() {
+        walkFreeRoam(.landscapeLeft, textSize: "UICTContentSizeCategoryAccessibilityXXXL")
     }
 
     func testStopResumeAndCancelLiveInThePanelWithoutChangingItsHeight() {

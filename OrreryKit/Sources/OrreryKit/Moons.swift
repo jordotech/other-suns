@@ -43,7 +43,7 @@ public struct Moon: Sendable, Identifiable {
     /// table, not a replacement for it: JPL rounds axes to ~100 km, so this lands
     /// within a percent of `periodDays` for nearly every moon.
     public var periodFromAxisDays: Double? {
-        parentGM[parent].map { 2 * .pi * sqrt(aKm * aKm * aKm / $0) / 86400 }
+        Self.parentGM[parent].map { 2 * .pi * sqrt(aKm * aKm * aKm / $0) / 86400 }
     }
 
     /// Orrery/moons.csv: `#` comment lines, a header row, then one moon per row.
