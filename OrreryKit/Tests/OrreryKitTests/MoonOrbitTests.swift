@@ -8,7 +8,7 @@ import Testing
 // from the implementation's output.
 
 private func moon(_ name: String) -> Moon { moons.first { $0.name == name }! }
-private func length(_ p: SIMD3<Double>) -> Double { (p * p).sum().squareRoot() }
+private func vecLength(_ p: SIMD3<Double>) -> Double { (p * p).sum().squareRoot() }
 /// z of p(t) x p(t + dt): positive when the moon moves prograde about the ecliptic pole.
 private func sweepZ(_ m: Moon, at jd: Double) -> Double {
     let a = m.positionKm(at: jd), b = m.positionKm(at: jd + m.periodDays / 16)
@@ -28,7 +28,7 @@ private func sweepZ(_ m: Moon, at jd: Double) -> Double {
         let m = moon(name)
         let eAnomaly = Orbit.eccentricAnomaly(mean: m.meanAnomalyDeg * .pi / 180, e: m.e)
         let expected = m.aKm * (1 - m.e * cos(eAnomaly))
-        #expect(abs(length(m.positionKm(at: m.epochJD)) - expected) < 1e-6 * m.aKm, "\(name)")
+        #expect(abs(vecLength(m.positionKm(at: m.epochJD)) - expected) < 1e-6 * m.aKm, "\(name)")
     }
 }
 
@@ -37,14 +37,14 @@ private func sweepZ(_ m: Moon, at jd: Double) -> Double {
         let m = moon(name)
         let start = m.positionKm(at: m.epochJD)
         let again = m.positionKm(at: m.epochJD + m.periodDays)
-        #expect(length(again - start) < 1e-6 * m.aKm, "\(name)")
+        #expect(vecLength(again - start) < 1e-6 * m.aKm, "\(name)")
     }
 }
 
 @Test func moonDistanceStaysBetweenPerigeeAndApogee() {
     let m = moon("Moon")
     for step in 0..<200 {
-        let d = length(m.positionKm(at: m.epochJD + Double(step) / 200 * 365.25))
+        let d = vecLength(m.positionKm(at: m.epochJD + Double(step) / 200 * 365.25))
         #expect(d >= m.aKm * (1 - m.e) - 1 && d <= m.aKm * (1 + m.e) + 1, "step \(step): \(d)")
     }
 }
@@ -65,8 +65,8 @@ private func sweepZ(_ m: Moon, at jd: Double) -> Double {
     let m = moon("Titania")
     let a = m.positionKm(at: m.epochJD), b = m.positionKm(at: m.epochJD + m.periodDays / 16)
     let cross = SIMD3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
-    #expect(cross.z / length(cross) < 0)
-    #expect(abs(cross.z / length(cross)) < 0.35)
+    #expect(cross.z / vecLength(cross) < 0)
+    #expect(abs(cross.z / vecLength(cross)) < 0.35)
 }
 
 @Test func onlyTheSunsSystemHasMoons() {
