@@ -156,12 +156,10 @@ private func pvSystem(_ planet: Planet.ID? = nil, jd: Double = 2461389.123, spin
     #expect(hypot(moonTurned.at.x - moonFlat.at.x, moonTurned.at.y - moonFlat.at.y) > 1)
 }
 
-@Test func heartSelectionInAPlanetViewIsTheCentredPlanet() throws {
+@Test func thePanelTitleInAPlanetViewWithNoMoonPickedIsTheCentredPlanet() throws {
     let s = pvSystem("Jupiter", planetView: "Jupiter")
-    let pick = try #require(pvGalaxy.selection(s, phone))
-    #expect(pick.object == .planet("Jupiter", star: "Sun"))
-    #expect(pick.at == phone.systemCenter)
-    #expect(pvGalaxy.heartAlpha(s) == 1)
+    #expect(pvGalaxy.titleObject(s, moon: nil) == .planet("Jupiter", star: "Sun"))
+    #expect(pvGalaxy.skyHeartAlpha(s) == 0) // the heart is in the panel, by the title (#55)
 }
 
 @Test func backButtonNamesWhereItActuallyGoes() {

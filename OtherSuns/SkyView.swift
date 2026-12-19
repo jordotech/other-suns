@@ -64,7 +64,9 @@ struct SkyView: View {
                                     clear: side ? geo.safeAreaInsets.leading + 16 + panelWidth + 8 : rail, trailing: rail)
                     }
                     if case .locked = sky.place { OpenButton(sky: sky, viewport: viewport) }
-                    if picked { HeartButton(sky: sky, viewport: viewport, meter: meter) }
+                    // Over the open button, so a tap on the heart by the star's name saves the star
+                    // and never also opens its system (#55).
+                    if case .locked = sky.place { LockedStarName(sky: sky, viewport: viewport) }
                     // The bars keep to the foot of the sky, riding just above the facts sheet through its medium height
                     // (a little over half the screen), after which the large sheet covers them: Navigate in free roam,
                     // the zoom bar in the locked view, and the time bar in a system, so the clock never scrolls away with
@@ -125,14 +127,6 @@ struct SkyView: View {
         }
     }
 
-    /// Something the heart can keep: the star the view is locked on, or a planet picked in a system.
-    private var picked: Bool {
-        switch sky.place {
-        case .locked, .system(_, .some, _): true
-        case .roam, .system(_, nil, _): false
-        }
-    }
-
     private var roaming: Bool {
         if case .roam = sky.place { return true }
         return false
@@ -182,8 +176,9 @@ struct SkyView: View {
 }
 
 /// "Tap to open" under the circled star, as a real button: a pink-outlined pill, as Roam is drawn, filling the
-/// bottom of the layout's open box. The star's name is drawn by the renderer in the box's top, so the whole box
-/// — name and pill, at least 44 points each way — is the tap target, and it always opens the system.
+/// bottom of the layout's open box. The star's name and its heart sit in the box's top (LockedStarName, over
+/// this button), so the whole box — name and pill, at least 44 points each way — is the tap target, and it
+/// always opens the system.
 private struct OpenButton: View {
     let sky: Sky
     let viewport: Viewport
@@ -195,7 +190,7 @@ private struct OpenButton: View {
             if let label = sky.galaxy.openLabel(snap, viewport) {
                 Button { sky.open(label.star.id, at: Date.timeIntervalSinceReferenceDate) } label: {
                     VStack(spacing: 0) {
-                        Spacer(minLength: 0) // the name's line, drawn under this by the renderer
+                        Spacer(minLength: 0) // the name's line, drawn over this by LockedStarName
                         HStack(spacing: 4) {
                             Text("Tap to open")
                             Image(systemName: "chevron.right").font(.caption.weight(.bold))
@@ -214,6 +209,43 @@ private struct OpenButton: View {
                 .accessibilityLabel("Open \(label.star.name)")
                 .accessibilityIdentifier("open-system")
                 .position(x: label.box.center.x, y: label.box.center.y)
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// The circled object's name on the sky, with the flat save heart immediately left of it (#55) while
+/// you are close to a star — the same conditions the floating heart showed under, fading as you back
+/// away. A non-star's heart is in its facts panel instead, so its name stands alone here, as does a
+/// star's from far away. The name and heart together stay centred where the name alone was: the
+/// heart's slot grows with its fade, so the name slides over as the heart comes in rather than jumping.
+/// The name itself takes no tap — the open button under it and the sky keep theirs — and the heart,
+/// drawn over that button, takes only its own.
+private struct LockedStarName: View {
+    let sky: Sky
+    let viewport: Viewport
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate)
+            if let layout = sky.galaxy.focus(snap, viewport) {
+                let alpha = sky.galaxy.skyHeartAlpha(snap)
+                HStack(spacing: 0) {
+                    if alpha > 0 {
+                        SaveHeartButton(sky: sky, object: .star(layout.star.id), glyph: .body)
+                            .frame(width: 44 * alpha)
+                            .opacity(alpha)
+                    }
+                    Text(layout.star.name)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true) // the banner already says "Viewing <name>"
+                }
+                // nameAt is the top centre of the name's line; the row is centred on that line.
+                .position(x: layout.nameAt.x, y: layout.nameAt.y + 9)
             }
         }
         .ignoresSafeArea()
@@ -810,15 +842,9 @@ private struct RoundButton: View {
 final class FrameMeter {
     private let seconds: Double
     private var start: CFTimeInterval?, last: CFTimeInterval?
-    private var intervals: [Double] = [], work: [Double] = [], drawn: [Int] = [], heart: [Double] = []
+    private var intervals: [Double] = [], work: [Double] = [], drawn: [Int] = []
 
     init(seconds: Double) { self.seconds = seconds }
-
-    /// The heart's own canvas, which the sky's draw call work leaves out.
-    func record(heart w: Double) {
-        guard let start, CACurrentMediaTime() >= start else { return }
-        heart.append(w)
-    }
 
     func record(work w: Double, drawn d: Int) {
         let now = CACurrentMediaTime()
@@ -839,7 +865,6 @@ final class FrameMeter {
                 BENCH frames \(intervals.count) over \(seconds) s, stars drawn per frame median \(drawn.sorted()[drawn.count / 2])
                 BENCH frame interval: \(ms(intervals)), late (>25 ms) \(intervals.filter { $0 > 0.025 }.count)
                 BENCH draw call work: \(ms(work))
-                \(heart.isEmpty ? "BENCH no heart on screen" : "BENCH heart draw work: \(ms(heart)) over \(heart.count) draws")
 
                 """.utf8))
         }

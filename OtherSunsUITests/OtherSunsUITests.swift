@@ -305,11 +305,16 @@ final class OtherSunsUITests: XCTestCase {
         let app = launch("-forget", "-focus", "TRAPPIST-1")
         XCTAssertTrue(heart(app).waitForExistence(timeout: 5))
         sleep(UInt32(flight))
+        XCTAssertEqual(heart(app).label, "Save TRAPPIST-1") // left of the star's name on the sky (#55)
+        XCTAssertGreaterThanOrEqual(heart(app).frame.width, 44)
+        XCTAssertGreaterThanOrEqual(heart(app).frame.height, 44)
         XCTAssertEqual(heart(app).value as? String, "not saved")
         heart(app).tap()
         XCTAssertTrue(waitFor(heart(app), value: "saved"))
+        XCTAssertFalse(trappistFacts(app).exists) // the heart's tap does not also open the star
         tapCentre(app) // the heart leaves the star its own tap
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+        XCTAssertEqual(heart(app).value as? String, "saved") // now by the panel title, the same save
     }
 
     func testFromFarAwayTheLockedStarHasNoHeartUntilYouFlyIn() {
@@ -336,7 +341,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["TRAPPIST-1"].exists)
         XCTAssertTrue(app.buttons["Fly to TRAPPIST-1"].exists)
         app.buttons["Remove TRAPPIST-1"].tap()
-        XCTAssertTrue(app.staticTexts["Tap the heart beside a star or a planet to keep it here."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Tap the heart beside a star, a planet or a moon to keep it here."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Fly to TRAPPIST-1"].exists)
         app.buttons["Done"].tap()
         XCTAssertTrue(waitFor(heart(app), value: "not saved"))
@@ -363,7 +368,13 @@ final class OtherSunsUITests: XCTestCase {
     func testAPickedPlanetHasAHeartAndFlyToOpensItsSystemOnIt() {
         let app = launch("-forget", "-star", "TRAPPIST-1", "-planet", "TRAPPIST-1 e")
         XCTAssertTrue(heart(app).waitForExistence(timeout: 5))
-        app.buttons["Pause"].tap() // the heart moves with the planet
+        XCTAssertEqual(heart(app).label, "Save TRAPPIST-1 e") // left of the panel title (#55)
+        let title = app.staticTexts["TRAPPIST-1 e"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(heart(app).frame.minX, title.frame.minX + 1) // at the title's left
+        XCTAssertEqual(heart(app).frame.midY, title.frame.midY, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(heart(app).frame.width, 44)
+        XCTAssertGreaterThanOrEqual(heart(app).frame.height, 44)
         XCTAssertEqual(heart(app).value as? String, "not saved")
         heart(app).tap()
         XCTAssertTrue(waitFor(heart(app), value: "saved"))
@@ -377,6 +388,33 @@ final class OtherSunsUITests: XCTestCase {
         let facts = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A year there lasts 6.1 days'")).firstMatch
         XCTAssertTrue(facts.waitForExistence(timeout: 5))
         XCTAssertEqual(heart(app).value as? String, "saved")
+    }
+
+    func testAStarAsThePanelTitleHasAHeartAndFlyToReturnsToItsSystem() {
+        let app = launch("-forget", "-star", "TRAPPIST-1") // its system, no planet picked (#55)
+        XCTAssertTrue(heart(app).waitForExistence(timeout: 5))
+        XCTAssertEqual(heart(app).label, "Save TRAPPIST-1")
+        XCTAssertEqual(heart(app).value as? String, "not saved")
+        heart(app).tap()
+        XCTAssertTrue(waitFor(heart(app), value: "saved"))
+        app.buttons["Back to the galaxy"].tap()
+        app.buttons["Roam"].tap()
+        XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
+        openSaved(app)
+        XCTAssertTrue(app.buttons["Fly to TRAPPIST-1"].waitForExistence(timeout: 5))
+        app.buttons["Fly to TRAPPIST-1"].tap()
+        XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: flight + 3)) // back in its system
+        XCTAssertEqual(heart(app).label, "Save TRAPPIST-1")
+        XCTAssertEqual(heart(app).value as? String, "saved")
+    }
+
+    func testANonStarsPanelTitleHasTheHeart() {
+        let app = launch("-forget", "-focus", "NGC 2808") // a globular cluster: facts, no system to open
+        XCTAssertTrue(heart(app).waitForExistence(timeout: flight + 2))
+        XCTAssertEqual(heart(app).label, "Save NGC 2808")
+        XCTAssertEqual(heart(app).value as? String, "not saved")
+        heart(app).tap()
+        XCTAssertTrue(waitFor(heart(app), value: "saved"))
     }
 
     // MARK: Navigate: the speed lever, trips to saved locations, Stop here, Resume and Cancel.
@@ -489,7 +527,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(empty.searchFields.firstMatch.waitForExistence(timeout: 5), at("Search over Navigate"))
         empty.terminate()
 
-        // Saved in portrait: at large text the locked view's Roam button covers the heart in landscape.
+        // Saved in portrait, then turned: the walk itself is about free roam's menu rail.
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-forget", "-debug", "-focus", "TRAPPIST-1"] + size // -debug: the pose readout too
