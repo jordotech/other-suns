@@ -72,7 +72,9 @@ public func savedDistanceText(place: SIMD3<Double>, you: SIMD3<Double>, home: SI
 /// trip countdown does at `speed` parsecs a second.
 public func starTagText(_ star: Star, parsecs: Double, speed: Double) -> String {
     let n = star.planets.count
-    return "\(star.name) · \(n == 0 ? "No known planets" : "\(n) planet\(n == 1 ? "" : "s")") · "
+    let what = star.kind == "star" ? (n == 0 ? "No known planets" : "\(n) planet\(n == 1 ? "" : "s")")
+        : star.kind.prefix(1).uppercased() + star.kind.dropFirst()
+    return "\(star.name) · \(what) · "
         + "\(countdownText(parsecs: parsecs, speed: speed)) away"
 }
 
