@@ -187,3 +187,23 @@ private func pvSystem(_ planet: Planet.ID? = nil, jd: Double = 2461389.123, spin
     #expect(pvGalaxy.backLabel(place: .locked("Sun", overview(.real)), planetView: nil) == nil)
     #expect(pvGalaxy.backLabel(place: .roam(Camera.overview.pose), planetView: nil) == nil)
 }
+
+@Test func tappingAMoonsOrbitLinePicksThatMoon() throws {
+    let s = pvSystem("Jupiter", planetView: "Jupiter")
+    let view = try #require(pvGalaxy.planetView(s, phone))
+    let drawn = view.marks.filter(\.showsOrbit)
+    let gap = { (p: SIMD2<Double>, q: SIMD2<Double>) in hypot(p.x - q.x, p.y - q.y) }
+    // Callisto's line, well away from every moon dot and every other line.
+    let callisto = try #require(drawn.first { $0.moon.name == "Callisto" })
+    let point = try #require(callisto.path.first { p in
+        view.marks.allSatisfy { gap($0.at, p) > 22 }
+            && drawn.allSatisfy { $0.moon.code == callisto.moon.code || $0.path.allSatisfy { gap($0, p) > 8 } }
+    })
+    #expect(pvGalaxy.tap(at: point, s, phone) == .selectMoon(callisto.moon.code))
+    // Between two points of the path is still on the line.
+    let i = try #require(callisto.path.firstIndex(of: point))
+    let next = callisto.path[(i + 1) % (callisto.path.count - 1)]
+    #expect(pvGalaxy.tap(at: (point + next) / 2, s, phone) == .selectMoon(callisto.moon.code))
+    // Sky far from every line and dot still picks nothing.
+    #expect(pvGalaxy.tap(at: [2, 2], s, phone) == .nothing)
+}

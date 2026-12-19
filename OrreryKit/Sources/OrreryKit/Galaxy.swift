@@ -408,6 +408,32 @@ public struct Galaxy: Sendable {
     /// How near the Sun a tap goes to it: its 7-point ring, and a fingertip.
     static let sunRing = 12.0
 
+    /// The moon a tap means: a dot under the finger, else the nearest orbit line
+    /// drawn under it, else a dot within reach. Inner dots sit close enough to
+    /// other moons' lines that reach alone would swallow them.
+    private func moon(at point: SIMD2<Double>, in marks: [MoonMark], within reach: Double) -> Int? {
+        let near = reach / 2
+        let dot = marks.map { (code: $0.moon.code, gap: hypot($0.at.x - point.x, $0.at.y - point.y)) }
+            .min { $0.gap < $1.gap }
+        if let dot, dot.gap < near { return dot.code }
+        let line = marks.filter(\.showsOrbit)
+            .map { mark in
+                (code: mark.moon.code,
+                 gap: zip(mark.path, mark.path.dropFirst()).map { distance(from: point, to: $0, $1) }.min() ?? .infinity)
+            }
+            .min { $0.gap < $1.gap }
+        if let line, line.gap < near { return line.code }
+        return dot.flatMap { $0.gap < reach ? $0.code : nil }
+    }
+
+    private func distance(from p: SIMD2<Double>, to a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double {
+        let along = b - a
+        let length = (along * along).sum()
+        let t = length > 0 ? max(0, min(1, ((p - a) * along).sum() / length)) : 0
+        let off = p - (a + along * t)
+        return hypot(off.x, off.y)
+    }
+
     public func tap(at point: SIMD2<Double>, _ snap: Snapshot, _ vp: Viewport, within reach: Double = 22) -> TapResult {
         let layout = focus(snap, vp)
         var circled: Star.ID?
@@ -422,11 +448,7 @@ public struct Galaxy: Sendable {
                 if hypot(view.center.x - point.x, view.center.y - point.y) <= view.planetRadius + 4 {
                     return snap.selectedMoon == nil ? .nothing : .selectMoon(nil)
                 }
-                if let moon = view.marks
-                    .min(by: { hypot($0.at.x - point.x, $0.at.y - point.y) < hypot($1.at.x - point.x, $1.at.y - point.y) }),
-                   hypot(moon.at.x - point.x, moon.at.y - point.y) < reach {
-                    return .selectMoon(moon.moon.code)
-                }
+                if let moon = moon(at: point, in: view.marks, within: reach) { return .selectMoon(moon) }
                 return snap.selectedMoon == nil ? .nothing : .selectMoon(nil)
             }
             guard let system = system(snap, vp) else { return .select(nil) }
