@@ -37,15 +37,27 @@ import Testing
     #expect(starsCSV.split(separator: "\n").first == "name,ra,dec,distance,spectral,vmag,kind,con")
     #expect(star("Sirius").kind == "star" && star("Sirius").constellation == "CMa")
     let andromeda = star("Andromeda")
-    #expect(andromeda.kind == "galaxy" && andromeda.distance == 780_000)
+    #expect(andromeda.kind == "galaxy" && andromeda.distance == 765_000)
     // An old CSV without the kind (or con) column still loads, as stars.
     let old = Catalog.otherStars(near: [], csv: "name,ra,dec,distance,spectral,vmag\nOld Row,10,20,50,~,4.5\n")
     #expect(old.count == 1 && old[0].kind == "star" && old[0].teff == nil)
 }
 
+@Test func nonStarsCarryTheirSourcedVisualMagnitudes() {
+    // The catalog's vmag 0 for these five is its stand-in for "not measured"; drawn as real it
+    // puts them among the brightest stars in the sky. Each carries its sourced apparent V
+    // magnitude instead (sources in docs/non-stellar-objects.md), so from the Sun each draws
+    // at the brightness it actually has.
+    let expected: [String: Double] = ["47 Tuc Cluster": 4.09, "Andromeda": 3.44,
+                                      "NGC 2281": 5.4, "M 67": 6.1, "NGC 2808": 6.2]
+    for (name, vmag) in expected {
+        #expect(star(name).vmag == vmag, "\(name) vmag is \(String(describing: star(name).vmag)), not \(vmag)")
+    }
+}
+
 @Test func aNonStarHasNoSystemToOpen() {
     let cluster = Star(name: "NGC 2808", distance: 8928.57, ra: 138.01292, dec: -64.8635, teff: nil, radius: nil,
-                       mass: nil, spectral: "~", vmag: 0, constellation: "Car", kind: "globular cluster", planets: [])
+                       mass: nil, spectral: "~", vmag: 6.2, constellation: "Car", kind: "globular cluster", planets: [])
     let g = Galaxy(Catalog(stars: [.sun, cluster]))
     let camera = Camera(yaw: 0.6, pitch: 0.35, dist: 8, target: cluster.place(.compressed)!, scale: .compressed)
     let s = snap(.locked("NGC 2808", camera))
