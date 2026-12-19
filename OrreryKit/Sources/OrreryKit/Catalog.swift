@@ -38,6 +38,9 @@ public struct Star: Sendable, Identifiable {
     public let vmag: Double?
     /// IAU constellation code (for example "UMa") from the catalogs' `con` column; nil for the Sun.
     public let constellation: String?
+    /// What the object is, from stars.csv's `kind` column: "star" unless the catalog row is one of the
+    /// few fuzzy non-stars (a globular cluster, an open cluster, a galaxy; docs/non-stellar-objects.md).
+    public let kind: String
     /// Absolute magnitude: how bright the star is, as its apparent magnitude from 10 parsecs. Worked out
     /// once here, at load, so a frame never recomputes it. From the visual magnitude and distance where
     /// both are known (M = V - 5 log10(d/10)), else from radius and temperature through the luminosity
@@ -52,10 +55,10 @@ public struct Star: Sendable, Identifiable {
     public var id: String { name }
 
     public init(name: String, distance: Double?, ra: Double?, dec: Double?, teff: Double?, radius: Double?, mass: Double?,
-                spectral: String?, vmag: Double? = nil, constellation: String? = nil, planets: [Planet]) {
+                spectral: String?, vmag: Double? = nil, constellation: String? = nil, kind: String = "star", planets: [Planet]) {
         self.name = name; self.distance = distance; self.ra = ra; self.dec = dec; self.teff = teff
         self.radius = radius; self.mass = mass; self.spectral = spectral; self.vmag = vmag
-        self.constellation = constellation; self.planets = planets
+        self.constellation = constellation; self.kind = kind; self.planets = planets
         if let vmag, let distance, distance > 0 {
             absoluteMagnitude = vmag - 5 * log10(distance / 10)
         } else if let radius, radius > 0, let teff, teff > 0 {
@@ -201,13 +204,20 @@ public struct Catalog: Sendable {
                 bands[b, default: []].contains { abs($0.dec - dec) < width && abs($0.ra - ra) * cos(dec * .pi / 180) < width }
             }
         }
-        return rows(csv).dropFirst().compactMap { f in
+        let all = rows(csv)
+        // `kind` and `con` are trailing columns, found by name so an older CSV without either still loads.
+        let column = Dictionary((all.first ?? []).enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return all.dropFirst().compactMap { f in
             guard f.count >= 5, let ra = Double(f[1]), let dec = Double(f[2]), !near(ra, dec) else { return nil }
             let spectral = f[4]
+            let field = { (key: String) in column[key].flatMap { $0 < f.count && !f[$0].isEmpty ? f[$0] : nil } }
             return Star(name: f[0], distance: Double(f[3]), ra: ra, dec: dec,
-                        teff: spectral.first { classTemp[$0] != nil }.flatMap { classTemp[$0] } ?? 5500,
+                        // No spectral class (for example "~") means no temperature is known; none is invented.
+                        // The dot's colour still falls back in starColor, which claims nothing about the star.
+                        teff: spectral.first { classTemp[$0] != nil }.flatMap { classTemp[$0] },
                         radius: nil, mass: nil, spectral: spectral,
-                        vmag: f.count > 5 ? Double(f[5]) : nil, constellation: f.count > 6 ? f[6] : nil, planets: [])
+                        vmag: f.count > 5 ? Double(f[5]) : nil, constellation: field("con"),
+                        kind: field("kind") ?? "star", planets: [])
         }
     }
 

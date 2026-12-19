@@ -272,10 +272,11 @@ public struct Galaxy: Sendable {
 
     /// The "Tap to open" button under the circled star, when there is one: the locked view, the flight arrived,
     /// close enough that a tap opens the system, and planets known to open. A star with no known planets has no
-    /// such button. The box is the layout's, so the button drawn is the box `tap` protects.
+    /// such button, and neither does a non-star (a cluster or a galaxy has no system to open). The box is the
+    /// layout's, so the button drawn is the box `tap` protects.
     public func openLabel(_ snap: Snapshot, _ vp: Viewport) -> (star: Star, nameAt: SIMD2<Double>, box: OpenBox)? {
         guard case .locked(_, let camera) = snap.place, snap.arrived >= 1, let layout = focus(snap, vp),
-              !layout.star.planets.isEmpty, isClose(to: layout.star, camera) else { return nil }
+              layout.star.kind == "star", !layout.star.planets.isEmpty, isClose(to: layout.star, camera) else { return nil }
         return (layout.star, layout.nameAt, layout.openBox)
     }
 
@@ -461,6 +462,8 @@ public struct Galaxy: Sendable {
             circled = id
             if let layout {
                 if let target = hit(layout.marks, star: layout.center, at: point, within: reach) {
+                    // A non-star has no system to open; its facts are already up (Sky.sheet).
+                    guard layout.star.kind == "star" else { return .nothing }
                     guard isClose(to: layout.star, camera) else { return .fly(id) }
                     if case .planet(let p) = target { return .open(id, planet: p) }
                     return .open(id, planet: nil)

@@ -113,7 +113,7 @@ func radius(_ o: Orbit, _ jd: Double) -> Double { let p = o.position(at: jd); re
     #expect(added.map(\.name) == ["Sirius", "HD 9", "HD 31996"])
     #expect(added[0].distance == 2.64 && added[1].distance == nil)
     #expect(added[0].teff! > added[1].teff!) // hot A is bluer than cool K
-    #expect(added[2].spectral == "C7,6e" && added[2].teff == 5500) // no O to M class letter
+    #expect(added[2].spectral == "C7,6e" && added[2].teff == nil) // no O to M class letter, so no temperature invented (#49)
 }
 
 @Test func aTapIsMeasuredToTheOrbitLineBetweenItsPointsToo() {

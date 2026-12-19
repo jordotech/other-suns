@@ -82,10 +82,12 @@ final class Sky {
         idleSince = t
     }
 
-    /// The facts sheet belongs to the system view; Search and About replace it while they are up.
+    /// The facts sheet belongs to the system view; Search and About replace it while they are up. A
+    /// non-star (a cluster or a galaxy) has no system to open, so circling one shows its facts instead.
     var sheet: Sheet? {
         if let overlay { return overlay }
         if case .system = place { return .facts }
+        if case .locked(let id, _) = place, galaxy.star(id)?.kind != "star" { return .facts }
         return nil
     }
 
@@ -224,6 +226,8 @@ final class Sky {
     }
 
     func open(_ id: Star.ID, planet: Planet.ID? = nil, at t: TimeInterval) {
+        // A non-star has no system; fly to it and let the facts sheet say what it is.
+        if galaxy.star(id)?.kind != "star" { return fly(to: id, at: t) }
         settle(t)
         selectedMoon = nil
         planetView = nil
