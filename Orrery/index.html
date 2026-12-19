@@ -467,7 +467,9 @@ function drawSystem() {
   const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.37 * flat.zoom;
   sprite(current.teff, cx, cy, 46);
   if (!drawOrbits(current, cx, cy, R, Math.cos(flat.tilt), Math.sin(flat.tilt), 0, trueScale ? 1 : 0.45))
-    label(current.planets.length ? 'No period or orbit size has been measured for this system.' : 'No planets are known around this star.', cx - (current.planets.length ? 200 : 135), cy - 40);
+    label(current.planets.length ? 'No period or orbit size has been measured for this system.'
+      : current.kind && current.kind !== 'star' ? `A ${current.kind}, not a star.` : 'No planets are known around this star.',
+      cx - (current.planets.length ? 200 : 135), cy - 40);
   const flipped = Math.cos(flat.tilt) < 0; // seen from the other side, Earth is downwards
   if (current !== home) label(flipped ? '↓ toward Earth' : '↑ toward Earth', cx - 48, flipped ? H - 100 : 28, '#a79dcc');
 }
@@ -531,11 +533,14 @@ function showInfo(s) {
   if (!s) return;
   const dl = document.createElement('dl');
   dl.append(...row('Distance', num(s.distance && s.distance * 3.26156, ' light years')),
-    ...(s.planets.length ? [...row('Temperature', num(s.teff, ' K', 4)), ...row('Mass', num(s.mass, ' Suns')), ...row('Radius', num(s.radius, ' Suns'))]
-      : row('Spectral type', s.spectral || 'not recorded')));
+    ...(s.kind && s.kind !== 'star' ? row('Kind', s.kind[0].toUpperCase() + s.kind.slice(1))
+      : s.planets.length ? [...row('Temperature', num(s.teff, ' K', 4)), ...row('Mass', num(s.mass, ' Suns')), ...row('Radius', num(s.radius, ' Suns'))]
+      : row('Spectral type', s.spectral && s.spectral !== '~' ? s.spectral : 'not recorded')));
   const head = folds.info.parentElement;
   head.replaceChildren(el('h2', s.name), head.querySelector('.grow'), folds.info);
   info.replaceChildren(head, dl);
+  if (s.kind && s.kind !== 'star') return info.append(el('p',
+    `${/^[aeiou]/.test(s.kind) ? 'An' : 'A'} ${s.kind}, not a star. Data: Yale Bright Star Catalog.`, 'dim'));
   if (!s.planets.length) return info.append(el('p', 'No planets are known around this star. Data: Yale Bright Star Catalog.', 'dim'));
   for (const p of s.planets) {
     const o = O.orbit(p, s.mass), list = document.createElement('dl');
@@ -630,7 +635,8 @@ $('share').onclick = () => {
 function route() {
   const hash = location.hash.slice(1), v = O.decodeView(hash);
   const h = !v ? hash : v.mode === 's' ? 's-' + v.star : v.mode === 'a' ? 'all' : '';
-  const star = h.startsWith('s-') ? stars.find(s => 's-' + slug(s) === h) : null;
+  const found = h.startsWith('s-') ? stars.find(s => 's-' + slug(s) === h) : null;
+  const star = found && found.kind && found.kind !== 'star' ? null : found; // a non-star has no system to open
   view = star ? 'system' : h === 'all' ? 'all' : 'galaxy';
   current = star; hover = null; flat.zoom = 1; flat.tilt = 0;
   if (star) {
@@ -643,7 +649,8 @@ function route() {
   galaxyChrome();
   if (view !== 'galaxy') $('help').textContent = view === 'all' ? 'Every orbit around one shared centre. Distance rings are logarithmic. Click a dot.'
     : 'Drag up or down to tilt. Esc returns to the galaxy.';
-  showInfo(star);
+  if (found && !star && found.xyz) { focus = found; flight = null; cam.at = [...found.xyz]; cam.dist = arrival(found); }
+  showInfo(found);
   pick(star?.planets.includes(picked) ? picked : null);
   if (v) { restore(v); pick(current?.planets[v.pick] ?? null); }
 }
@@ -698,7 +705,9 @@ cv.onpointerup = e => {
   if (n?.planet && $('info').classList.contains('mini')) folds.info.click();
   if (view === 'system') { if (tap) pick(n?.planet ?? null); return; }
   if (!n) return;
-  if (view === 'galaxy' && (n.star !== focus || cam.dist > 3 * arrival(focus))) fly(n.star); else { picked = n.planet ?? null; go('s-' + slug(n.star)); }
+  if (view === 'galaxy' && (n.star !== focus || cam.dist > 3 * arrival(focus))) fly(n.star);
+  else if (n.star.kind && n.star.kind !== 'star') showInfo(n.star);
+  else { picked = n.planet ?? null; go('s-' + slug(n.star)); }
 };
 cv.onpointercancel = lift;
 function turn(yaw, pitch) { cam.yaw += yaw; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + pitch)); }
@@ -733,7 +742,8 @@ $('q').oninput = () => {
   hits.sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q));
   $('results').replaceChildren(...hits.slice(0, 8).map(s => {
     const b = el('button', s.name);
-    b.append(el('span', s.planets.length ? s.planets.length + (s.planets.length > 1 ? ' planets' : ' planet') : 'no known planets'));
+    b.append(el('span', s.kind && s.kind !== 'star' ? s.kind
+      : s.planets.length ? s.planets.length + (s.planets.length > 1 ? ' planets' : ' planet') : 'no known planets'));
     b.onclick = () => { $('q').value = ''; $('results').replaceChildren(); visit(s); };
     return b;
   }));

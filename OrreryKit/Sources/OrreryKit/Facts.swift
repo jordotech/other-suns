@@ -12,7 +12,10 @@ public enum Facts {
             if let kind = kind(of: s) { lines.append(kind) }
         } else {
             lines.append("Its distance has not been measured.")
+            if s.kind != "star" { lines.append(object(of: s)) }
         }
+        // A cluster or a galaxy is not a star with no known planets; say what it is and stop.
+        guard s.kind == "star" else { return lines }
         let n = s.planets.count
         guard n > 0 else { return lines + ["No planets are known here."] }
         var count = "\(n) known planet\(n == 1 ? "" : "s")."
@@ -76,7 +79,19 @@ public enum Facts {
         return years < 10 ? "\(rough(years)) years" : "\(Int(years.rounded())) years"
     }
 
+    /// The constellations the catalog's non-stars sit in, by IAU code (docs/non-stellar-objects.md).
+    private static let constellationNames = ["And": "Andromeda", "Aur": "Auriga", "Cnc": "Cancer",
+                                             "Car": "Carina", "Tuc": "Tucana"]
+
+    /// What a non-star is: "A globular cluster in Carina." (the distance line above says how far).
+    private static func object(of s: Star) -> String {
+        let article = "aeiou".contains(s.kind.first ?? " ") ? "An" : "A"
+        let place = s.constellation.flatMap { constellationNames[$0] }.map { " in \($0)" } ?? ""
+        return "\(article) \(s.kind)\(place)."
+    }
+
     private static func kind(of s: Star) -> String? {
+        if s.kind != "star" { return object(of: s) }
         guard let t = s.teff else { return nil }
         let kind = t < 3900 ? "A cool red star" : t < 5300 ? "An orange star" : t < 6000 ? "A yellow star like the Sun"
             : t < 7500 ? "A white star" : "A hot blue-white star"

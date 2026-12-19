@@ -8,7 +8,13 @@ struct FactsSheet: View {
     private let year = Calendar.current.component(.year, from: .now)
 
     var body: some View {
-        if case .system(let id, let planetID, _) = sky.place, let star = sky.galaxy.star(id) {
+        // A system, or a circled non-star, whose facts are all there is to show (#49).
+        let picked: (Star, Planet.ID?)? = switch sky.place {
+        case .system(let id, let planetID, _): sky.galaxy.star(id).map { ($0, planetID) }
+        case .locked(let id, _): sky.galaxy.star(id).flatMap { $0.kind == "star" ? nil : ($0, nil) }
+        case .roam: nil
+        }
+        if let (star, planetID) = picked {
             let planet = star.planets.first { $0.id == planetID }
             let moon = sky.selectedMoon.flatMap { $0.parent == planet?.name ? $0 : nil }
             let planetMoons = planet.map { systemMoons(sky.galaxy.moons, star: star.name, parent: $0.name) } ?? []
@@ -65,7 +71,8 @@ struct SearchSheet: View {
                             HStack {
                                 Text(star.name).foregroundStyle(Theme.ink)
                                 Spacer()
-                                Text(star.planets.isEmpty ? "no known planets" : "\(star.planets.count) planet\(star.planets.count == 1 ? "" : "s")")
+                                Text(star.kind != "star" ? star.kind
+                                     : star.planets.isEmpty ? "no known planets" : "\(star.planets.count) planet\(star.planets.count == 1 ? "" : "s")")
                                     .foregroundStyle(Theme.dim)
                             }
                         }

@@ -44,11 +44,13 @@
     const [, ...lines] = csv.trim().split(/\r?\n/);
     const near = (a, ra, dec) => Math.abs(a.dec - dec) < 0.02 && Math.abs(a.ra - ra) * Math.cos(dec * RAD) < 0.02;
     return lines.flatMap(line => {
-      const [name, ra, dec, distance, spectral] = fields(line);
+      const [name, ra, dec, distance, spectral, , kind, con] = fields(line);
       if (hosts.some(h => near(h, Number(ra), Number(dec)))) return [];
       return [{
         name, ra: Number(ra), dec: Number(dec), distance: distance ? Number(distance) : null, spectral,
-        teff: CLASS_TEMP[spectral.match(/[OBAFGKM]/)?.[0]] ?? 5500, radius: null, mass: null, planets: [],
+        // No spectral class (for example "~") means no temperature is known; none is invented.
+        teff: CLASS_TEMP[spectral.match(/[OBAFGKM]/)?.[0]] ?? null, radius: null, mass: null, planets: [],
+        kind: kind || 'star', con: con || null,
       }];
     });
   };
