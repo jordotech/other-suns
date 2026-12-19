@@ -378,15 +378,21 @@ public struct Galaxy: Sendable {
         }
     }
 
-    /// What the heart sits beside and where it is drawn: the star the locked view circles, or the planet picked in a
-    /// system. nil when nothing is picked, or when it is not drawn.
+    /// What the heart sits beside and where it is drawn: the star the locked view circles, the planet picked in a
+    /// system, or — with a moon picked in that planet's view — the moon itself (#52), so the heart marks and
+    /// saves what is picked. nil when nothing is picked, or when it is not drawn.
     public func selection(_ snap: Snapshot, _ vp: Viewport) -> (object: SavedLocation.Object, at: SIMD2<Double>)? {
         switch snap.place {
         case .locked(let id, _):
             guard let at = place(of: id, snap.place.scale), let p = snap.place.project(at, vp) else { return nil }
             return (.star(id), SIMD2(p.x, p.y))
         case .system(let id, let planet?, _):
-            if let view = planetView(snap, vp) { return (.planet(planet, star: id), view.center) }
+            if let view = planetView(snap, vp) {
+                if let code = snap.selectedMoon, let mark = view.marks.first(where: { $0.moon.code == code }) {
+                    return (.moon(name: mark.moon.name, code: code, planet: planet, star: id), mark.at)
+                }
+                return (.planet(planet, star: id), view.center)
+            }
             guard let dot = system(snap, vp)?.marks.first(where: { $0.planet.id == planet }) else { return nil }
             return (.planet(planet, star: id), dot.at)
         case .roam, .system(_, nil, _):

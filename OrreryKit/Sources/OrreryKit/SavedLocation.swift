@@ -8,12 +8,16 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         case star(name: Star.ID, yaw: Double, pitch: Double, dist: Double)
         /// A planet picked inside its star's system, and the system's tilt and zoom.
         case planet(name: Planet.ID, star: Star.ID, tilt: Double, zoom: Double)
+        /// A moon picked in its planet's view (#52), and that view's tilt and zoom. A new case only: files written
+        /// before it hold star and planet cases alone, and still decode.
+        case moon(name: String, code: Int, planet: Planet.ID, star: Star.ID, tilt: Double, zoom: Double)
     }
 
     /// What was saved, without where the viewer was. There is one save per object.
     public enum Object: Hashable, Sendable {
         case star(Star.ID)
         case planet(Planet.ID, star: Star.ID)
+        case moon(name: String, code: Int, planet: Planet.ID, star: Star.ID)
     }
 
     public let view: View
@@ -21,19 +25,33 @@ public struct SavedLocation: Codable, Equatable, Sendable {
     public let scale: Scale
     public let name: String
     public let created: Date
+    /// The system or planet view's yaw when it was saved (#52). Optional, so a file written before it — which has
+    /// no spin at all — still decodes, as nil; the whole file is read at once, so a required field would lose
+    /// every save in it.
+    public let spin: Double?
 
-    public init(view: View, scale: Scale, name: String, created: Date) {
-        self.view = view; self.scale = scale; self.name = name; self.created = created
+    public init(view: View, scale: Scale, name: String, created: Date, spin: Double? = nil) {
+        self.view = view; self.scale = scale; self.name = name; self.created = created; self.spin = spin
     }
 
-    /// What the heart saves in this view, named after its object: the star the locked view circles, or the planet picked
-    /// in a system. nil when nothing is picked.
-    public init?(_ snap: Snapshot, created: Date) {
+    /// What the heart saves in this view, named after its object: the star the locked view circles, the planet picked
+    /// in a system, or — with a moon picked in that planet's view — the moon itself (#52), named for what it is, as
+    /// "Europa, moon of Jupiter". `moon` is the picked moon, for its name; the snapshot carries only its code.
+    /// nil when nothing is picked, or when a moon is picked but is not the one handed in: saving the planet instead
+    /// would keep the wrong object.
+    public init?(_ snap: Snapshot, moon: Moon? = nil, created: Date) {
         switch snap.place {
         case .locked(let id, let c):
             self.init(view: .star(name: id, yaw: c.yaw, pitch: c.pitch, dist: c.dist), scale: c.scale, name: id, created: created)
         case .system(let id, let planet?, let c):
-            self.init(view: .planet(name: planet, star: id, tilt: snap.tilt, zoom: snap.zoom), scale: c.scale, name: planet, created: created)
+            if snap.planetView == planet, let code = snap.selectedMoon {
+                guard let moon, moon.code == code, moon.parent == planet else { return nil }
+                self.init(view: .moon(name: moon.name, code: code, planet: planet, star: id, tilt: snap.tilt, zoom: snap.zoom),
+                          scale: c.scale, name: "\(moon.name), moon of \(planet)", created: created, spin: snap.spin)
+            } else {
+                self.init(view: .planet(name: planet, star: id, tilt: snap.tilt, zoom: snap.zoom),
+                          scale: c.scale, name: planet, created: created, spin: snap.spin)
+            }
         case .roam, .system(_, nil, _):
             return nil
         }
@@ -41,8 +59,10 @@ public struct SavedLocation: Codable, Equatable, Sendable {
 
     public var object: Object {
         switch view {
-        case .star(let name, _, _, _): .star(name)
-        case .planet(let name, let star, _, _): .planet(name, star: star)
+        case .star(let name, _, _, _): return .star(name)
+        case .planet(let name, let star, _, _): return .planet(name, star: star)
+        case .moon(let name, let code, let planet, let star, _, _):
+            return .moon(name: name, code: code, planet: planet, star: star)
         }
     }
 
@@ -50,22 +70,57 @@ public struct SavedLocation: Codable, Equatable, Sendable {
     public var star: Star.ID {
         switch view {
         case .star(let name, _, _, _): name
-        case .planet(_, let star, _, _): star
+        case .planet(_, let star, _, _), .moon(_, _, _, let star, _, _): star
         }
     }
 
     /// The saved view in this catalog: the locked view at the saved camera, or the planet's system with the planet
-    /// picked, which goes back to its star as seen from where free roam starts. nil when the catalog has lost the object.
+    /// picked, which goes back to its star as seen from where free roam starts. A moon's place is its planet's
+    /// system likewise; `landing` says which view inside it opens. nil when the catalog has lost the object — for
+    /// a moon, when the moon data no longer has it, so it leaves the list but stays in the file.
     public func place(in galaxy: Galaxy) -> Place? {
         switch view {
         case .star(let id, let yaw, let pitch, let dist):
             guard let target = galaxy.place(of: id, scale) else { return nil }
             return .locked(id, Camera(yaw: yaw, pitch: pitch, dist: dist, target: target, scale: scale))
         case .planet(let planet, let id, _, _):
-            guard let star = galaxy.star(id), star.planets.contains(where: { $0.id == planet }) else { return nil }
-            let start = Camera.overview
-            return .system(id, planet: planet, camera: Camera(yaw: start.yaw, pitch: start.pitch, dist: scale.arrival(at: star) ?? start.dist,
-                                                              target: galaxy.place(of: id, scale) ?? .zero, scale: scale))
+            return systemPlace(planet: planet, star: id, in: galaxy)
+        case .moon(_, let code, let planet, let id, _, _):
+            guard systemMoons(galaxy.moons, star: id, parent: planet).contains(where: { $0.code == code }) else { return nil }
+            return systemPlace(planet: planet, star: id, in: galaxy)
+        }
+    }
+
+    private func systemPlace(planet: Planet.ID, star id: Star.ID, in galaxy: Galaxy) -> Place? {
+        guard let star = galaxy.star(id), star.planets.contains(where: { $0.id == planet }) else { return nil }
+        let start = Camera.overview
+        return .system(id, planet: planet, camera: Camera(yaw: start.yaw, pitch: start.pitch, dist: scale.arrival(at: star) ?? start.dist,
+                                                          target: galaxy.place(of: id, scale) ?? .zero, scale: scale))
+    }
+
+    /// Where going to this save puts the viewer, inside its place: a saved moon opens its planet's view with the
+    /// moon picked, a saved planet with moons opens its planet view, and a planet without moons opens in its
+    /// system as before (#52). The tilt, spin and zoom are the saved ones; a save from before spin was kept
+    /// lands unturned.
+    public struct Landing: Equatable, Sendable {
+        public let place: Place
+        public let planetView: Planet.ID?
+        public let selectedMoon: Int?
+        public let tilt, spin, zoom: Double
+    }
+
+    public func landing(in galaxy: Galaxy) -> Landing? {
+        guard let place = place(in: galaxy) else { return nil }
+        switch view {
+        case .star:
+            return Landing(place: place, planetView: nil, selectedMoon: nil, tilt: 0, spin: 0, zoom: 1)
+        case .planet(let planet, let id, let tilt, let zoom):
+            return Landing(place: place,
+                           planetView: galaxy.opensPlanetView(star: id, planet: planet) ? planet : nil,
+                           selectedMoon: nil, tilt: tilt, spin: spin ?? 0, zoom: zoom)
+        case .moon(_, let code, let planet, _, let tilt, let zoom):
+            return Landing(place: place, planetView: planet, selectedMoon: code,
+                           tilt: tilt, spin: spin ?? 0, zoom: zoom)
         }
     }
 }

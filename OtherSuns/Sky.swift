@@ -299,9 +299,10 @@ final class Sky {
 
     func forget(_ object: SavedLocation.Object) { favorites.remove(object) }
 
-    /// The heart: keep the picked star or planet with where the viewer is now, or forget it.
+    /// The heart: keep the picked star, planet or moon with where the viewer is now, or forget it.
     func toggleSaved(at t: TimeInterval) {
-        guard let here = SavedLocation(snapshot(at: t), created: Date(timeIntervalSinceReferenceDate: t)) else { return }
+        guard let here = SavedLocation(snapshot(at: t), moon: selectedMoon,
+                                       created: Date(timeIntervalSinceReferenceDate: t)) else { return }
         favorites.toggle(here)
     }
 
@@ -376,14 +377,17 @@ final class Sky {
         return .locked(id, c)
     }
 
-    /// Puts the viewer exactly at a saved place, with a system's tilt and zoom.
+    /// Puts the viewer exactly at a saved place: a saved moon in its planet's view with the moon picked, a saved
+    /// planet with moons in its planet view, the rest as before, at the saved tilt, spin and zoom (#52).
     private func land(_ saved: SavedLocation) {
-        guard let landing = saved.place(in: galaxy) else { return }
-        planetView = nil
-        selectedMoon = nil
-        spin = 0
-        place = landing
-        if case .planet(_, _, let tilt, let zoom) = saved.view { self.tilt = tilt; self.zoom = zoom }
+        guard let landing = saved.landing(in: galaxy) else { return }
+        planetView = landing.planetView
+        selectedMoon = landing.selectedMoon.flatMap { code in galaxy.moons.first { $0.code == code } }
+        tilt = landing.tilt
+        spin = landing.spin
+        zoom = landing.zoom
+        planetZoom = landing.zoom
+        place = landing.place
     }
 
     /// The galaxy camera now: the locked view's, or in free roam one circling the point ahead of the eye as far off as
