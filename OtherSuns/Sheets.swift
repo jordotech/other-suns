@@ -25,8 +25,10 @@ struct FactsSheet: View {
                         lines(Facts.of(planet, around: star))
                         if moon == nil, !planetMoons.isEmpty {
                             Text("\(planetMoons.count) known moon\(planetMoons.count == 1 ? "" : "s") "
-                                + "orbit\(planetMoons.count == 1 ? "s" : "") \(planet.name), drawn enlarged "
-                                + "around it. Tap one for its facts.")
+                                + "orbit\(planetMoons.count == 1 ? "s" : "") \(planet.name). "
+                                + (sky.planetView == planet.id
+                                    ? "They are drawn enlarged around it. Tap one for its facts."
+                                    : "Tap \(planet.name) to see them enlarged around it."))
                                 .font(.body).foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

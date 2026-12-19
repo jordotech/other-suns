@@ -25,7 +25,10 @@ struct Renderer {
         switch snap.place {
         case .roam: return drawGalaxy(&ctx, circling: nil)
         case .locked(let id, let camera): return drawGalaxy(&ctx, circling: (id, camera))
-        case .system(_, let planet, _): drawSystem(&ctx, selected: planet); return 0
+        case .system(_, let planet, _):
+            if let view = galaxy.planetView(snap, viewport) { drawPlanetView(&ctx, view) }
+            else { drawSystem(&ctx, selected: planet) }
+            return 0
         }
     }
 
@@ -103,7 +106,6 @@ struct Renderer {
     private func drawSystem(_ ctx: inout GraphicsContext, selected: Planet.ID?) {
         guard let system = galaxy.system(snap, viewport) else { return }
         drawOrbits(&ctx, system.warp, system.star, system.marks, selected: selected, zoneLimit: .infinity)
-        drawMoons(&ctx)
         let center = CGPoint(x: viewport.systemCenter.x, y: viewport.systemCenter.y)
         dot(&ctx, at: center, diameter: 12, color: Color(hex: starColor(teff: system.star.teff)))
         if system.marks.isEmpty {
@@ -165,11 +167,21 @@ struct Renderer {
         }
     }
 
-    /// The selected planet's moons (#46), enlarged around its dot on the log scale
+    /// A planet's own view (#46): the planet centred and named, its moons enlarged
+    /// around it, and no other planets' orbits. The centre holds still as the clock
+    /// runs — the view follows the planet — while the moons move around it.
+    private func drawPlanetView(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout) {
+        drawMoons(&ctx, view.marks)
+        let center = CGPoint(x: view.center.x, y: view.center.y)
+        dot(&ctx, at: center, diameter: view.planetRadius * 2, color: Color(hex: view.color))
+        label(&ctx, view.planet.name, at: CGPoint(x: center.x, y: center.y - view.planetRadius - 6),
+              anchor: .bottom, color: Theme.ink)
+    }
+
+    /// The centred planet's moons (#46), enlarged around it on the log scale
     /// MoonOrbit lays out. Orbit lines first, then dots and the largest moons' names
     /// in the planet-label palette, dimmed where they collide as planet labels are.
-    private func drawMoons(_ ctx: inout GraphicsContext) {
-        let marks = galaxy.moonMarks(snap, viewport)
+    private func drawMoons(_ ctx: inout GraphicsContext, _ marks: [MoonMark]) {
         guard !marks.isEmpty else { return }
         for mark in marks where mark.showsOrbit {
             var line = Path()
@@ -181,7 +193,7 @@ struct Renderer {
         let named = marks.filter(\.labelled)
         let colors = planetLabelColors(named.map(\.moon.name))
         let labels = named.enumerated().map { index, mark in
-            let resolved = ctx.resolve(Text(mark.moon.name).font(.caption2.weight(.medium))
+            let resolved = ctx.resolve(Text(mark.moon.name).font(.caption.weight(.medium))
                 .foregroundStyle(Color(hex: colors[index])))
             let size = resolved.measure(in: CGSize(width: 400, height: 100))
             let right = mark.at.x + mark.radius + 3, left = mark.at.x - mark.radius - 3

@@ -345,7 +345,6 @@ private struct MenuBar: View {
 /// rate is still a menu of the old presets, now with a chevron so it looks tappable; the slider is the point.
 private struct TimeBar: View {
     let sky: Sky
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private static let speeds: [(String, Double)] = [
         ("An hour a second", 1 / 24), ("A day a second", 1), ("A week a second", 7),
@@ -354,18 +353,15 @@ private struct TimeBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            // At accessibility text sizes one row leaves the date a few letters wide, so the rate goes below it.
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                : AnyLayout(HStackLayout(spacing: 10))
-            layout {
-                HStack(spacing: 10) {
-                    playPause
-                    today
-                    date
-                }
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            HStack(spacing: 10) {
+                playPause
+                today
+                Spacer(minLength: 0)
                 rate
             }
+            // The date on its own line: beside the rate, with the menu rail taking
+            // the bar's right end (#47), it was squeezed to a sliver on a phone.
+            date
             slider
         }
         .font(.subheadline)
@@ -399,6 +395,7 @@ private struct TimeBar: View {
             Text(Date(timeIntervalSince1970: (jd - 2440587.5) * 86400), format: .dateTime.day().month(.abbreviated).year())
                 .monospacedDigit()
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .accessibilityIdentifier("date")
         }
     }

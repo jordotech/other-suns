@@ -90,8 +90,8 @@ public func systemMoons(_ all: [Moon], star: String, parent: String) -> [Moon] {
     star == "Sun" ? all.filter { $0.parent == parent }.sorted { $0.aKm < $1.aKm } : []
 }
 
-/// A moon as drawn around its selected parent: dot, orbit outline, and whether it is
-/// named. Screen points, like PlanetMark.
+/// A moon as drawn around its centred parent in the planet view: dot, orbit
+/// outline, and whether it is named. Screen points, like PlanetMark.
 public struct MoonMark: Sendable {
     public let moon: Moon
     public let at: SIMD2<Double>
@@ -103,16 +103,18 @@ public struct MoonMark: Sendable {
     public let showsOrbit: Bool
 }
 
-/// Lay a planet's moons out around its dot. Real distances are invisible at system
+/// Lay a planet's moons out around it. Real distances are invisible at system
 /// scale (the Moon's orbit is 0.26% of Earth's), so distances are enlarged onto a log
 /// scale: the innermost moon sits at 18% of `maxRadius`, the outermost at `maxRadius`,
 /// order preserved, each moon keeping its true direction from the parent. Squash and
-/// lift are the system view's tilt, as in Warp. Only the eight largest moons are
+/// lift are the view's tilt and spin its yaw, turned as Warp turns a system, so a
+/// sideways drag swings the moons round the planet. `dotScale` grows the dots for
+/// the planet view's larger stage. Only the eight largest moons are
 /// labelled (Saturn has 292), plus the selected one; orbit lines follow the same rule
 /// for the big swarms, while smaller systems draw every orbit.
 public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2<Double>,
-                      maxRadius: Double, squash: Double, lift: Double,
-                      selectedCode: Int?, at jd: Double) -> [MoonMark] {
+                      maxRadius: Double, squash: Double, lift: Double, spin: Double = 0,
+                      dotScale: Double = 1, selectedCode: Int?, at jd: Double) -> [MoonMark] {
     let moons = systemMoons(all, star: star, parent: parent)
     guard let innermost = moons.first?.aKm, let outermost = moons.last?.aKm else { return [] }
     let labelled = Set(moons.sorted { ($0.radiusKm ?? 0) > ($1.radiusKm ?? 0) }.prefix(8).map(\.code))
@@ -121,20 +123,26 @@ public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2
         let share = (log(max(km, 1)) - log(innermost)) / (log(outermost) - log(innermost))
         return maxRadius * (0.18 + 0.82 * min(1, max(0, share)))
     }
+    let c = cos(spin), n = sin(spin)
     let place = { (km: SIMD3<Double>) -> SIMD2<Double> in
         let distance = (km * km).sum().squareRoot()
         guard distance > 0 else { return center }
         let unit = km / distance, shown = displayRadius(distance)
-        return SIMD2(center.x + unit.x * shown, center.y - (unit.y * squash + unit.z * lift) * shown)
+        // Turned in the orbit plane by the spin, as Warp turns a point.
+        let turned = SIMD3(unit.x * c - unit.y * n, unit.x * n + unit.y * c, unit.z)
+        return SIMD2(center.x + turned.x * shown, center.y - (turned.y * squash + turned.z * lift) * shown)
     }
+    // The viewer's direction, as Warp.depth works it out, for label dimming.
+    let viewer = SIMD3(-n * lift, -c * lift, squash)
+    let viewerLength = (viewer * viewer).sum().squareRoot()
     return moons.map { moon in
         let position = moon.positionKm(at: jd)
         let distance = (position * position).sum().squareRoot()
         let unit = distance > 0 ? position / distance : .zero
         let selected = moon.code == selectedCode
         return MoonMark(moon: moon, at: place(position), path: moon.orbitPathKm().map(place),
-                        depth: -unit.y * lift + unit.z * squash,
-                        radius: moon.radiusKm.map { min(4.5, max(2, 1.2 * ($0 / 100).squareRoot())) } ?? 1.5,
+                        depth: viewerLength == 0 ? 0 : (unit * viewer).sum() / viewerLength,
+                        radius: (moon.radiusKm.map { min(4.5, max(2, 1.2 * ($0 / 100).squareRoot())) } ?? 1.5) * dotScale,
                         labelled: labelled.contains(moon.code) || selected,
                         showsOrbit: moons.count <= 40 || moon.radiusKm != nil || selected)
     }
