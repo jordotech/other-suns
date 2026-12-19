@@ -21,7 +21,7 @@ struct FactsSheet: View {
             // picked planet, or the star itself — a non-star circled in the locked view included.
             let title = sky.galaxy.titleObject(sky.snapshot(at: Date.timeIntervalSinceReferenceDate),
                                                moon: sky.selectedMoon)
-            let moon = if case .moon = title { sky.selectedMoon } else { nil }
+            let moon: Moon? = if case .moon = title { sky.selectedMoon } else { nil }
             let planetMoons = planet.map { systemMoons(sky.galaxy.moons, star: star.name, parent: $0.name) } ?? []
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
