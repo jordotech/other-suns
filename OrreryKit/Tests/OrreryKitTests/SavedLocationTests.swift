@@ -7,8 +7,12 @@ import Testing
 let monday = Date(timeIntervalSinceReferenceDate: 787_000_000), tuesday = monday + 86400
 let lockedOnHost = Camera(yaw: 2.7, pitch: -0.4, dist: 3e-6, target: host.place(.real)!, scale: .real)
 
-func saved(_ place: Place, tilt: Double = 0, zoom: Double = 1, on day: Date = monday) -> SavedLocation? {
-    SavedLocation(Snapshot(place: place, arrived: 1, jd: 2461389.123, tilt: tilt, zoom: zoom), created: day)
+func saved(_ place: Place, tilt: Double = 0, zoom: Double = 1, spin: Double = 0,
+           planetView: Planet.ID? = nil, selectedMoon: Int? = nil, moon: Moon? = nil,
+           on day: Date = monday) -> SavedLocation? {
+    SavedLocation(Snapshot(place: place, arrived: 1, jd: 2461389.123, tilt: tilt, zoom: zoom,
+                           selectedMoon: selectedMoon, spin: spin, planetView: planetView),
+                  moon: moon, created: day)
 }
 
 func temporaryFile() -> URL { FileManager.default.temporaryDirectory.appending(path: "saved-\(UUID().uuidString).json") }
@@ -197,4 +201,116 @@ func lockedOnHost(_ scale: Scale, arrivals: Double) -> Snapshot {
     store.toggle(here)
     #expect(store.found(in: pair) == [here])
     #expect(Favorites(file: file).all == [here, gone])
+}
+
+// Moons (#52): with a moon picked in a planet view the heart keeps that moon, not its planet, and going back to it
+// reopens the planet view with the moon picked. A saved planet with moons opens its planet view too.
+
+let moonGalaxy = Galaxy(Catalog(stars: [.sun, host]), moons: moons)
+let europa = moons.first { $0.code == 502 }!
+
+func savedEuropa(on day: Date = monday) -> SavedLocation? {
+    saved(.system("Sun", planet: "Jupiter", camera: overview(.real)), tilt: 0.8, zoom: 2.5, spin: 1.2,
+          planetView: "Jupiter", selectedMoon: 502, moon: europa, on: day)
+}
+
+@Test func theHeartSavesThePickedMoonNotItsPlanet() throws {
+    let save = try #require(savedEuropa())
+    #expect(save.view == .moon(name: "Europa", code: 502, planet: "Jupiter", star: "Sun", tilt: 0.8, zoom: 2.5))
+    #expect(save.name == "Europa, moon of Jupiter")
+    #expect(save.object == .moon(name: "Europa", code: 502, planet: "Jupiter", star: "Sun"))
+    #expect(save.star == "Sun" && save.spin == 1.2)
+    // With no moon picked in the same planet view, the heart keeps the planet, spin and all.
+    let planet = try #require(saved(.system("Sun", planet: "Jupiter", camera: overview(.real)),
+                                    tilt: 0.8, zoom: 2.5, spin: 1.2, planetView: "Jupiter"))
+    #expect(planet.view == .planet(name: "Jupiter", star: "Sun", tilt: 0.8, zoom: 2.5))
+    #expect(planet.name == "Jupiter" && planet.spin == 1.2)
+}
+
+@Test func theHeartSitsBesideThePickedMoonAndShowsItsSavedState() throws {
+    let place = Place.system("Sun", planet: "Jupiter", camera: overview(.real))
+    let withMoon = Snapshot(place: place, arrived: 1, jd: 2461389.123, tilt: 0, zoom: 1,
+                            selectedMoon: 502, planetView: "Jupiter")
+    let pick = try #require(moonGalaxy.selection(withMoon, phone))
+    let mark = try #require(moonGalaxy.planetView(withMoon, phone)?.marks.first { $0.moon.code == 502 })
+    #expect(pick.object == .moon(name: "Europa", code: 502, planet: "Jupiter", star: "Sun") && pick.at == mark.at)
+    // No moon picked: the heart is beside the centred planet, for the planet.
+    let noMoon = Snapshot(place: place, arrived: 1, jd: 2461389.123, tilt: 0, zoom: 1, planetView: "Jupiter")
+    let planetPick = try #require(moonGalaxy.selection(noMoon, phone))
+    #expect(planetPick.object == .planet("Jupiter", star: "Sun") && planetPick.at == phone.systemCenter)
+}
+
+@Test func aSavedMoonRoundTripsThroughItsFileAndLandsInThePlanetViewWithTheMoonPicked() throws {
+    let file = temporaryFile()
+    var store = Favorites(file: file)
+    let save = try #require(savedEuropa())
+    store.toggle(save)
+    let back = try #require(Favorites(file: file).all.first)
+    #expect(back == save)
+    let landing = try #require(back.landing(in: moonGalaxy))
+    guard case .system("Sun", planet: "Jupiter", _) = landing.place else {
+        Issue.record("\(landing.place)")
+        return
+    }
+    #expect(landing.planetView == "Jupiter" && landing.selectedMoon == 502)
+    #expect(landing.tilt == 0.8 && landing.spin == 1.2 && landing.zoom == 2.5)
+}
+
+@Test func aSavedPlanetWithMoonsLandsInItsPlanetViewAndOneWithoutInItsSystem() throws {
+    let jupiter = try #require(saved(.system("Sun", planet: "Jupiter", camera: overview(.real)),
+                                     tilt: 0.8, zoom: 2.5, spin: 1.2))
+    let landing = try #require(jupiter.landing(in: moonGalaxy))
+    #expect(landing.planetView == "Jupiter" && landing.selectedMoon == nil)
+    #expect(landing.tilt == 0.8 && landing.spin == 1.2 && landing.zoom == 2.5)
+    let mercury = try #require(saved(.system("Sun", planet: "Mercury", camera: overview(.real))))
+    let plain = try #require(mercury.landing(in: moonGalaxy))
+    guard case .system("Sun", planet: "Mercury", _) = plain.place else {
+        Issue.record("\(plain.place)")
+        return
+    }
+    #expect(plain.planetView == nil && plain.selectedMoon == nil)
+}
+
+@Test func aFileWrittenByTheCurrentVersionStillLoadsWithBothEntries() throws {
+    // Written by the app before #52 (one planet, one star): no moon case, no spin.
+    let file = temporaryFile()
+    try Data(#"[{"created":787086400,"name":"Jupiter","scale":"real","view":{"planet":{"name":"Jupiter","star":"Sun","tilt":0.8,"zoom":2.5}}},{"created":787000000,"name":"Sun","scale":"real","view":{"star":{"dist":70,"name":"Sun","pitch":0.35,"yaw":0.6}}}]"#.utf8)
+        .write(to: file)
+    let store = Favorites(file: file)
+    #expect(store.all.count == 2)
+    #expect(store.all.first?.view == .planet(name: "Jupiter", star: "Sun", tilt: 0.8, zoom: 2.5))
+    #expect(store.all.last?.view == .star(name: "Sun", yaw: 0.6, pitch: 0.35, dist: 70))
+    #expect(store.all.allSatisfy { $0.spin == nil })
+    #expect(store.found(in: moonGalaxy).count == 2)
+    // And saving a moon into that file keeps the old entries readable.
+    var grown = store
+    grown.toggle(try #require(savedEuropa(on: tuesday)))
+    #expect(Favorites(file: file).all.count == 3)
+}
+
+@Test func savingAMoonAndSavingItsPlanetAreSeparateEntries() throws {
+    let file = temporaryFile()
+    var store = Favorites(file: file)
+    let moon = try #require(savedEuropa())
+    let planet = try #require(saved(.system("Sun", planet: "Jupiter", camera: overview(.real)),
+                                    tilt: 0.8, zoom: 2.5, spin: 1.2, planetView: "Jupiter", on: tuesday))
+    store.toggle(moon)
+    store.toggle(planet)
+    #expect(store.all == [planet, moon])
+    #expect(store.contains(moon.object) && store.contains(planet.object))
+    // The heart again on the moon forgets just the moon.
+    store.toggle(moon)
+    #expect(store.all == [planet] && Favorites(file: file).all == [planet])
+}
+
+@Test func aMoonMissingFromTheDataIsLeftOutOfTheListButKeptInTheFile() throws {
+    let file = temporaryFile()
+    var store = Favorites(file: file)
+    let moon = try #require(savedEuropa())
+    store.toggle(moon)
+    let withoutMoons = Galaxy(Catalog(stars: [.sun]))
+    #expect(store.found(in: withoutMoons).isEmpty)
+    #expect(moon.place(in: withoutMoons) == nil && moon.landing(in: withoutMoons) == nil)
+    #expect(Favorites(file: file).all == [moon])
+    #expect(store.found(in: moonGalaxy) == [moon])
 }

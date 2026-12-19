@@ -2,7 +2,7 @@ import OrreryKit
 import QuartzCore
 import SwiftUI
 
-/// A heart beside the picked star or planet, swaying gently so it reads as solid: filled pink once that object is saved,
+/// A heart beside the picked star, planet or moon, swaying gently so it reads as solid: filled pink once that object is saved,
 /// a dim glassy heart before. Beside a star it shows only once you are close. A tap keeps the object with where the viewer is
 /// now, or forgets it.
 struct HeartButton: View {
@@ -30,7 +30,9 @@ struct HeartButton: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: { switch pick.object { case .star(let name), .planet(let name, _): "Save \(name)" } }()))
+                .accessibilityLabel(Text(verbatim: { switch pick.object {
+                    case .star(let name), .planet(let name, _), .moon(let name, _, _, _): "Save \(name)"
+                } }()))
                 .accessibilityValue(saved ? "saved" : "not saved")
                 .accessibilityIdentifier("heart")
                 .opacity(alpha)

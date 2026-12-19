@@ -118,7 +118,7 @@ struct SavedSheet: View {
             .scrollContentBackground(.hidden)
             .overlay {
                 if saves.isEmpty {
-                    Text("Tap the heart beside a star or a planet to keep it here.")
+                    Text("Tap the heart beside a star, a planet or a moon to keep it here.")
                         .foregroundStyle(Theme.dim).multilineTextAlignment(.center).padding(32)
                 }
             }
@@ -132,7 +132,7 @@ struct SavedSheet: View {
     /// Worked out as the sheet opens; you cannot move with it open, so it needs no live count.
     private func detail(_ save: SavedLocation) -> String {
         guard let star = sky.galaxy.star(save.star) else { return "" }
-        let prefix = if case .planet = save.view { "\(star.name) · " } else { "" }
+        let prefix = if case .star = save.view { "" } else { "\(star.name) · " }
         guard let place = sky.galaxy.place(of: save.star, .real) else { return prefix + "Distance not measured" }
         return prefix + savedDistanceText(place: place, you: sky.you(at: Date.timeIntervalSinceReferenceDate),
                                           home: sky.homePlace)
