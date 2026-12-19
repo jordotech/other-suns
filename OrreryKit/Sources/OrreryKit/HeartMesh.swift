@@ -19,7 +19,12 @@ public struct HeartMesh: Sendable {
     /// The classic heart curve, clockwise from the notch, one unit wide and centred.
     public static let outline: [SIMD2<Double>] = (0..<128).map { i in
         let t = Double(i) / 128 * 2 * .pi
-        return SIMD2(16 * pow(sin(t), 3), 13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t) + 2.5) / 32
+        // Split with explicit types: the one-expression form times out the Linux
+        // Swift type-checker (pow overloads), though Darwin accepts it.
+        let s = sin(t)
+        let x: Double = 16 * s * s * s
+        let y: Double = 13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t) + 2.5
+        return SIMD2(x, y) / 32
     }
 
     /// Half the heart's depth, reached in the middle: a puffy 0.36 deep against its one unit of width.

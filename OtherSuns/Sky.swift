@@ -33,6 +33,11 @@ final class Sky {
     }
     /// Search, About, the saved locations or Preferences, over whatever else is showing.
     var overlay: Sheet?
+    /// The moon picked in the planet view (#46); its facts head the sheet.
+    private(set) var selectedMoon: Moon?
+    /// The planet whose own view is open, one level below its star's system (#46);
+    /// nil in the plain system view. It is always the picked planet.
+    private(set) var planetView: Planet.ID?
     /// Home, for the saved list's distances and the way back. The Sun for now; override home (#12) changes this one value.
     static let home: Star.ID = "Sun"
     /// The sky options from Preferences, kept on the device by SkyView and read into every snapshot.
@@ -58,7 +63,13 @@ final class Sky {
     private var waking: Task<Void, Never>?
     private var idleSince: TimeInterval
     private var tilt = 0.0
+    /// Yaw of the system and planet views, from a sideways drag; shared, so the
+    /// planet view opens turned as the system was and back again.
+    private var spin = 0.0
     private var zoom = 1.0
+    /// The planet view's own zoom, so pinching in on the moons does not leave the
+    /// system behind it zoomed in when the viewer goes back.
+    private var planetZoom = 1.0
     /// What a pinch started from: the locked camera's distance or the system's zoom. In free roam, the magnification of
     /// its last step instead, since each step depends on where the eye has got to.
     private var pinchFrom: Double?
@@ -80,8 +91,9 @@ final class Sky {
 
     func snapshot(at t: TimeInterval) -> Snapshot {
         Snapshot(place: place(at: t), arrived: flight.map { max(0, (progress($0, t) - 0.6) / 0.4) } ?? 1,
-                 jd: clock.jd(at: t), tilt: tilt, zoom: zoom, show: show, tint: tint,
-                 destination: trip.destination?.saved.star)
+                 jd: clock.jd(at: t), tilt: tilt, zoom: planetView == nil ? zoom : planetZoom,
+                 show: show, tint: tint, destination: trip.destination?.saved.star,
+                 selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView)
     }
 
     /// Where home is in the galaxy at true scale.
@@ -119,7 +131,10 @@ final class Sky {
             camera.pitch = max(-1.5, min(1.5, camera.pitch + dy * 0.005))
             place = .locked(id, camera)
         case .system:
-            tilt = (tilt + dy * 0.008).truncatingRemainder(dividingBy: 2 * .pi)
+            // Sideways yaws, vertical tilts, in the planet view as in the system.
+            let angles = SystemAngles(tilt: tilt, spin: spin).turned(dx: dx, dy: dy)
+            tilt = angles.tilt
+            spin = angles.spin
         }
     }
 
@@ -136,8 +151,13 @@ final class Sky {
             camera.dist = clamped(pinchFrom! / pow(scale, camera.scale.zoomSpeed), camera.scale)
             place = .locked(id, camera)
         case .system:
-            if pinchFrom == nil { pinchFrom = zoom }
-            zoom = max(0.3, min(20, pinchFrom! * scale))
+            if planetView == nil {
+                if pinchFrom == nil { pinchFrom = zoom }
+                zoom = max(0.3, min(20, pinchFrom! * scale))
+            } else {
+                if pinchFrom == nil { pinchFrom = planetZoom }
+                planetZoom = max(0.3, min(20, pinchFrom! * scale))
+            }
         }
     }
 
@@ -176,7 +196,18 @@ final class Sky {
         switch galaxy.tap(at: point, snapshot(at: t), viewport) {
         case .fly(let id): fly(to: id, at: t)
         case .open(let id, let planet): open(id, planet: planet, at: t)
-        case .select(let planet): if case .system(let id, _, let camera) = place { place = .system(id, planet: planet, camera: camera) }
+        case .openPlanet(let planet):
+            // One level down: the planet centred with its moons, from the start
+            // of its own zoom; the tilt and spin carry over from the system.
+            selectedMoon = nil
+            planetView = planet
+            planetZoom = 1
+            if case .system(let id, _, let camera) = place { place = .system(id, planet: planet, camera: camera) }
+        case .select(let planet):
+            selectedMoon = nil
+            planetView = nil
+            if case .system(let id, _, let camera) = place { place = .system(id, planet: planet, camera: camera) }
+        case .selectMoon(let code): selectedMoon = code.flatMap { code in galaxy.moons.first { $0.code == code } }
         case .nothing: break
         }
     }
@@ -194,16 +225,30 @@ final class Sky {
 
     func open(_ id: Star.ID, planet: Planet.ID? = nil, at t: TimeInterval) {
         settle(t)
+        selectedMoon = nil
+        planetView = nil
         flight = nil
         if case .locked(id, _) = place {} else { pace(for: id, at: t) }
         place = .system(id, planet: planet, camera: galaxyCamera(toward: id))
         tilt = 0
+        spin = 0
         zoom = 1
+        planetZoom = 1
     }
 
-    /// Out of a system into the locked view of its star; for a star with no place in the galaxy, back to free roam.
+    /// One step back: out of a planet view into its star's system, the planet still
+    /// picked; out of a system into the locked view of its star; and for a star with
+    /// no place in the galaxy, back to free roam.
     func back(at t: TimeInterval) {
+        if case .planetViewToSystem = galaxy.backStep(snapshot(at: t)) {
+            planetView = nil
+            selectedMoon = nil
+            idleSince = t
+            return
+        }
         guard case .system(let id, _, var camera) = place else { return }
+        planetView = nil
+        selectedMoon = nil
         flight = nil
         idleSince = t
         guard let at = galaxy.place(of: id, camera.scale) else {
@@ -334,6 +379,9 @@ final class Sky {
     /// Puts the viewer exactly at a saved place, with a system's tilt and zoom.
     private func land(_ saved: SavedLocation) {
         guard let landing = saved.place(in: galaxy) else { return }
+        planetView = nil
+        selectedMoon = nil
+        spin = 0
         place = landing
         if case .planet(_, _, let tilt, let zoom) = saved.view { self.tilt = tilt; self.zoom = zoom }
     }

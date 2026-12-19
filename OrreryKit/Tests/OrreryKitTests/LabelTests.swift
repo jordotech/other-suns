@@ -91,3 +91,138 @@ private func box(_ x: Double, _ y: Double = 0) -> LabelRect { LabelRect(x: x, y:
     #expect(far.depth < 0)
     #expect(abs(near.depth + far.depth) < 1e-9) // opposite sides of the same orbit
 }
+
+// Planet-view label placement: a label moves to another side of its dot, or
+// hides, rather than drawing over another label or another body's dot. The
+// selected body and the planet's name are placed first, then larger moons.
+
+private let labelBounds = LabelRect(x: 0, y: 0, width: 400, height: 400)
+
+private func request(_ x: Double, _ y: Double, priority: Double = 1, width: Double = 40, height: Double = 6,
+                     preferred: LabelSide = .right, mustShow: Bool = false) -> LabelRequest {
+    LabelRequest(dot: LabelDot(center: [x, y], radius: 2), size: [width, height],
+                 priority: priority, preferred: preferred, mustShow: mustShow)
+}
+
+@Test func aLabelMovesToTheOtherSideRatherThanCoverAnotherLabel() {
+    // Two moons one above the other, Amalthea-and-Thebe style: both names on the
+    // right would print over each other, so the second name flips to the left.
+    let placed = placeLabels([request(100, 100, priority: 2), request(100, 104, priority: 1)],
+                             bounds: labelBounds)
+    #expect(placed.map(\.side) == [.right, .left])
+    #expect(placed.allSatisfy { $0.rect != nil })
+}
+
+@Test func aLabelMovesRatherThanCoverAnotherBodysDot() {
+    // An unlabelled moon's dot sits where the name would go on the right.
+    let placed = placeLabels([request(100, 100)],
+                             dots: [LabelDot(center: [100, 100], radius: 2),
+                                    LabelDot(center: [130, 100], radius: 3)],
+                             bounds: labelBounds)
+    #expect(placed[0].side == .left)
+}
+
+@Test func aLabelFlipsAtTheEdgeOfTheSkyAsPlanetLabelsDo() {
+    let placed = placeLabels([request(380, 100)], bounds: LabelRect(x: 4, y: 0, width: 385, height: 400))
+    #expect(placed[0].side == .left)
+    #expect((placed[0].rect?.x ?? 0) >= 4)
+}
+
+@Test func largerMoonsKeepTheirLabelsAndTheSmallestHides() {
+    // Five names for one spot, smallest first in the list: priority, not list
+    // order, decides who reads. Four sides, so the smallest name hides.
+    let requests = (1...5).map { request(100, 100, priority: Double($0)) }
+    let placed = placeLabels(requests, bounds: labelBounds)
+    #expect(placed[4].side == .right) // largest
+    #expect(placed[3].side == .left)
+    #expect(placed[2].side == .below)
+    #expect(placed[1].side == .above)
+    #expect(placed[0].rect == nil && placed[0].side == nil) // smallest hides
+    let rects = placed.compactMap(\.rect)
+    for (i, a) in rects.enumerated() {
+        for b in rects.dropFirst(i + 1) { #expect(!a.overlaps(b)) }
+    }
+}
+
+@Test func theSelectedMoonAndThePlanetNameArePlacedFirst() {
+    // Same spot, three claims: the picked moon (smallest) reads first, then the
+    // planet's name above its dot, then the larger moon takes what is left.
+    let requests = [request(100, 100, priority: .infinity, preferred: .above, mustShow: true),
+                    request(100, 100, priority: 100),
+                    request(100, 100, priority: 1, mustShow: true)]
+    let placed = placeLabels(requests, selected: 2, bounds: labelBounds)
+    #expect(placed[2].side == .right)
+    #expect(placed[0].side == .above)
+    #expect(placed[1].side == .left)
+}
+
+@Test func aMustShowLabelStillReadsWhenEverySideIsBlocked() {
+    // Dots on all four sides: an ordinary label hides, but the picked moon's
+    // (and the planet's) name is drawn on the least-bad side rather than lost.
+    let blockers = [LabelDot(center: [130, 100], radius: 4), LabelDot(center: [70, 100], radius: 4),
+                    LabelDot(center: [100, 85], radius: 4), LabelDot(center: [100, 115], radius: 4)]
+    #expect(placeLabels([request(100, 100)], dots: blockers, bounds: labelBounds)[0].rect == nil)
+    #expect(placeLabels([request(100, 100, mustShow: true)], dots: blockers, bounds: labelBounds)[0].rect != nil)
+}
+
+@Test func aLabelKeepsItsSideWhileThatSideStaysFree() {
+    // Hysteresis: last frame the name was on the left, so it stays there even
+    // though the right has freed up — no jumping sides as the clock runs.
+    let kept = placeLabels([request(100, 100)], bounds: labelBounds, previous: [.side(.left)])
+    #expect(kept[0].side == .left)
+    // But a side that stops being free is given up at once.
+    let moved = placeLabels([request(100, 100)],
+                            dots: [LabelDot(center: [70, 100], radius: 4)],
+                            bounds: labelBounds, previous: [.side(.left)])
+    #expect(moved[0].side == .right)
+}
+
+@Test func aHiddenLabelNeedsClearRoomBeforeItReappears() {
+    // Every side but the right is blocked, and the right only just clears a
+    // passing dot. A label that was hidden stays hidden until there is clear
+    // room, instead of blinking on and off as the dot drifts past.
+    let dots = [LabelDot(center: [70, 100], radius: 4), LabelDot(center: [100, 85], radius: 4),
+                LabelDot(center: [100, 115], radius: 4), LabelDot(center: [148, 100], radius: 2)]
+    #expect(placeLabels([request(100, 100)], dots: dots, bounds: labelBounds)[0].side == .right)
+    #expect(placeLabels([request(100, 100)], dots: dots, bounds: labelBounds, previous: [.hidden])[0].rect == nil)
+}
+
+@Test func jupitersLabelsDoNotCoverEachOtherOrAnyDot() throws {
+    // The reported scene, with caption-sized names approximated: Jupiter centred
+    // on a phone, Europa picked, every moon's dot an obstacle.
+    let galaxy = Galaxy(Catalog(stars: [.sun]), moons: moons)
+    let snap = Snapshot(place: .system("Sun", planet: "Jupiter", camera: overview(.real)),
+                        arrived: 1, jd: 2461389.123, tilt: 0, zoom: 1,
+                        selectedMoon: moons.first { $0.name == "Europa" }?.code,
+                        planetView: "Jupiter")
+    let view = try #require(galaxy.planetView(snap, phone))
+    let named = view.marks.filter(\.labelled)
+    var requests = [LabelRequest(dot: LabelDot(center: view.center, radius: view.planetRadius),
+                                 size: [Double(view.planet.name.count) * 7, 16],
+                                 priority: .infinity, preferred: .above, gap: 6, mustShow: true)]
+    requests += named.map { mark in
+        LabelRequest(dot: LabelDot(center: mark.at, radius: mark.radius),
+                     size: [Double(mark.moon.name.count) * 7, 16],
+                     priority: mark.moon.radiusKm ?? 0,
+                     mustShow: mark.moon.name == "Europa")
+    }
+    let selected = try #require(named.firstIndex { $0.moon.name == "Europa" }) + 1
+    let dots = [LabelDot(center: view.center, radius: view.planetRadius)]
+        + view.marks.map { LabelDot(center: $0.at, radius: $0.radius) }
+    let bounds = LabelRect(x: 4, y: phone.top + 56, width: phone.width - 8,
+                           height: phone.height - phone.bottom - 4 - (phone.top + 56))
+    let placed = placeLabels(requests, selected: selected, dots: dots, bounds: bounds)
+    #expect(placed[0].rect != nil, "the planet's name reads")
+    #expect(placed[selected].rect != nil, "the picked moon's name reads")
+    let rects = placed.compactMap(\.rect)
+    #expect(rects.count >= 5, "most of the big moons keep their names: \(rects.count) of \(requests.count)")
+    for (i, a) in rects.enumerated() {
+        for b in rects.dropFirst(i + 1) { #expect(!a.overlaps(b), "labels overlap") }
+        for dot in dots {
+            let closestX = min(max(dot.center.x, a.x), a.x + a.width)
+            let closestY = min(max(dot.center.y, a.y), a.y + a.height)
+            let distance = hypot(dot.center.x - closestX, dot.center.y - closestY)
+            #expect(distance >= dot.radius, "a label covers a dot at \(dot.center)")
+        }
+    }
+}

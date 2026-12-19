@@ -9,6 +9,9 @@ struct Renderer {
     let viewport: Viewport
     /// The Realism preference: real brightness and size at true scale, instead of the classic dots.
     var realism = false
+    /// Last frame's planet-view label sides, so names keep their side instead of
+    /// jumping about as the clock runs. Held by SkyView across frames.
+    var labelMemory: LabelHistoryMemory?
 
     /// Opacity levels the galaxy dots are batched into, roughly geometric so Realism's faint end keeps
     /// its ratios. A dot is drawn at the nearest level (by ratio, so the thresholds are the levels'
@@ -20,12 +23,15 @@ struct Renderer {
     private static let maxGlows = 24
 
     /// Returns how many galaxy stars it drew.
-    @discardableResult
+    @MainActor @discardableResult
     func draw(_ ctx: inout GraphicsContext) -> Int {
         switch snap.place {
         case .roam: return drawGalaxy(&ctx, circling: nil)
         case .locked(let id, let camera): return drawGalaxy(&ctx, circling: (id, camera))
-        case .system(_, let planet, _): drawSystem(&ctx, selected: planet); return 0
+        case .system(_, let planet, _):
+            if let view = galaxy.planetView(snap, viewport) { drawPlanetView(&ctx, view) }
+            else { drawSystem(&ctx, selected: planet) }
+            return 0
         }
     }
 
@@ -164,6 +170,76 @@ struct Renderer {
         }
     }
 
+    /// A planet's own view (#46): the planet centred and named, its moons enlarged
+    /// around it, and no other planets' orbits. The centre holds still as the clock
+    /// runs — the view follows the planet — while the moons move around it.
+    @MainActor
+    private func drawPlanetView(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout) {
+        for mark in view.marks where mark.showsOrbit {
+            var line = Path()
+            line.addLines(mark.path.map { CGPoint(x: $0.x, y: $0.y) })
+            let picked = mark.moon.code == snap.selectedMoon
+            ctx.stroke(line, with: .color(picked ? Theme.pink : Theme.orbit.opacity(0.55)),
+                       style: StrokeStyle(lineWidth: picked ? 1.5 : 1))
+        }
+        for mark in view.marks {
+            dot(&ctx, at: CGPoint(x: mark.at.x, y: mark.at.y), diameter: mark.radius * 2,
+                color: mark.labelled ? Theme.ink : Theme.dim.opacity(0.7))
+            if mark.moon.code == snap.selectedMoon {
+                let r = mark.radius + 4
+                ctx.stroke(Path(ellipseIn: CGRect(x: mark.at.x - r, y: mark.at.y - r, width: r * 2, height: r * 2)),
+                           with: .color(Theme.pink), style: StrokeStyle(lineWidth: 1.5))
+            }
+        }
+        let center = CGPoint(x: view.center.x, y: view.center.y)
+        dot(&ctx, at: center, diameter: view.planetRadius * 2, color: Color(hex: view.color))
+        drawPlanetLabels(&ctx, view)
+    }
+
+    /// The planet's name and the largest moons' names, placed together so none
+    /// prints over another name or over any body's dot: a name moves to another
+    /// side of its dot or hides. The picked moon reads first, then the planet's
+    /// name, then larger moons. Sides are remembered between frames
+    /// (LabelHistoryMemory) so names do not flicker or jump sides while the
+    /// clock runs. Unlike the system view's planet labels, these do not dim:
+    /// with nine names around one planet, dimmed names were still unreadable.
+    @MainActor
+    private func drawPlanetLabels(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout) {
+        let named = view.marks.filter(\.labelled)
+        let colors = planetLabelColors(named.map(\.moon.name))
+        var texts = [ctx.resolve(Text(view.planet.name).font(.caption.weight(.medium))
+            .foregroundStyle(Theme.ink))]
+        texts += named.enumerated().map { index, mark in
+            ctx.resolve(Text(mark.moon.name).font(.caption.weight(.medium))
+                .foregroundStyle(Color(hex: colors[index])))
+        }
+        let sizes = texts.map { $0.measure(in: CGSize(width: 400, height: 100)) }
+        var requests = [LabelRequest(dot: LabelDot(center: view.center, radius: view.planetRadius),
+                                     size: [sizes[0].width, sizes[0].height],
+                                     priority: .infinity, preferred: .above, gap: 6, mustShow: true)]
+        requests += named.enumerated().map { index, mark in
+            LabelRequest(dot: LabelDot(center: mark.at, radius: mark.radius),
+                         size: [sizes[index + 1].width, sizes[index + 1].height],
+                         priority: mark.moon.radiusKm ?? 0,
+                         mustShow: mark.moon.code == snap.selectedMoon)
+        }
+        let keys = ["planet:\(view.planet.name)"] + named.map { "moon:\($0.moon.code)" }
+        let previous = keys.map { labelMemory?.history[$0] ?? .unseen }
+        let dots = [LabelDot(center: view.center, radius: view.planetRadius)]
+            + view.marks.map { LabelDot(center: $0.at, radius: $0.radius) }
+        // The sky between the chrome row and the facts sheet.
+        let top = viewport.top + 56
+        let bounds = LabelRect(x: 4, y: top, width: viewport.width - 8,
+                               height: max(0, viewport.height - viewport.bottom - 4 - top))
+        let selected = named.firstIndex { $0.moon.code == snap.selectedMoon }.map { $0 + 1 }
+        let placed = placeLabels(requests, selected: selected, dots: dots, bounds: bounds, previous: previous)
+        for (key, label) in zip(keys, placed) { labelMemory?.history[key] = label.history }
+        for (text, label) in zip(texts, placed) {
+            guard let rect = label.rect else { continue }
+            ctx.draw(text, at: CGPoint(x: rect.x, y: rect.y), anchor: UnitPoint(x: 0, y: 0))
+        }
+    }
+
     private func dot(_ ctx: inout GraphicsContext, at p: CGPoint, diameter d: Double, color: Color) {
         ctx.fill(Path(ellipseIn: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)), with: .color(color))
     }
@@ -177,4 +253,12 @@ struct Renderer {
         }
         ctx.draw(resolved, at: p, anchor: anchor)
     }
+}
+
+/// Where each planet-view label sat last frame, by body ("planet:Jupiter",
+/// "moon:501"), held by SkyView so the stateless per-frame Renderer can place
+/// labels with hysteresis instead of re-deciding every side every frame.
+@MainActor
+final class LabelHistoryMemory {
+    var history: [String: LabelHistory] = [:]
 }

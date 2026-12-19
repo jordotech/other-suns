@@ -1,0 +1,189 @@
+import Foundation
+
+// Where a moon is at the system clock's date, and where its dot lands on screen (#46).
+// Positions come from the mean elements in moons.csv: mean anomaly advanced from the
+// epoch by elapsed / periodDays, Kepler solved by Orbit's solver, then rotated by
+// node, inclination and periapsis into ecliptic coordinates, the system view's plane.
+
+extension Moon {
+    /// The epoch string ("2000-01-01.5") as a Julian date. The fraction is the part
+    /// of that civil day, so 2000-01-01.5 is J2000, JD 2451545.0.
+    public var epochJD: Double {
+        let parts = epoch.split(separator: "-").map { Double($0) ?? 0 }
+        guard parts.count == 3 else { return 2451545 }
+        let (year, month, day) = (Int(parts[0]), Int(parts[1]), parts[2])
+        // Days from civil (Howard Hinnant's algorithm), then to a Julian date:
+        // 1970-01-01 is JD 2440587.5 at midnight.
+        let shifted = year - (month <= 2 ? 1 : 0)
+        let era = (shifted >= 0 ? shifted : shifted - 399) / 400
+        let yearOfEra = shifted - era * 400
+        let monthPrime = (month + 9) % 12
+        let dayOfYear = (153 * monthPrime + 2) / 5 + Int(day) - 1
+        let days = era * 146097 + yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear - 719468
+        return Double(days) + 2440587.5 + (day - Double(Int(day)))
+    }
+
+    /// Position relative to the parent at a Julian date, in km, ecliptic axes
+    /// (x toward the vernal equinox, z toward the north ecliptic pole). A retrograde
+    /// moon (inclination over 90 degrees, Triton) moves the other way on its own:
+    /// the sign is in the inclination, the period stays positive.
+    public func positionKm(at jd: Double) -> SIMD3<Double> {
+        let mean = meanAnomalyDeg * .pi / 180 + 2 * .pi * (jd - epochJD) / periodDays
+        return pointKm(eccentricAnomaly: Orbit.eccentricAnomaly(mean: mean, e: e))
+    }
+
+    /// The orbit's outline, for drawing: points round the ellipse by eccentric anomaly.
+    public func orbitPathKm(segments: Int = 72) -> [SIMD3<Double>] {
+        (0...segments).map { pointKm(eccentricAnomaly: Double($0) / Double(segments) * 2 * .pi) }
+    }
+
+    private func pointKm(eccentricAnomaly anomaly: Double) -> SIMD3<Double> {
+        // Perifocal coordinates: x toward periapsis, y a quarter turn along the motion.
+        let x = aKm * (cos(anomaly) - e), y = aKm * (1 - e * e).squareRoot() * sin(anomaly)
+        let (node, tilt, periapsis) = (nodeDeg * .pi / 180, iDeg * .pi / 180, omegaDeg * .pi / 180)
+        let (cn, sn, ci, si, cw, sw) = (cos(node), sin(node), cos(tilt), sin(tilt), cos(periapsis), sin(periapsis))
+        // The perifocal axes in the reference plane the elements are measured from.
+        let p = SIMD3(cn * cw - sn * sw * ci, sn * cw + cn * sw * ci, sw * si)
+        let q = SIMD3(-cn * sw - sn * cw * ci, -sn * sw + cn * cw * ci, cw * si)
+        let inFrame = p * x + q * y
+        guard frame != "ecliptic", let basis = Self.frameBasis(parent: parent) else { return inFrame }
+        return basis.x * inFrame.x + basis.y * inFrame.y + basis.z * inFrame.z
+    }
+
+    /// Spin poles (right ascension, declination, degrees, J2000) for the parents whose
+    /// moons are measured from their equator or Laplace plane. IAU WGCCRE values
+    /// (Archinal et al. 2018); Uranus's is the antipode of its IAU north pole, because
+    /// its obliquity is 97.8 degrees and its moons' small inclinations are measured
+    /// from the spin pole, not the geographic one. Pluto is missing on purpose: it is
+    /// not one of the Sun's drawn planets, so its moons are never placed.
+    private static let spinPoles: [String: (ra: Double, dec: Double)] = [
+        "Earth": (0, 90), "Mars": (317.68, 52.89), "Jupiter": (268.06, 64.50),
+        "Saturn": (40.589, 83.537), "Uranus": (77.311, 15.175), "Neptune": (299.36, 43.46),
+    ]
+
+    /// The parent-equator frame in ecliptic axes: z along the spin pole, x along where
+    /// the equator crosses the ecliptic.
+    /// shortcut: Laplace-plane moons are drawn in the parent's equatorial plane and the
+    /// node is measured from the equator/ecliptic crossing, because moons.csv carries
+    /// no Laplace-plane orientation (JPL's RA/Dec/Tilt columns were not kept); upgrade
+    /// when the CSV grows those columns or the frame convention is confirmed with JPL.
+    private static func frameBasis(parent: String) -> (x: SIMD3<Double>, y: SIMD3<Double>, z: SIMD3<Double>)? {
+        guard let pole = spinPoles[parent] else { return nil }
+        let (ra, dec) = (pole.ra * .pi / 180, pole.dec * .pi / 180)
+        let equatorial = SIMD3(cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec))
+        // Equatorial to ecliptic: turn about the vernal-equinox axis by the obliquity.
+        let obliquity = 23.43928 * .pi / 180
+        let z = SIMD3(equatorial.x,
+                      cos(obliquity) * equatorial.y + sin(obliquity) * equatorial.z,
+                      -sin(obliquity) * equatorial.y + cos(obliquity) * equatorial.z)
+        var x = SIMD3(-z.y, z.x, 0)
+        let length = (x * x).sum().squareRoot()
+        x = length < 1e-9 ? SIMD3(1, 0, 0) : x / length
+        let y = SIMD3(z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x)
+        return (x, y, z)
+    }
+}
+
+/// The moons to draw around a planet. There are no confirmed exomoons, so only the
+/// Sun's planets have any; every other star returns none, whatever the parent is called.
+public func systemMoons(_ all: [Moon], star: String, parent: String) -> [Moon] {
+    star == "Sun" ? all.filter { $0.parent == parent }.sorted { $0.aKm < $1.aKm } : []
+}
+
+/// A moon as drawn around its centred parent in the planet view: dot, orbit
+/// outline, and whether it is named. Screen points, like PlanetMark.
+public struct MoonMark: Sendable {
+    public let moon: Moon
+    public let at: SIMD2<Double>
+    public let path: [SIMD2<Double>]
+    /// How far toward the viewer, for label dimming as with planets.
+    public let depth: Double
+    public let radius: Double
+    public let labelled: Bool
+    public let showsOrbit: Bool
+}
+
+/// Lay a planet's moons out around it. Real distances are invisible at system
+/// scale (the Moon's orbit is 0.26% of Earth's), so distances are enlarged onto a log
+/// scale: the innermost moon sits at 18% of `maxRadius`, the outermost at `maxRadius`,
+/// order preserved, each moon keeping its true direction from the parent. Squash and
+/// lift are the view's tilt and spin its yaw, turned as Warp turns a system, so a
+/// sideways drag swings the moons round the planet. `dotScale` grows the dots for
+/// the planet view's larger stage. Only the eight largest moons are
+/// labelled (Saturn has 292), plus the selected one; orbit lines follow the same rule
+/// for the big swarms, while smaller systems draw every orbit.
+public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2<Double>,
+                      maxRadius: Double, squash: Double, lift: Double, spin: Double = 0,
+                      dotScale: Double = 1, selectedCode: Int?, at jd: Double) -> [MoonMark] {
+    let moons = systemMoons(all, star: star, parent: parent)
+    guard let innermost = moons.first?.aKm, let outermost = moons.last?.aKm else { return [] }
+    let labelled = Set(moons.sorted { ($0.radiusKm ?? 0) > ($1.radiusKm ?? 0) }.prefix(8).map(\.code))
+    let displayRadius = { (km: Double) -> Double in
+        guard outermost > innermost else { return maxRadius * 0.7 }
+        let share = (log(max(km, 1)) - log(innermost)) / (log(outermost) - log(innermost))
+        return maxRadius * (0.18 + 0.82 * min(1, max(0, share)))
+    }
+    let c = cos(spin), n = sin(spin)
+    let place = { (km: SIMD3<Double>) -> SIMD2<Double> in
+        let distance = (km * km).sum().squareRoot()
+        guard distance > 0 else { return center }
+        let unit = km / distance, shown = displayRadius(distance)
+        // Turned in the orbit plane by the spin, as Warp turns a point.
+        let turned = SIMD3(unit.x * c - unit.y * n, unit.x * n + unit.y * c, unit.z)
+        return SIMD2(center.x + turned.x * shown, center.y - (turned.y * squash + turned.z * lift) * shown)
+    }
+    // The viewer's direction, as Warp.depth works it out, for label dimming.
+    let viewer = SIMD3(-n * lift, -c * lift, squash)
+    let viewerLength = (viewer * viewer).sum().squareRoot()
+    return moons.map { moon in
+        let position = moon.positionKm(at: jd)
+        let distance = (position * position).sum().squareRoot()
+        let unit = distance > 0 ? position / distance : .zero
+        let selected = moon.code == selectedCode
+        return MoonMark(moon: moon, at: place(position), path: moon.orbitPathKm().map(place),
+                        depth: viewerLength == 0 ? 0 : (unit * viewer).sum() / viewerLength,
+                        radius: (moon.radiusKm.map { min(4.5, max(2, 1.2 * ($0 / 100).squareRoot())) } ?? 1.5) * dotScale,
+                        labelled: labelled.contains(moon.code) || selected,
+                        showsOrbit: moons.count <= 40 || moon.radiusKm != nil || selected)
+    }
+}
+
+/// Said wherever moon distances are shown, because they are not to scale.
+public let moonScaleNote = "Moon distances are enlarged around the planet (a log scale, innermost to outermost) "
+    + "so the inner moons can be seen; moon sizes are not to scale either."
+
+/// A few plain sentences about a moon, for the facts sheet.
+public func moonFacts(_ moon: Moon) -> [String] {
+    var lines = ["Orbits \(moon.parent) every \(moonPeriodText(moon.periodDays)), "
+        + "about \(grouped(moon.aKm)) km out."]
+    if moon.isRetrograde {
+        lines.append("It orbits backwards, against \(moon.parent)'s spin.")
+    }
+    if let radius = moon.radiusKm {
+        lines.append("Radius about \(grouped(radius)) km.")
+    }
+    switch (moon.discoverer, moon.yearDiscovered) {
+    case let (discoverer?, year?): lines.append("Found in \(year) by \(discoverer).")
+    case let (discoverer?, nil): lines.append("Found by \(discoverer).")
+    case let (nil, year?): lines.append("Found in \(year).")
+    case (nil, nil) where moon.parent == "Earth": lines.append("Known since antiquity.")
+    case (nil, nil): break
+    }
+    return lines + [moonScaleNote]
+}
+
+private func grouped(_ value: Double) -> String {
+    Int(value.rounded()).formatted(.number.locale(Locale(identifier: "en_US")))
+}
+
+private func moonPeriodText(_ days: Double) -> String {
+    if days < 1 {
+        let hours = days * 24
+        return "\(hours.formatted(.number.precision(.significantDigits(1...3)).locale(Locale(identifier: "en_US")))) hours"
+    }
+    if days < 1000 {
+        return "\(days.formatted(.number.precision(.significantDigits(1...3)).locale(Locale(identifier: "en_US")))) days"
+    }
+    let years = days / 365.25
+    return "\(years.formatted(.number.precision(.significantDigits(1...3)).locale(Locale(identifier: "en_US")))) years"
+}
