@@ -25,6 +25,9 @@ struct SkyView: View {
     @State private var sheetTop = Double.infinity
     /// The Navigate panel is open. Free roam only, and open again each time free roam is entered.
     @State private var navigating = true
+    /// Planet-view label sides from the last frame, so moon names do not jump
+    /// sides or flicker while the clock runs.
+    @State private var labelMemory = LabelHistoryMemory()
 
     var body: some View {
         GeometryReader { geo in
@@ -36,7 +39,7 @@ struct SkyView: View {
                     let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate)
                     Canvas { ctx, _ in
                         let start = CACurrentMediaTime()
-                        let drawn = Renderer(galaxy: sky.galaxy, snap: snap, viewport: viewport, realism: realism).draw(&ctx)
+                        let drawn = Renderer(galaxy: sky.galaxy, snap: snap, viewport: viewport, realism: realism, labelMemory: labelMemory).draw(&ctx)
                         meter?.record(work: CACurrentMediaTime() - start, drawn: drawn)
                     }
                 }
@@ -280,24 +283,29 @@ private struct Chrome: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 12) {
-                if case .system = sky.place {
+                if let back = sky.galaxy.backLabel(place: sky.place, planetView: sky.planetView) {
                     // The way out, labeled and outlined in pink as Roam is in the locked view: a bare chevron in a
-                    // dark circle read as Search or About, and nothing on the screen said how to leave (#30).
+                    // dark circle read as Search or About, and nothing on the screen said how to leave (#30). The
+                    // label names where it goes: the star in a planet view ("Sun" from Jupiter), Galaxy in a system.
                     Button { sky.back(at: Date.timeIntervalSinceReferenceDate) } label: {
-                        Label("Galaxy", systemImage: "chevron.backward")
+                        Label(back.title, systemImage: "chevron.backward")
                             .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 44)
                             .background(Theme.surface.opacity(0.85), in: Capsule())
                             .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
                     }
                     .foregroundStyle(Theme.pink)
-                    .fixedSize() // the spacer gives way first, so Search and About stay on screen
-                    .accessibilityLabel("Back to the galaxy")
+                    // No fixedSize: a long star name truncates instead of pushing Search and About off screen.
+                    .accessibilityLabel(back.accessibilityLabel)
                 }
                 Spacer()
                 RoundButton(symbol: "magnifyingglass", label: "Search") { sky.overlay = .search }
+                    .fixedSize()
                 RoundButton(symbol: "info", label: "About") { sky.overlay = .about }
+                    .fixedSize()
             }
             if case .locked(let id, _) = sky.place {
                 LockedBanner(name: id) { sky.roam(at: Date.timeIntervalSinceReferenceDate) }

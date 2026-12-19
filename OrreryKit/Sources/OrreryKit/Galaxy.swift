@@ -173,6 +173,14 @@ public enum BackStep: Equatable, Sendable {
     case none
 }
 
+/// What the back button says: the place one press returns to, named for the
+/// hierarchy — a planet view goes back to its star's system, so the button
+/// reads the star's name, and a system goes back to the galaxy.
+public struct BackLabel: Equatable, Sendable {
+    public let title: String
+    public let accessibilityLabel: String
+}
+
 /// A planet's own view: the planet centred (the view follows it as the clock
 /// runs, so the centre holds still and the moons move), its moons enlarged
 /// around it out to `radius`, and no other planets' orbits.
@@ -344,6 +352,21 @@ public struct Galaxy: Sendable {
     /// are no longer drawn around a picked planet's dot in the system view.
     public func moonMarks(_ snap: Snapshot, _ vp: Viewport) -> [MoonMark] {
         planetView(snap, vp)?.marks ?? []
+    }
+
+    /// What the back button reads from here, matching `backStep`: the star's
+    /// name in a planet view (Jupiter's reads "Sun"), "Galaxy" in a system,
+    /// and nil where there is no back button.
+    public func backLabel(place: Place, planetView: Planet.ID?) -> BackLabel? {
+        switch place {
+        case .system(let id, let planet?, _) where planetView == planet:
+            let name = star(id)?.name ?? id
+            return BackLabel(title: name, accessibilityLabel: "Back to the \(name) system")
+        case .system:
+            return BackLabel(title: "Galaxy", accessibilityLabel: "Back to the galaxy")
+        case .roam, .locked:
+            return nil
+        }
     }
 
     /// Where one press of the back button goes from here.
