@@ -108,6 +108,13 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Roam"].exists)
     }
 
+    func testAStarWithNoPlanetsHasNoTimeBar() {
+        let app = launch("-star", "Sirius")
+        XCTAssertTrue(app.buttons["Back to the galaxy"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.sliders["Speed of time"].exists)
+        XCTAssertFalse(app.buttons["Pause"].exists)
+    }
+
     func testTheSystemViewShowsTheTimeBarAndTodayBringsTheDateBack() {
         let app = launch("-star", "TRAPPIST-1")
         let slider = app.sliders["Speed of time"], rate = app.buttons["rate"], date = app.staticTexts["date"]
@@ -119,6 +126,14 @@ final class OtherSunsUITests: XCTestCase {
         let today = Date.now.formatted(.dateTime.day().month(.abbreviated).year())
         slider.adjust(toNormalizedSliderPosition: 1) // 10,000 days a second
         XCTAssertTrue(waitFor(rate, label: "27.4 years a second"), rate.label)
+        app.buttons["Slowest"].tap()
+        XCTAssertTrue(waitFor(rate, label: "1.4 minutes a second"), rate.label)
+        app.buttons["A little faster"].tap()
+        XCTAssertTrue(waitFor(rate, label: "1.8 minutes a second"), rate.label)
+        app.buttons["A little slower"].tap()
+        XCTAssertTrue(waitFor(rate, label: "1.4 minutes a second"), rate.label)
+        app.buttons["Fastest"].tap()
+        XCTAssertTrue(waitFor(rate, label: "27.4 years a second"), rate.label)
         // The date races away from today; then pause, and Today brings it back and it stays.
         let raced = expectation(for: NSPredicate(format: "label != %@", today), evaluatedWith: date)
         XCTAssertEqual(XCTWaiter().wait(for: [raced], timeout: 5), .completed, date.label)
@@ -126,6 +141,12 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Play"].exists)
         app.buttons["Today"].tap()
         XCTAssertTrue(waitFor(date, label: today), date.label)
+    }
+
+    func testTodayIsNotOfferedWhereThePlanetsPlacesAreGuesses() {
+        let app = launch("-star", "tau Cet")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Today"].exists)
     }
 
     private func waitFor(_ element: XCUIElement, label: String) -> Bool {
@@ -335,7 +356,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertFalse(heart(app).exists)
     }
 
-    func testTheListShowsASaveWithFlyToAndRemoveAndRemoveEmptiesIt() {
+    func testTheListShowsASaveWithWarpAndRemoveAndRemoveEmptiesIt() {
         let app = launch("-forget", "-focus", "TRAPPIST-1")
         sleep(UInt32(flight))
         heart(app).tap()
@@ -344,15 +365,15 @@ final class OtherSunsUITests: XCTestCase {
         let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'from you · 41 light years from home'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), row.label)
         XCTAssertTrue(app.staticTexts["TRAPPIST-1"].exists)
-        XCTAssertTrue(app.buttons["Fly to TRAPPIST-1"].exists)
+        XCTAssertTrue(app.buttons["Warp TRAPPIST-1"].exists)
         app.buttons["Remove TRAPPIST-1"].tap()
         XCTAssertTrue(app.staticTexts["Tap the heart beside a star, a planet or a moon to keep it here."].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Fly to TRAPPIST-1"].exists)
+        XCTAssertFalse(app.buttons["Warp TRAPPIST-1"].exists)
         app.buttons["Done"].tap()
         XCTAssertTrue(waitFor(heart(app), value: "not saved"))
     }
 
-    func testFlyToFromFreeRoamLandsInTheLockedView() {
+    func testWarpFromFreeRoamLandsInTheLockedView() {
         let app = launch("-forget", "-focus", "TRAPPIST-1")
         sleep(UInt32(flight))
         heart(app).tap()
@@ -361,7 +382,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertFalse(heart(app).exists)
         app.swipeLeft() // look away first
         openSaved(app)
-        app.buttons["Fly to TRAPPIST-1"].tap()
+        app.buttons["Warp TRAPPIST-1"].tap()
         XCTAssertTrue(app.buttons["viewing"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["viewing"].label, "TRAPPIST-1")
         sleep(UInt32(flight))
@@ -370,7 +391,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
     }
 
-    func testAPickedPlanetHasAHeartAndFlyToOpensItsSystemOnIt() {
+    func testAPickedPlanetHasAHeartAndWarpOpensItsSystemOnIt() {
         let app = launch("-forget", "-star", "TRAPPIST-1", "-planet", "TRAPPIST-1 e")
         XCTAssertTrue(heart(app).waitForExistence(timeout: 5))
         XCTAssertEqual(heart(app).label, "Save TRAPPIST-1 e") // left of the panel title (#55)
@@ -389,13 +410,13 @@ final class OtherSunsUITests: XCTestCase {
         openSaved(app)
         let row = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'TRAPPIST-1 · ' AND label CONTAINS '41 light years from home'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), row.label)
-        app.buttons["Fly to TRAPPIST-1 e"].tap()
+        app.buttons["Warp TRAPPIST-1 e"].tap()
         let facts = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A year there lasts 6.1 days'")).firstMatch
         XCTAssertTrue(facts.waitForExistence(timeout: 5))
         XCTAssertEqual(heart(app).value as? String, "saved")
     }
 
-    func testAStarAsThePanelTitleHasAHeartAndFlyToReturnsToItsSystem() {
+    func testAStarAsThePanelTitleHasAHeartAndWarpReturnsToItsSystem() {
         let app = launch("-forget", "-star", "TRAPPIST-1") // its system, no planet picked (#55)
         XCTAssertTrue(heart(app).waitForExistence(timeout: 5))
         XCTAssertEqual(heart(app).label, "Save TRAPPIST-1")
@@ -406,8 +427,8 @@ final class OtherSunsUITests: XCTestCase {
         app.buttons["Roam"].tap()
         XCTAssertTrue(app.buttons["viewing"].waitForNonExistence(timeout: 5))
         openSaved(app)
-        XCTAssertTrue(app.buttons["Fly to TRAPPIST-1"].waitForExistence(timeout: 5))
-        app.buttons["Fly to TRAPPIST-1"].tap()
+        XCTAssertTrue(app.buttons["Warp TRAPPIST-1"].waitForExistence(timeout: 5))
+        app.buttons["Warp TRAPPIST-1"].tap()
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: flight + 3)) // back in its system
         XCTAssertEqual(heart(app).label, "Save TRAPPIST-1")
         XCTAssertEqual(heart(app).value as? String, "saved")
@@ -464,6 +485,15 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(lever(app).waitForNonExistence(timeout: 5))
         app.buttons["Navigate"].tap()
         XCTAssertTrue(lever(app).waitForExistence(timeout: 5))
+    }
+
+    func testTheEndButtonsJumpTheLeverToFullSpeedEitherWay() {
+        let app = launch("-forget")
+        XCTAssertTrue(lever(app).waitForExistence(timeout: 5))
+        app.buttons["Full speed forward"].tap()
+        XCTAssertTrue(waitFor(lever(app), value: "40 light years per second"), "\(lever(app).value ?? "")")
+        app.buttons["Full speed back"].tap()
+        XCTAssertTrue(waitFor(lever(app), value: "40 light years per second, backwards"), "\(lever(app).value ?? "")")
     }
 
     /// The whole menu rail, all four buttons, on screen and tappable, on iPhone and iPad alike.
@@ -551,7 +581,7 @@ final class OtherSunsUITests: XCTestCase {
         app.buttons["Destination"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'TRAPPIST-1'")).firstMatch.tap()
         assertMenuBarOnScreen(app, at("destination chosen"), short: textSize == nil)
-        lever(app).adjust(toNormalizedSliderPosition: 0.6)
+        app.buttons["Next notch forward"].tap() // 1 AU a second, exactly: a drag on the short slider can arrive at once
         XCTAssertTrue(app.buttons["Stop here"].waitForExistence(timeout: 5))
         assertMenuBarOnScreen(app, at("traveling, panel open"), short: textSize == nil)
         turn(app, to: orientation.isPortrait ? .landscapeLeft : .portrait)
@@ -585,7 +615,7 @@ final class OtherSunsUITests: XCTestCase {
         let panel = app.otherElements["navigate-panel"]
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         let idle = panel.frame
-        lever(app).adjust(toNormalizedSliderPosition: 0.75)
+        app.buttons["Next notch forward"].tap() // 1 AU a second, exactly: a drag on the short slider can arrive at once
         let stop = app.buttons["Stop here"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
         XCTAssertEqual(panel.frame, idle) // nothing grows or moves as the trip starts

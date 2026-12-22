@@ -123,7 +123,10 @@ struct SkyView: View {
             if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport) }
             if navigating && roaming { NavigatePanel(sky: sky, navigating: $navigating, width: panelWidth) }
             if roaming && !navigating { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
-            if case .system = sky.place { TimeBar(sky: sky).padding(.horizontal, 16) }
+            // Nothing to animate around a star with no planets.
+            if case .system(let id, _, _) = sky.place, sky.galaxy.star(id)?.planets.isEmpty == false {
+                TimeBar(sky: sky).padding(.horizontal, 16)
+            }
         }
     }
 
@@ -140,8 +143,8 @@ struct SkyView: View {
     }
 
     private var hint: String {
-        if case .roam = sky.place { return "Drag to look around, spread to move forward, pinch to move back, tap a star to fly to it." }
-        return "Drag to turn, pinch to zoom, tap a star to fly to it."
+        if case .roam = sky.place { return "Drag to look around, spread to move forward, pinch to move back, tap a star to warp to it." }
+        return "Drag to turn, pinch to zoom, tap a star to warp to it."
     }
 
     /// One finger turns the view or tilts a system; a touch that barely moves is a tap.
@@ -394,14 +397,14 @@ private struct TimeBar: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 playPause
-                today
+                if positionsKnown { today }
                 Spacer(minLength: 0)
                 rate
             }
             // The date on its own line: beside the rate, with the menu rail taking
             // the bar's right end (#47), it was squeezed to a sliver on a phone.
             date
-            slider
+            speedRow
         }
         .font(.subheadline)
         .foregroundStyle(Theme.ink)
@@ -418,6 +421,12 @@ private struct TimeBar: View {
                 .background(Theme.button, in: Circle())
         }
         .accessibilityLabel(sky.clock.playing ? "Pause" : "Play")
+    }
+
+    /// Today means nothing where a planet's real place is unknown, so it is not offered there.
+    private var positionsKnown: Bool {
+        guard case .system(let id, _, _) = sky.place, let star = sky.galaxy.star(id) else { return true }
+        return star.positionsKnown
     }
 
     private var today: some View {
@@ -459,20 +468,45 @@ private struct TimeBar: View {
         .accessibilityHint("Choose a preset speed")
     }
 
+    /// The slider between its buttons, as the Navigate lever's row: turtle and hare step the pace a little, the ones
+    /// outside them jump to the ends.
+    private var speedRow: some View {
+        HStack(spacing: 0) {
+            speedButton("backward.end.fill", "Slowest") { Clock.speedRange.lowerBound }
+            speedButton("tortoise.fill", "A little slower") { sky.clock.speed - Self.nudge }
+            slider
+            speedButton("hare.fill", "A little faster") { sky.clock.speed + Self.nudge }
+            speedButton("forward.end.fill", "Fastest") { Clock.speedRange.upperBound }
+        }
+    }
+
+    /// One tap of the turtle or hare, in log10 of days a second: about a quarter faster or slower.
+    private static let nudge = 0.1
+
+    private func speedButton(_ symbol: String, _ label: String, speed: @escaping () -> Double) -> some View {
+        Button { sky.setSpeed(clamped(speed()), at: Date.timeIntervalSinceReferenceDate) } label: {
+            Image(systemName: symbol)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 36, height: 44) // narrower than 44: four share the row with the slider
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(Theme.dim)
+        .accessibilityLabel(label)
+    }
+
+    private func clamped(_ speed: Double) -> Double {
+        min(Clock.speedRange.upperBound, max(Clock.speedRange.lowerBound, speed))
+    }
+
     /// Log scale, -3 to 4, as the web's slider: every part of its length speeds time up by the same ratio. The
     /// slider's value is the speed itself, log10 of days a second, clamped to its ends for a pace outside them.
+    /// No `step:`: iOS 26 draws a tick for each, and 700 of them ran together into a faint line under the track.
     private var slider: some View {
-        Slider(value: Binding(get: { min(Clock.speedRange.upperBound, max(Clock.speedRange.lowerBound, sky.clock.speed)) },
+        Slider(value: Binding(get: { clamped(sky.clock.speed) },
                               set: { sky.setSpeed($0, at: Date.timeIntervalSinceReferenceDate) }),
-               in: Clock.speedRange, step: 0.01) {
-            Text("Speed of time")
-        } minimumValueLabel: {
-            Image(systemName: "tortoise.fill").foregroundStyle(Theme.dim)
-        } maximumValueLabel: {
-            Image(systemName: "hare.fill").foregroundStyle(Theme.dim)
-        }
-        .tint(Theme.pink)
-        .accessibilityValue(rateText(speed: sky.clock.speed))
+               in: Clock.speedRange) { Text("Speed of time") }
+            .tint(Theme.pink)
+            .accessibilityValue(rateText(speed: sky.clock.speed))
     }
 }
 
@@ -582,6 +616,7 @@ private struct NavigatePanel: View {
         return TimelineView(.animation(paused: !halting)) { timeline in
             let speed = sky.trip(at: timeline.date.timeIntervalSinceReferenceDate).speed
             HStack(alignment: .top, spacing: 0) {
+                end(forward: false)
                 step(forward: false)
                 VStack(spacing: 0) {
                     Slider(value: Binding(get: { Lever.position(of: speed) }, set: set), in: -1...1) { Text("Speed") }
@@ -594,6 +629,7 @@ private struct NavigatePanel: View {
                     scale
                 }
                 step(forward: true)
+                end(forward: true)
             }
             .sensoryFeedback(.selection, trigger: speed == 0) // a click into the dead zone and out of it
         }
@@ -637,11 +673,23 @@ private struct NavigatePanel: View {
         } label: {
             Image(systemName: forward ? "forward.fill" : "backward.fill")
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // larger, the glyph outgrows its 44 points and squeezes the lever
-                .frame(width: 44, height: 44)
+                .frame(width: 36, height: 44)
                 .contentShape(Rectangle())
         }
         .foregroundStyle(Theme.dim)
         .accessibilityLabel(forward ? "Next notch forward" : "Next notch back")
+    }
+
+    /// Outside each arrow: straight to that end of the lever, its fastest that way.
+    private func end(forward: Bool) -> some View {
+        Button { set(forward ? 1 : -1) } label: {
+            Image(systemName: forward ? "forward.end.fill" : "backward.end.fill")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 36, height: 44)
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(Theme.dim)
+        .accessibilityLabel(forward ? "Full speed forward" : "Full speed back")
     }
 
     private func set(_ position: Double) { sky.setLever(position, at: Date.timeIntervalSinceReferenceDate) }
@@ -737,7 +785,7 @@ private struct TripBar: View {
         }
     }
 
-    /// Filled pink for the way on, as Fly to is; a quiet tint for the way out, as Remove is.
+    /// Filled pink for the way on, as Warp is; a quiet tint for the way out, as Remove is.
     private func button(_ title: String, filled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) { pill(title, filled: filled) }.foregroundStyle(filled ? Theme.void : Theme.ink)
     }

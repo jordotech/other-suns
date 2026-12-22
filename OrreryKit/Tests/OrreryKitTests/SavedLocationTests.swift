@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import OrreryKit
 
-// Saved locations: the heart keeps the picked star or planet with where the viewer was, and Fly to puts them back there.
+// Saved locations: the heart keeps the picked star or planet with where the viewer was, and Warp puts them back there.
 
 let monday = Date(timeIntervalSinceReferenceDate: 787_000_000), tuesday = monday + 86400
 let lockedOnHost = Camera(yaw: 2.7, pitch: -0.4, dist: 3e-6, target: host.place(.real)!, scale: .real)

@@ -19,7 +19,7 @@ import Testing
 
 @Test func aStarReadsAsDistanceLightAgeKindAndPlanets() {
     let trappist = Star(name: "TRAPPIST-1", distance: 12.4299, ra: 346.6, dec: -5.0, teff: 2566, radius: 0.12, mass: 0.09,
-                        spectral: nil, planets: [Planet(name: "TRAPPIST-1 e", period: 6.1, axis: 0.02925, temp: 250)])
+                        spectral: nil, planets: [Planet(name: "TRAPPIST-1 e", period: 6.1, axis: 0.02925, ecc: 0, transitTime: 2457660.38, temp: 250)])
     #expect(Facts.of(trappist, year: 2026) == [
         "41 light years away. Its light left in 1985.",
         "A cool red star, 12% as wide as the Sun.",
@@ -44,7 +44,7 @@ import Testing
 }
 
 @Test func aPlanetReadsAsYearDistanceSizeWarmthAndDiscovery() {
-    let e = Planet(name: "TRAPPIST-1 e", period: 6.099, axis: 0.02925, transitTime: 2457660.38, radius: 0.92, temp: 250,
+    let e = Planet(name: "TRAPPIST-1 e", period: 6.099, axis: 0.02925, ecc: 0, transitTime: 2457660.38, radius: 0.92, temp: 250,
                    year: 2017, method: "Transit")
     let trappist = Star(name: "TRAPPIST-1", distance: 12.43, ra: 0, dec: 0, teff: 2566, radius: 0.12, mass: 0.09, spectral: nil, planets: [e])
     #expect(Facts.of(e, around: trappist) == [
@@ -67,6 +67,7 @@ import Testing
         "Warmed by its star to roughly 2,330 °C.",
         "Found in 2008, by the wobble it gives its star.",
         "Where it is along its orbit is a guess.",
+        "The shape of its orbit is unknown, so it is drawn as a circle.",
     ])
 }
 
@@ -89,4 +90,34 @@ import Testing
     #expect(c.search("cen").map(\.name) == ["Cen X", "Alpha Cen", "Proxima Cen"])
     #expect(c.search("proxima cen b").map(\.name) == ["Proxima Cen"])
     #expect(c.search("  ").isEmpty)
+}
+@Test func cardsSayWhenTheOrbitsDrawnAreGuesses() {
+    func host(_ planets: [Planet]) -> Star {
+        Star(name: "K2-133", distance: 75, ra: 0, dec: 0, teff: nil, radius: nil, mass: 0.46, spectral: nil, planets: planets)
+    }
+    // As K2-133 in planets.csv: period and size measured, eccentricity blank.
+    let b = Planet(name: "K2-133 b", period: 3.07, axis: 0.0319, transitTime: 2457821.3)
+    let known = Planet(name: "K2-133 c", period: 4.87, axis: 0.0434, ecc: 0, transitTime: 2457823.8)
+    let tipped = Planet(name: "K2-133 d", period: 11, ecc: 0.2, transitTime: 2457826.2)
+
+    #expect(Facts.of(b, around: host([b])).last == "The shape of its orbit is unknown, so it is drawn as a circle.")
+    #expect(Facts.of(host([b]), year: 2026).last == "Orbit shapes are unknown here, so they are drawn as circles.")
+    #expect(Facts.of(host([b, known]), year: 2026).last == "Some orbit shapes are unknown, so those are drawn as circles.")
+    #expect(!Facts.of(host([known]), year: 2026).joined().contains("unknown"))
+    #expect(Facts.of(tipped, around: host([tipped])).suffix(2) == [
+        "Which way its orbit points is a guess.", "The size of its orbit is an estimate."])
+    #expect(Facts.of(host([tipped]), year: 2026).last == "Some orbit sizes or directions are estimates.")
+}
+
+@Test func aPlaceOnAGivenDateIsOnlyKnownWhenEveryPlanetsIs() {
+    func host(_ planets: [Planet]) -> Star {
+        Star(name: "Host", distance: 1, ra: 0, dec: 0, teff: nil, radius: nil, mass: 1, spectral: nil, planets: planets)
+    }
+    let timed = Planet(name: "Host b", period: 10, ecc: 0, transitTime: 2457000)
+    let untimed = Planet(name: "Host c", period: 20, ecc: 0)
+
+    #expect(host([timed]).positionsKnown)
+    #expect(!host([timed, untimed]).positionsKnown)
+    #expect(Facts.of(host([untimed]), year: 2026).last == "Where the planets are on any date is a guess.")
+    #expect(Facts.of(host([timed, untimed]), year: 2026).last == "Where some planets are on any date is a guess.")
 }

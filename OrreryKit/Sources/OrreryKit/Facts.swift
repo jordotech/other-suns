@@ -23,8 +23,25 @@ public enum Facts {
             let warm = s.orbits.filter { zone.contains($0.orbit.axis) }.count
             if warm > 0 { count += " \(warm) orbit\(warm == 1 ? "s" : "") where water could be liquid." }
         }
-        return lines + [count]
+        lines.append(count)
+        let round = s.planets.filter { $0.ecc == nil }.count
+        if round > 0 {
+            lines.append(round == n ? "Orbit shapes are unknown here, so they are drawn as circles."
+                : "Some orbit shapes are unknown, so those are drawn as circles.")
+        }
+        if s.planets.contains(where: { directionGuessed($0) || sizeEstimated($0) }) {
+            lines.append("Some orbit sizes or directions are estimates.")
+        }
+        if !s.positionsKnown {
+            lines.append(s.orbits.contains { $0.orbit.phaseKnown } ? "Where some planets are on any date is a guess."
+                : "Where the planets are on any date is a guess.")
+        }
+        return lines
     }
+
+    // What orbit.js and Orbit fill in when the archive is blank: a circle, a direction, a size from the year.
+    private static func directionGuessed(_ p: Planet) -> Bool { (p.ecc ?? 0) > 0 && p.argPeri == nil }
+    private static func sizeEstimated(_ p: Planet) -> Bool { p.axis == nil && p.period != nil }
 
     public static func of(_ p: Planet, around s: Star) -> [String] {
         var lines: [String] = []
@@ -49,6 +66,11 @@ public enum Facts {
             lines.append("Found\(p.year.map { " in \($0)," } ?? "") \(found[method] ?? "by " + method.lowercased()).")
         }
         if orbit?.phaseKnown == false { lines.append("Where it is along its orbit is a guess.") }
+        if orbit != nil {
+            if p.ecc == nil { lines.append("The shape of its orbit is unknown, so it is drawn as a circle.") }
+            if directionGuessed(p) { lines.append("Which way its orbit points is a guess.") }
+            if sizeEstimated(p) { lines.append("The size of its orbit is an estimate.") }
+        }
         return lines
     }
 

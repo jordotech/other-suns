@@ -82,6 +82,9 @@ public struct Star: Sendable, Identifiable {
         return 0.95 * root ... 1.67 * root
     }
 
+    /// False when any planet's place along its orbit is made up, so no date shows where they really are.
+    public var positionsKnown: Bool { orbits.allSatisfy(\.orbit.phaseKnown) }
+
     /// The planets whose orbits can be drawn: those with a period or an orbit size.
     public var orbits: [(planet: Planet, orbit: Orbit)] {
         planets.compactMap { p in Orbit(p, starMass: mass).map { (p, $0) } }

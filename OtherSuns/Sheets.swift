@@ -120,7 +120,7 @@ struct SavedSheet: View {
                         Text(detail(save)).font(.subheadline).foregroundStyle(Theme.dim)
                     }
                     HStack(spacing: 10) {
-                        pill("Fly to", for: save, filled: true) { sky.go(to: save, at: Date.timeIntervalSinceReferenceDate) }
+                        pill("Warp", for: save, filled: true) { sky.go(to: save, at: Date.timeIntervalSinceReferenceDate) }
                         pill("Remove", for: save, filled: false) { sky.forget(save.object) }
                     }
                 }
