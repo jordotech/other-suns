@@ -98,12 +98,13 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
         let back = app.buttons["Back to the galaxy"]
         XCTAssertTrue(back.isHittable)
-        XCTAssertGreaterThan(back.frame.width, back.frame.height) // the labeled Galaxy pill, not a round chevron (#30)
-        XCTAssertTrue(app.buttons["Search"].isHittable) // the pill does not push them off the screen
+        XCTAssertGreaterThan(back.frame.width, back.frame.height) // the labeled Galaxy segment, not a round chevron (#30)
+        XCTAssertTrue(app.buttons["TRAPPIST-1"].isSelected) // ( Galaxy | TRAPPIST-1 ), filled where you are (#57)
+        XCTAssertTrue(app.buttons["Search"].isHittable) // the switch does not push them off the screen
         XCTAssertTrue(app.buttons["About"].isHittable)
         back.tap()
         XCTAssertTrue(trappistFacts(app).waitForNonExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing TRAPPIST-1")
+        XCTAssertEqual(app.buttons["viewing"].label, "TRAPPIST-1")
         XCTAssertTrue(app.buttons["Roam"].exists)
     }
 
@@ -160,7 +161,7 @@ final class OtherSunsUITests: XCTestCase {
     func testFreeRoamIsWhereItStartsAndHasNoZoomSlider() {
         let app = launch()
         XCTAssertTrue(app.buttons["Search"].waitForExistence(timeout: 5))
-        for control in zoomBar(app) + [app.buttons["Roam"], app.staticTexts["viewing"]] { XCTAssertFalse(control.exists) }
+        for control in zoomBar(app) + [app.buttons["Roam"], app.buttons["viewing"]] { XCTAssertFalse(control.exists) }
     }
 
     func testTappingAStarFliesThereAndLocksTheView() {
@@ -168,7 +169,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Search"].waitForExistence(timeout: 5))
         tapCentre(app) // the Sun, which free roam starts out looking at
         XCTAssertTrue(app.buttons["Roam"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing Sun")
+        XCTAssertEqual(app.buttons["viewing"].label, "Sun")
         for control in zoomBar(app) { XCTAssertTrue(control.exists) }
     }
 
@@ -177,7 +178,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Roam"].waitForExistence(timeout: 5))
         sleep(UInt32(flight))
         app.buttons["Roam"].tap()
-        XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["viewing"].waitForNonExistence(timeout: 5))
         for control in zoomBar(app) + [app.buttons["Roam"]] { XCTAssertFalse(control.exists) }
         let left = pose(app), distance = sqrt(left.prefix(3).map { $0 * $0 }.reduce(0, +))
         XCTAssertEqual(distance, 12.4, accuracy: 0.1, "\(left)") // still beside TRAPPIST-1, 12.4 parsecs out
@@ -188,9 +189,13 @@ final class OtherSunsUITests: XCTestCase {
     func testALongStarNameKeepsRoamWholeAndRoamStillLeavesForFreeRoam() {
         let name = "WISEP J121756.91+162640.2 A" // the longest name in the catalog
         let app = launch("-focus", name)
-        let roam = app.buttons["Roam"], viewing = app.staticTexts["viewing"]
+        let roam = app.buttons["Roam"], viewing = app.buttons["viewing"]
         XCTAssertTrue(roam.waitForExistence(timeout: 5))
-        XCTAssertEqual(viewing.label, "Viewing \(name)") // the whole name for VoiceOver, even when the screen cuts it short
+        XCTAssertEqual(viewing.label, name) // the whole name for VoiceOver, even when the screen cuts it short
+        XCTAssertTrue(viewing.isSelected) // the filled segment is where you are (#57)
+        XCTAssertFalse(roam.isSelected)
+        XCTAssertGreaterThanOrEqual(roam.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(viewing.frame.height, 44)
         XCTAssertTrue(roam.isHittable)
         XCTAssertTrue(app.frame.contains(roam.frame), "\(roam.frame)")
         XCTAssertTrue(app.frame.contains(viewing.frame), "\(viewing.frame)")
@@ -233,8 +238,8 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(lever(app).exists) // Navigate is open on entering free roam
         XCTAssertFalse(heart(app).exists) // nothing is picked in free roam
         app.buttons["Home"].tap()
-        XCTAssertTrue(app.staticTexts["viewing"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing Sun")
+        XCTAssertTrue(app.buttons["viewing"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["viewing"].label, "Sun")
     }
 
     func testTheGearOpensPreferencesWithTheSkyOptions() {
@@ -319,14 +324,14 @@ final class OtherSunsUITests: XCTestCase {
 
     func testFromFarAwayTheLockedStarHasNoHeartUntilYouFlyIn() {
         let app = launch("-forget", "-focus", "Sun", "-dist", "70") // the Sun a speck in the star cloud
-        XCTAssertTrue(app.staticTexts["viewing"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["viewing"].waitForExistence(timeout: 5))
         sleep(UInt32(flight))
         XCTAssertFalse(heart(app).exists)
         tapCentre(app) // from afar, a tap on the circled star flies in to it
         XCTAssertTrue(heart(app).waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Roam"].isHittable)
         app.buttons["Roam"].tap()
-        XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["viewing"].waitForNonExistence(timeout: 5))
         XCTAssertFalse(heart(app).exists)
     }
 
@@ -352,13 +357,13 @@ final class OtherSunsUITests: XCTestCase {
         sleep(UInt32(flight))
         heart(app).tap()
         app.buttons["Roam"].tap()
-        XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["viewing"].waitForNonExistence(timeout: 5))
         XCTAssertFalse(heart(app).exists)
         app.swipeLeft() // look away first
         openSaved(app)
         app.buttons["Fly to TRAPPIST-1"].tap()
-        XCTAssertTrue(app.staticTexts["viewing"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["viewing"].label, "Viewing TRAPPIST-1")
+        XCTAssertTrue(app.buttons["viewing"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["viewing"].label, "TRAPPIST-1")
         sleep(UInt32(flight))
         XCTAssertEqual(heart(app).value as? String, "saved")
         tapCentre(app) // and it ends circling the star, close enough to open it
@@ -380,7 +385,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(waitFor(heart(app), value: "saved"))
         app.buttons["Back to the galaxy"].tap()
         app.buttons["Roam"].tap()
-        XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["viewing"].waitForNonExistence(timeout: 5))
         openSaved(app)
         let row = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'TRAPPIST-1 · ' AND label CONTAINS '41 light years from home'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), row.label)
@@ -399,7 +404,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(waitFor(heart(app), value: "saved"))
         app.buttons["Back to the galaxy"].tap()
         app.buttons["Roam"].tap()
-        XCTAssertTrue(app.staticTexts["viewing"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["viewing"].waitForNonExistence(timeout: 5))
         openSaved(app)
         XCTAssertTrue(app.buttons["Fly to TRAPPIST-1"].waitForExistence(timeout: 5))
         app.buttons["Fly to TRAPPIST-1"].tap()
@@ -690,9 +695,9 @@ final class OtherSunsUITests: XCTestCase {
     func testATripArrivesInTheLockedViewOfTheSavedStar() {
         let app = trappistChosen()
         lever(app).adjust(toNormalizedSliderPosition: 1) // 41 light years at 40 a second, then slowing to arrive
-        let viewing = app.staticTexts["viewing"]
+        let viewing = app.buttons["viewing"]
         XCTAssertTrue(viewing.waitForExistence(timeout: 20))
-        XCTAssertEqual(viewing.label, "Viewing TRAPPIST-1")
+        XCTAssertEqual(viewing.label, "TRAPPIST-1")
         XCTAssertTrue(app.buttons["Roam"].exists)
         XCTAssertFalse(app.buttons["Navigate"].exists)
         sleep(UInt32(flight))

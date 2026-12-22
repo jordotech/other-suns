@@ -140,6 +140,20 @@ func crowded(_ star: Star = host, at point: SIMD2<Double>, _ camera: Camera) -> 
     #expect(nameTap == .open("Host", planet: nil) || nameTap == .open("Host", planet: "Host b"))
 }
 
+@Test(arguments: scales) func tapToOpenSits16PointsUnderTheNameAndTheGapStillOpens(_ scale: Scale) throws {
+    // #57: 16 pt between the star's name and the "Tap to open" pill (about 6 before), and the
+    // protected box moves with the pill, so a tap in the new gap opens instead of falling
+    // through to a background star behind it.
+    let camera = circling(scale), s = snap(.locked("Host", camera))
+    let label = try #require(small.openLabel(s, phone))
+    #expect(FocusLayout.openGap == 16)
+    #expect(label.box.size.y == FocusLayout.openNameHeight + FocusLayout.openGap + FocusLayout.openPillHeight)
+    #expect(label.box.pillTop == label.nameAt.y + FocusLayout.openNameHeight + FocusLayout.openGap)
+    let inGap = SIMD2(label.nameAt.x, label.nameAt.y + FocusLayout.openNameHeight + FocusLayout.openGap / 2)
+    #expect(label.box.contains(inGap))
+    #expect(crowded(at: inGap, camera).tap(at: inGap, s, phone) == .open("Host", planet: nil))
+}
+
 @Test func tappingTapToOpenOn61VirAtTrueScaleOpensIt() throws {
     // The reported case: 61 Vir at true scale, its orbits fitted to the phone, over a field of background stars.
     let target = try #require(galaxy.place(of: "61 Vir", .real))

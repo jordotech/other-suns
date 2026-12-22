@@ -168,12 +168,14 @@ private func pvSystem(_ planet: Planet.ID? = nil, jd: Double = 2461389.123, spin
     let planetView = pvGalaxy.backLabel(place: .system("Sun", planet: "Jupiter", camera: overview(.real)),
                                         planetView: "Jupiter")
     #expect(planetView?.title == "Sun")
+    #expect(planetView?.currentTitle == "Jupiter") // the switch reads ( Sun | Jupiter ), Jupiter filled
     #expect(planetView?.accessibilityLabel == "Back to the Sun system")
     // In the system itself, picked planet or not, it still leaves for the galaxy.
     for planet in ["Jupiter", nil] as [Planet.ID?] {
         let system = pvGalaxy.backLabel(place: .system("Sun", planet: planet, camera: overview(.real)),
                                         planetView: nil)
         #expect(system?.title == "Galaxy")
+        #expect(system?.currentTitle == "Sun") // the switch reads ( Galaxy | Sun ), Sun filled
         #expect(system?.accessibilityLabel == "Back to the galaxy")
     }
     // A planet view that is not the picked planet is not a place the viewer can
@@ -181,6 +183,7 @@ private func pvSystem(_ planet: Planet.ID? = nil, jd: Double = 2461389.123, spin
     let mismatched = pvGalaxy.backLabel(place: .system("Sun", planet: "Earth", camera: overview(.real)),
                                         planetView: "Jupiter")
     #expect(mismatched?.title == "Galaxy")
+    #expect(mismatched?.currentTitle == "Sun")
     // No back button outside a system.
     #expect(pvGalaxy.backLabel(place: .locked("Sun", overview(.real)), planetView: nil) == nil)
     #expect(pvGalaxy.backLabel(place: .roam(Camera.overview.pose), planetView: nil) == nil)

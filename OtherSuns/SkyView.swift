@@ -175,7 +175,7 @@ struct SkyView: View {
     }
 }
 
-/// "Tap to open" under the circled star, as a real button: a pink-outlined pill, as Roam is drawn, filling the
+/// "Tap to open" under the circled star, as a real button: a pink-outlined pill filling the
 /// bottom of the layout's open box. The star's name and its heart sit in the box's top (LockedStarName, over
 /// this button), so the whole box — name and pill, at least 44 points each way — is the tap target, and it
 /// always opens the system.
@@ -242,7 +242,7 @@ private struct LockedStarName: View {
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                         .allowsHitTesting(false)
-                        .accessibilityHidden(true) // the banner already says "Viewing <name>"
+                        .accessibilityHidden(true) // the switch already names the star
                 }
                 // nameAt is the top centre of the name's line; the row is centred on that line.
                 .position(x: layout.nameAt.x, y: layout.nameAt.y + 9)
@@ -316,22 +316,13 @@ private struct Chrome: View {
         VStack(spacing: 8) {
             HStack(spacing: 12) {
                 if let back = sky.galaxy.backLabel(place: sky.place, planetView: sky.planetView) {
-                    // The way out, labeled and outlined in pink as Roam is in the locked view: a bare chevron in a
-                    // dark circle read as Search or About, and nothing on the screen said how to leave (#30). The
-                    // label names where it goes: the star in a planet view ("Sun" from Jupiter), Galaxy in a system.
-                    Button { sky.back(at: Date.timeIntervalSinceReferenceDate) } label: {
-                        Label(back.title, systemImage: "chevron.backward")
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                            .background(Theme.surface.opacity(0.85), in: Capsule())
-                            .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
-                    }
-                    .foregroundStyle(Theme.pink)
-                    // No fixedSize: a long star name truncates instead of pushing Search and About off screen.
-                    .accessibilityLabel(back.accessibilityLabel)
+                    // The breadcrumb switch (#57): ( Galaxy | Sun ) in a system, ( Sun | Jupiter ) in a
+                    // planet view. The filled segment is where you are; the plain one is one step back,
+                    // labeled with where it goes (#30). A long star name truncates instead of pushing
+                    // Search and About off screen; where you are never does.
+                    PlaceSwitch(backTitle: back.title, currentTitle: back.currentTitle,
+                                backSymbol: "chevron.backward", backAccessibilityLabel: back.accessibilityLabel,
+                                backKeepsWhole: false) { sky.back(at: Date.timeIntervalSinceReferenceDate) }
                 }
                 Spacer()
                 RoundButton(symbol: "magnifyingglass", label: "Search") { sky.overlay = .search }
@@ -340,7 +331,15 @@ private struct Chrome: View {
                     .fixedSize()
             }
             if case .locked(let id, _) = sky.place {
-                LockedBanner(name: id) { sky.roam(at: Date.timeIntervalSinceReferenceDate) }
+                // ( Roam | <star> ): the star segment filled, because that is where you are (#57).
+                // Roam never truncates; a long star name does, and VoiceOver still hears it whole.
+                HStack(spacing: 0) {
+                    PlaceSwitch(backTitle: "Roam", currentTitle: id,
+                                backSymbol: "arrow.up.and.down.and.arrow.left.and.right",
+                                backAccessibilityLabel: "Roam", currentIdentifier: "viewing",
+                                backKeepsWhole: true) { sky.roam(at: Date.timeIntervalSinceReferenceDate) }
+                    Spacer(minLength: 0)
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -477,37 +476,56 @@ private struct TimeBar: View {
     }
 }
 
-/// The locked view's banner: the star the view circles, and apart from it the button back to free roam. Roam is outlined
-/// in pink, not filled, because a filled pink pill here means a switch that is on, as True scale is.
-private struct LockedBanner: View {
-    let name: String
-    let roam: () -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
+/// The two-segment switch that says where you are and the one step back (#57): ( Roam | Kepler-272 )
+/// in the locked view, ( Galaxy | Sun ) in a system, ( Sun | Jupiter ) in a planet view. The right
+/// segment, where you are, is filled pink and tapping it does nothing; the plain left segment goes
+/// one step back. A pink-outlined pill alone read as switched on, which is the confusion this fixes:
+/// filled means here, plain means tap to go there. Both segments are 44-point targets; the segment
+/// that must stay whole (`backKeepsWhole`: Roam in the locked view, where you are in the back
+/// switch) never truncates, the other gives way first at large text sizes and in landscape.
+private struct PlaceSwitch: View {
+    let backTitle: String
+    let currentTitle: String
+    let backSymbol: String
+    let backAccessibilityLabel: String
+    var currentIdentifier: String?
+    let backKeepsWhole: Bool
+    let back: () -> Void
 
     var body: some View {
-        // At accessibility text sizes one row leaves the name a few letters wide, so Roam goes below it.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            Text("Viewing \(Text(name).foregroundStyle(Theme.ink).fontWeight(.semibold))")
-                .foregroundStyle(Theme.dim)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .accessibilityIdentifier("viewing")
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .background(Theme.surface.opacity(0.85), in: Capsule())
-            Button(action: roam) {
-                Label("Roam", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .background(Theme.surface.opacity(0.85), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
+        HStack(spacing: 0) {
+            Button(action: back) {
+                Label(backTitle, systemImage: backSymbol)
+                    .segment(selected: false)
             }
-            .foregroundStyle(Theme.pink)
-            .fixedSize() // the name gives way first
+            .layoutPriority(backKeepsWhole ? 1 : 0)
+            .accessibilityLabel(backAccessibilityLabel)
+            Button {} label: {
+                Text(currentTitle).segment(selected: true)
+            }
+            .layoutPriority(backKeepsWhole ? 0 : 1)
+            .accessibilityLabel(currentTitle)
+            .accessibilityIdentifier(currentIdentifier ?? "")
+            .accessibilityAddTraits(.isSelected)
         }
-        .font(.subheadline)
+        .buttonStyle(.plain)
+        .background(Theme.surface.opacity(0.85), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+extension View {
+    /// One segment of the place switch: filled pink where you are, plain pink text one step back.
+    func segment(selected: Bool) -> some View {
+        font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .padding(.horizontal, 14)
+            .frame(minWidth: 44, minHeight: 44)
+            .foregroundStyle(selected ? Theme.void : Theme.pink)
+            .background(selected ? Theme.pink : Color.clear, in: Capsule())
+            .contentShape(Capsule())
     }
 }
 

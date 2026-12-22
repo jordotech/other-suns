@@ -90,6 +90,9 @@ public struct OpenBox: Equatable, Sendable {
     public let center: SIMD2<Double>
     public let size: SIMD2<Double>
 
+    /// Where the "Tap to open" pill's top edge sits: the box's foot, one pill height up (#57).
+    public var pillTop: Double { center.y + size.y / 2 - FocusLayout.openPillHeight }
+
     public func contains(_ point: SIMD2<Double>) -> Bool {
         abs(point.x - center.x) <= size.x / 2 && abs(point.y - center.y) <= size.y / 2
     }
@@ -106,9 +109,15 @@ public struct FocusLayout: Sendable {
     public let marks: [PlanetMark]
     /// Where the star's name is drawn, by its top centre, below the orbits.
     public let nameAt: SIMD2<Double>
-    /// The name and the "Tap to open" pill below it as one tap target: 66 points tall, the name's line over a
-    /// 44-point pill, and wide enough for the name at caption size (about 7 points a character) or the pill,
-    /// whichever is wider.
+    /// The name's line, the gap under it, and the "Tap to open" pill, in points (#57): the pill sits
+    /// `openGap` below the name, and the box holding both moves with it.
+    public static let openNameHeight = 18.0
+    public static let openGap = 16.0
+    public static let openPillHeight = 44.0
+
+    /// The name and the "Tap to open" pill below it as one tap target: the name's line, the 16-point
+    /// gap, and the 44-point pill, and wide enough for the name at caption size (about 7 points a
+    /// character) or the pill, whichever is wider.
     public let openBox: OpenBox
 
     /// Whether a point is inside the object's protected footprint: the orbits' bounding circle, or the label
@@ -122,12 +131,13 @@ public struct FocusLayout: Sendable {
 
     /// The name's place and the label box under a star at `center` whose orbits span `radius` points, squashed
     /// by the camera's tilt. The name sits below the orbits, capped so a huge system does not push it off the
-    /// screen; the pill's top is 18 points below the name's top, as the drawn label was.
+    /// screen; the box runs from the name's top through the gap to the pill's foot (#57).
     static func label(center: SIMD2<Double>, radius: Double, squash: Double, name: String, viewport vp: Viewport)
         -> (nameAt: SIMD2<Double>, box: OpenBox) {
         let below = center.y + min(vp.height * 0.35, radius * squash) + 16
         let width = min(max(168, 32 + Double(name.count) * 7), max(168, vp.width - 16))
-        return (SIMD2(center.x, below), OpenBox(center: SIMD2(center.x, below + 29), size: SIMD2(width, 66)))
+        let height = openNameHeight + openGap + openPillHeight
+        return (SIMD2(center.x, below), OpenBox(center: SIMD2(center.x, below + height / 2), size: SIMD2(width, height)))
     }
 }
 
@@ -173,11 +183,13 @@ public enum BackStep: Equatable, Sendable {
     case none
 }
 
-/// What the back button says: the place one press returns to, named for the
-/// hierarchy — a planet view goes back to its star's system, so the button
-/// reads the star's name, and a system goes back to the galaxy.
+/// What the back switch says (#57): both segments of the breadcrumb — `title`, the place one
+/// press returns to, named for the hierarchy (a planet view goes back to its star's system, so
+/// it reads the star's name, and a system goes back to the galaxy), and `currentTitle`, where
+/// the viewer is, the filled segment: the planet in its view, the star in its system.
 public struct BackLabel: Equatable, Sendable {
     public let title: String
+    public let currentTitle: String
     public let accessibilityLabel: String
 }
 
@@ -355,16 +367,18 @@ public struct Galaxy: Sendable {
         planetView(snap, vp)?.marks ?? []
     }
 
-    /// What the back button reads from here, matching `backStep`: the star's
-    /// name in a planet view (Jupiter's reads "Sun"), "Galaxy" in a system,
-    /// and nil where there is no back button.
+    /// What the back switch reads from here, matching `backStep` (#57): in a planet view
+    /// ( Sun | Jupiter ), in a system ( Galaxy | Sun ), and nil where there is no back switch.
     public func backLabel(place: Place, planetView: Planet.ID?) -> BackLabel? {
         switch place {
         case .system(let id, let planet?, _) where planetView == planet:
             let name = star(id)?.name ?? id
-            return BackLabel(title: name, accessibilityLabel: "Back to the \(name) system")
-        case .system:
-            return BackLabel(title: "Galaxy", accessibilityLabel: "Back to the galaxy")
+            let current = star(id)?.planets.first { $0.id == planet }?.shortName ?? planet
+            return BackLabel(title: name, currentTitle: current,
+                             accessibilityLabel: "Back to the \(name) system")
+        case .system(let id, _, _):
+            return BackLabel(title: "Galaxy", currentTitle: star(id)?.name ?? id,
+                             accessibilityLabel: "Back to the galaxy")
         case .roam, .locked:
             return nil
         }
