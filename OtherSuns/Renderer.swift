@@ -101,9 +101,12 @@ struct Renderer {
         var rest = ctx
         if camera == nil { rest.opacity = layout.alpha }
         dot(&rest, at: center, diameter: 9, color: Color(hex: starColor(teff: layout.star.teff)))
-        // The name only: "Tap to open" under it is a real button over the sky (SkyView's OpenButton), in the
-        // layout's open box, so what is drawn is what is tappable.
-        label(&rest, layout.star.name, at: CGPoint(x: layout.nameAt.x, y: layout.nameAt.y), anchor: .top, color: Theme.ink)
+        // A passed star's name only: the circled object's name is a real view over the sky
+        // (SkyView's LockedStarName), with the flat heart left of it (#55), and "Tap to open" under
+        // it is a real button in the layout's open box, so what is drawn is what is tappable.
+        if camera == nil {
+            label(&rest, layout.star.name, at: CGPoint(x: layout.nameAt.x, y: layout.nameAt.y), anchor: .top, color: Theme.ink)
+        }
     }
 
     private func drawSystem(_ ctx: inout GraphicsContext, selected: Planet.ID?) {

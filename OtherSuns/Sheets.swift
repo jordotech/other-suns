@@ -1,8 +1,9 @@
 import OrreryKit
 import SwiftUI
 
-/// The system view's sheet: the star's or the chosen planet's facts. The clock lives in the time bar at the foot
-/// of the sky (#31), so the date is not shown twice and the controls do not scroll away with this sheet.
+/// The facts panel: the chosen moon's, planet's or star's facts, or a circled non-star's. The clock
+/// lives in the time bar at the foot of the sky (#31), so the date is not shown twice and the controls
+/// do not scroll away with this sheet.
 struct FactsSheet: View {
     let sky: Sky
     private let year = Calendar.current.component(.year, from: .now)
@@ -16,11 +17,23 @@ struct FactsSheet: View {
         }
         if let (star, planetID) = picked {
             let planet = star.planets.first { $0.id == planetID }
-            let moon = sky.selectedMoon.flatMap { $0.parent == planet?.name ? $0 : nil }
+            // What the title names, and so what the heart left of it acts on (#55): the picked moon, the
+            // picked planet, or the star itself — a non-star circled in the locked view included.
+            let title = sky.galaxy.titleObject(sky.snapshot(at: Date.timeIntervalSinceReferenceDate),
+                                               moon: sky.selectedMoon)
+            let moon: Moon? = if case .moon = title { sky.selectedMoon } else { nil }
             let planetMoons = planet.map { systemMoons(sky.galaxy.moons, star: star.name, parent: $0.name) } ?? []
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(moon?.name ?? planet?.name ?? star.name).font(.title2.bold()).foregroundStyle(Theme.ink)
+                    // The heart's 44-point target starts at the margin and reaches under the title's
+                    // first letters, so the small glyph itself sits at the margin, immediately left
+                    // of the name, as the mockup has it. The title takes no tap of its own.
+                    ZStack(alignment: .leading) {
+                        if let title { SaveHeartButton(sky: sky, object: title, glyphAlignment: .leading) }
+                        Text(title?.name ?? star.name).font(.title2.bold()).foregroundStyle(Theme.ink)
+                            .padding(.leading, title == nil ? 0 : 28)
+                            .allowsHitTesting(false)
+                    }
                     if let moon {
                         lines(moonFacts(moon))
                         if let planet {
@@ -132,7 +145,7 @@ struct SavedSheet: View {
     /// Worked out as the sheet opens; you cannot move with it open, so it needs no live count.
     private func detail(_ save: SavedLocation) -> String {
         guard let star = sky.galaxy.star(save.star) else { return "" }
-        let prefix = if case .star = save.view { "" } else { "\(star.name) · " }
+        let prefix = if case .star = save.object { "" } else { "\(star.name) · " }
         guard let place = sky.galaxy.place(of: save.star, .real) else { return prefix + "Distance not measured" }
         return prefix + savedDistanceText(place: place, you: sky.you(at: Date.timeIntervalSinceReferenceDate),
                                           home: sky.homePlace)

@@ -379,36 +379,45 @@ public struct Galaxy: Sendable {
         }
     }
 
-    /// What the heart sits beside and where it is drawn: the star the locked view circles, the planet picked in a
-    /// system, or — with a moon picked in that planet's view — the moon itself (#52), so the heart marks and
-    /// saves what is picked. nil when nothing is picked, or when it is not drawn.
-    public func selection(_ snap: Snapshot, _ vp: Viewport) -> (object: SavedLocation.Object, at: SIMD2<Double>)? {
+    /// What the facts panel's title names, and so what the flat heart left of the title acts on (#55): a moon
+    /// picked in its planet's view, the planet picked in a system, the star whose system is open with no
+    /// planet picked, or a non-star (a cluster, a galaxy) circled in the locked view, whose facts are its
+    /// panel. nil where there is no panel title: free roam, and a circled star, whose heart is on the sky
+    /// left of its name instead. `moon` is the picked moon, as `SavedLocation` takes it; a moon code with no
+    /// moon handed in, or the wrong one, falls back to the planet, never to the wrong object. The object is
+    /// the one saving from here keeps, so the heart's filled state and its tap always agree.
+    public func titleObject(_ snap: Snapshot, moon: Moon?) -> SavedLocation.Object? {
         switch snap.place {
-        case .locked(let id, _):
-            guard let at = place(of: id, snap.place.scale), let p = snap.place.project(at, vp) else { return nil }
-            return (.star(id), SIMD2(p.x, p.y))
-        case .system(let id, let planet?, _):
-            if let view = planetView(snap, vp) {
-                if let code = snap.selectedMoon, let mark = view.marks.first(where: { $0.moon.code == code }) {
-                    return (.moon(name: mark.moon.name, code: code, planet: planet, star: id), mark.at)
-                }
-                return (.planet(planet, star: id), view.center)
+        case .system(let id, let planetID, _):
+            guard let star = star(id) else { return nil }
+            guard let planetID, let planet = star.planets.first(where: { $0.id == planetID }) else {
+                return .star(id)
             }
-            guard let dot = system(snap, vp)?.marks.first(where: { $0.planet.id == planet }) else { return nil }
-            return (.planet(planet, star: id), dot.at)
-        case .roam, .system(_, nil, _):
+            if snap.planetView == planetID, let code = snap.selectedMoon,
+               let moon, moon.code == code, moon.parent == planetID {
+                return .moon(name: moon.name, code: code, planet: planetID, star: id)
+            }
+            return .planet(planet.id, star: id)
+        case .locked(let id, _):
+            guard let star = star(id), star.kind != "star" else { return nil }
+            return .star(id)
+        case .roam:
             return nil
         }
     }
 
-    /// How strongly the heart shows, 0 to 1. Beside a circled star it is for the star you are close to, where a tap opens
-    /// it: full within two arrival distances, gone at three, where `isClose` ends. A star with nothing to fit always has it.
-    public func heartAlpha(_ snap: Snapshot) -> Double {
+    /// How strongly the flat heart left of a circled star's name on the sky shows, 0 to 1 (#55): it is for
+    /// the star you are close to, where a tap opens it — full within two arrival distances, gone at three,
+    /// where `isClose` ends. A star with nothing to fit always has it. Everywhere else there is no sky
+    /// heart: in a system and circling a non-star the heart is in the panel, by the title, and free roam
+    /// picks nothing.
+    public func skyHeartAlpha(_ snap: Snapshot) -> Double {
         switch snap.place {
-        case .roam: 0
-        case .system: 1
         case .locked(let id, let camera):
-            star(id).flatMap(camera.scale.arrival(at:)).map { max(0, min(1, 3 - camera.dist / $0)) } ?? 1
+            guard let star = star(id), star.kind == "star" else { return 0 }
+            return camera.scale.arrival(at: star).map { max(0, min(1, 3 - camera.dist / $0)) } ?? 1
+        case .roam, .system:
+            return 0
         }
     }
 

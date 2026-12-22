@@ -303,10 +303,17 @@ final class Sky {
 
     func forget(_ object: SavedLocation.Object) { favorites.remove(object) }
 
-    /// The heart: keep the picked star, planet or moon with where the viewer is now, or forget it.
+    /// The heart left of a name (#55): keep the object that name names — the panel title's moon, planet,
+    /// star or non-star, or the circled star on the sky — with where the viewer is now, or forget it.
+    /// The save built from here must be for that same object; if the two ever disagree, keep nothing
+    /// rather than the wrong object.
     func toggleSaved(at t: TimeInterval) {
-        guard let here = SavedLocation(snapshot(at: t), moon: selectedMoon,
+        let snap = snapshot(at: t)
+        guard let here = SavedLocation(snap, moon: selectedMoon,
                                        created: Date(timeIntervalSinceReferenceDate: t)) else { return }
+        var named = galaxy.titleObject(snap, moon: selectedMoon)
+        if named == nil, case .locked(let id, _) = snap.place { named = .star(id) }
+        guard here.object == named else { return }
         favorites.toggle(here)
     }
 

@@ -30,9 +30,8 @@ func temporaryFile() -> URL { FileManager.default.temporaryDirectory.appending(p
     #expect(save.scale == .compressed && save.name == "Host b" && save.object == .planet("Host b", star: "Host"))
 }
 
-@Test func withNothingPickedThereIsNothingToSave() {
+@Test func inFreeRoamThereIsNothingToSave() {
     #expect(saved(.roam(overview(.real).pose)) == nil)
-    #expect(saved(.system("Host", planet: nil, camera: overview(.real))) == nil)
 }
 
 @Test func aSaveComesBackTheSameFromItsFile() throws {
@@ -42,25 +41,10 @@ func temporaryFile() -> URL { FileManager.default.temporaryDirectory.appending(p
     }
 }
 
-// The heart sits beside what is picked: the star the locked view circles, or the planet picked in a system.
+// The heart sits left of the name it acts on (#55): the panel title's object is tested at the foot of
+// this file; the circled star's sky heart shows only close to it, below.
 
-@Test(arguments: scales) func theLockedViewsStarIsPickedWhereItIsDrawn(_ scale: Scale) throws {
-    let pick = try #require(small.selection(snap(.locked("Host", circling(scale))), phone))
-    #expect(pick.object == .star("Host") && gap(pick.at, screen(host, circling(scale))) < 1e-9)
-}
-
-@Test func aPickedPlanetIsPickedWhereItsDotIs() throws {
-    let s = snap(.system("Host", planet: "Host b", camera: overview(.real)))
-    let pick = try #require(small.selection(s, phone)), dot = try #require(small.system(s, phone)?.marks.first)
-    #expect(pick.object == .planet("Host b", star: "Host") && pick.at == dot.at)
-}
-
-@Test func nothingIsPickedInFreeRoamOrInASystemWithNoPlanetPicked() {
-    #expect(small.selection(snap(.roam(overview(.real).pose)), phone) == nil)
-    #expect(small.selection(snap(.system("Host", planet: nil, camera: overview(.real))), phone) == nil)
-}
-
-// The heart is for the star you are close to: it shows only where a tap on the star opens it, and fades as you back away.
+// The sky heart is for the star you are close to: it shows only where a tap on the star opens it, and fades as you back away.
 
 func lockedOnHost(_ scale: Scale, arrivals: Double) -> Snapshot {
     var camera = circling(scale)
@@ -71,16 +55,16 @@ func lockedOnHost(_ scale: Scale, arrivals: Double) -> Snapshot {
 @Test(arguments: scales) func fromFarAwayTheLockedStarHasNoHeart(_ scale: Scale) {
     var away = circling(scale)
     away.dist = 70
-    #expect(small.heartAlpha(snap(.locked("Host", away))) == 0)
+    #expect(small.skyHeartAlpha(snap(.locked("Host", away))) == 0)
 }
 
 @Test(arguments: scales) func onArrivalTheHeartShowsInFull(_ scale: Scale) {
-    #expect(small.heartAlpha(lockedOnHost(scale, arrivals: 1)) == 1)
+    #expect(small.skyHeartAlpha(lockedOnHost(scale, arrivals: 1)) == 1)
 }
 
 @Test(arguments: scales) func backingAwayTheHeartFadesOutAndIsGoneBeforeATapStopsOpeningTheStar(_ scale: Scale) {
     let steps = stride(from: 1.0, through: 4, by: 0.125).map { lockedOnHost(scale, arrivals: $0) }
-    let alphas = steps.map(small.heartAlpha)
+    let alphas = steps.map(small.skyHeartAlpha)
     #expect(zip(alphas, alphas.dropFirst()).allSatisfy { $0 >= $1 }, "\(alphas)")
     #expect(alphas.contains { $0 > 0 && $0 < 1 }, "\(alphas)") // a fade, not a pop
     #expect(alphas.last == 0)
@@ -92,12 +76,13 @@ func lockedOnHost(_ scale: Scale, arrivals: Double) -> Snapshot {
 
 @Test func aStarWithNothingToFitKeepsItsHeartFromAnyDistanceAtTrueScale() {
     for dist in [70.0, 2000] {
-        #expect(small.heartAlpha(snap(.locked("Far", Camera(yaw: 0.6, pitch: 0.35, dist: dist, target: far.place(.real)!, scale: .real)))) == 1)
+        #expect(small.skyHeartAlpha(snap(.locked("Far", Camera(yaw: 0.6, pitch: 0.35, dist: dist, target: far.place(.real)!, scale: .real)))) == 1)
     }
 }
 
-@Test(arguments: scales) func aPickedPlanetInASystemAlwaysHasItsHeart(_ scale: Scale) {
-    #expect(small.heartAlpha(snap(.system("Host", planet: "Host b", camera: overview(scale)))) == 1)
+@Test(arguments: scales) func inASystemThereIsNoSkyHeartThePanelTitleHasIt(_ scale: Scale) {
+    #expect(small.skyHeartAlpha(snap(.system("Host", planet: "Host b", camera: overview(scale)))) == 0)
+    #expect(small.skyHeartAlpha(snap(.system("Host", planet: nil, camera: overview(scale)))) == 0)
 }
 
 // Resolving: a saved view becomes a place in today's catalog again, or nothing if the catalog has lost it.
@@ -227,17 +212,15 @@ func savedEuropa(on day: Date = monday) -> SavedLocation? {
     #expect(planet.name == "Jupiter" && planet.spin == 1.2)
 }
 
-@Test func theHeartSitsBesideThePickedMoonAndShowsItsSavedState() throws {
+@Test func thePanelTitleNamesThePickedMoonAndWithoutOneThePlanet() throws {
     let place = Place.system("Sun", planet: "Jupiter", camera: overview(.real))
     let withMoon = Snapshot(place: place, arrived: 1, jd: 2461389.123, tilt: 0, zoom: 1,
                             selectedMoon: 502, planetView: "Jupiter")
-    let pick = try #require(moonGalaxy.selection(withMoon, phone))
-    let mark = try #require(moonGalaxy.planetView(withMoon, phone)?.marks.first { $0.moon.code == 502 })
-    #expect(pick.object == .moon(name: "Europa", code: 502, planet: "Jupiter", star: "Sun") && pick.at == mark.at)
-    // No moon picked: the heart is beside the centred planet, for the planet.
+    #expect(moonGalaxy.titleObject(withMoon, moon: europa)
+            == .moon(name: "Europa", code: 502, planet: "Jupiter", star: "Sun"))
+    // No moon picked: the title, and its heart, are the centred planet's.
     let noMoon = Snapshot(place: place, arrived: 1, jd: 2461389.123, tilt: 0, zoom: 1, planetView: "Jupiter")
-    let planetPick = try #require(moonGalaxy.selection(noMoon, phone))
-    #expect(planetPick.object == .planet("Jupiter", star: "Sun") && planetPick.at == phone.systemCenter)
+    #expect(moonGalaxy.titleObject(noMoon, moon: nil) == .planet("Jupiter", star: "Sun"))
 }
 
 @Test func aSavedMoonRoundTripsThroughItsFileAndLandsInThePlanetViewWithTheMoonPicked() throws {
@@ -313,4 +296,112 @@ func savedEuropa(on day: Date = monday) -> SavedLocation? {
     #expect(moon.place(in: withoutMoons) == nil && moon.landing(in: withoutMoons) == nil)
     #expect(Favorites(file: file).all == [moon])
     #expect(store.found(in: moonGalaxy) == [moon])
+}
+
+// #55: the heart sits left of the panel title and acts on whatever the title names. A star as the title
+// (its system, no planet picked) can be saved there, and going to that save comes back to its system.
+
+@Test func theHeartSavesTheStarWhoseSystemIsOpenWithNoPlanetPicked() throws {
+    let save = try #require(saved(.system("Host", planet: nil, camera: overview(.compressed)),
+                                  tilt: 0.8, zoom: 2.5, spin: 1.2))
+    #expect(save.view == .system(name: "Host", tilt: 0.8, zoom: 2.5))
+    #expect(save.scale == .compressed && save.name == "Host" && save.spin == 1.2)
+    #expect(save.object == .star("Host") && save.star == "Host")
+    let landing = try #require(save.landing(in: small))
+    guard case .system("Host", planet: nil, let camera) = landing.place else {
+        Issue.record("\(landing.place)")
+        return
+    }
+    #expect(camera.scale == .compressed && camera.target == small.place(of: "Host", .compressed))
+    #expect(landing.planetView == nil && landing.selectedMoon == nil)
+    #expect(landing.tilt == 0.8 && landing.spin == 1.2 && landing.zoom == 2.5)
+}
+
+@Test func aStarSavedFromItsSystemComesBackFromItsFileAndIsTheSameSaveAsTheLockedStar() throws {
+    let file = temporaryFile()
+    var store = Favorites(file: file)
+    let save = try #require(saved(.system("Host", planet: nil, camera: overview(.real)), tilt: -0.4, zoom: 0.5))
+    store.toggle(save)
+    #expect(store.contains(.star("Host")))
+    #expect(Favorites(file: file).all == [save])
+    #expect(store.found(in: small) == [save])
+    // The locked view's heart for the same star is the same save: tapping it there forgets it.
+    store.toggle(try #require(saved(.locked("Host", lockedOnHost), on: tuesday)))
+    #expect(store.all.isEmpty && Favorites(file: file).all.isEmpty)
+}
+
+@Test func aStarWithNoPlaceInTheGalaxySavedFromItsSystemStillComesBack() throws {
+    // Search opens such a star's system straight away; its save must still show in the list and land there.
+    let nowhere = Star(name: "Nowhere", distance: nil, ra: nil, dec: nil, teff: 5000, radius: 1, mass: 1,
+                       spectral: nil, planets: [Planet(name: "Nowhere b", period: 365, axis: 1)])
+    let g = Galaxy(Catalog(stars: [.sun, nowhere]))
+    let save = try #require(saved(.system("Nowhere", planet: nil, camera: overview(.real))))
+    #expect(save.place(in: g) != nil)
+    var store = Favorites(file: nil)
+    store.toggle(save)
+    #expect(store.found(in: g) == [save])
+    let landing = try #require(save.landing(in: g))
+    guard case .system("Nowhere", planet: nil, _) = landing.place else {
+        Issue.record("\(landing.place)")
+        return
+    }
+}
+
+@Test func thePanelTitlesHeartActsOnWhatTheTitleNames() throws {
+    // A moon picked in its planet's view.
+    let moonSnap = Snapshot(place: .system("Sun", planet: "Jupiter", camera: overview(.real)),
+                            arrived: 1, jd: 2461389.123, tilt: 0, zoom: 1,
+                            selectedMoon: 502, planetView: "Jupiter")
+    #expect(moonGalaxy.titleObject(moonSnap, moon: europa)
+            == .moon(name: "Europa", code: 502, planet: "Jupiter", star: "Sun"))
+    #expect(moonGalaxy.titleObject(moonSnap, moon: europa) == savedEuropa()?.object)
+    // The planet itself, in its view with no moon picked and picked in the plain system alike.
+    let planetViewSnap = Snapshot(place: .system("Sun", planet: "Jupiter", camera: overview(.real)),
+                                  arrived: 1, jd: 2461389.123, tilt: 0, zoom: 1, planetView: "Jupiter")
+    #expect(moonGalaxy.titleObject(planetViewSnap, moon: nil) == .planet("Jupiter", star: "Sun"))
+    let planetSnap = snap(.system("Host", planet: "Host b", camera: overview(.real)))
+    #expect(small.titleObject(planetSnap, moon: nil) == .planet("Host b", star: "Host"))
+    #expect(small.titleObject(planetSnap, moon: nil)
+            == saved(.system("Host", planet: "Host b", camera: overview(.real)))?.object)
+    // The star, with no planet picked.
+    let starSnap = snap(.system("Host", planet: nil, camera: overview(.real)))
+    #expect(small.titleObject(starSnap, moon: nil) == .star("Host"))
+    #expect(small.titleObject(starSnap, moon: nil)
+            == saved(.system("Host", planet: nil, camera: overview(.real)))?.object)
+    // A non-star circled in the locked view: its panel title is the cluster, saved as that object.
+    let cluster = Star(name: "NGC 2808", distance: 8928.57, ra: 138.01292, dec: -64.8635, teff: nil,
+                       radius: nil, mass: nil, spectral: "~", vmag: 6.2, constellation: "Car",
+                       kind: "globular cluster", planets: [])
+    let clusterGalaxy = Galaxy(Catalog(stars: [.sun, cluster]))
+    let clusterCamera = Camera(yaw: 0.6, pitch: 0.35, dist: 8, target: cluster.place(.compressed)!,
+                               scale: .compressed)
+    let clusterSnap = snap(.locked("NGC 2808", clusterCamera))
+    #expect(clusterGalaxy.titleObject(clusterSnap, moon: nil) == .star("NGC 2808"))
+    #expect(clusterGalaxy.titleObject(clusterSnap, moon: nil)
+            == saved(.locked("NGC 2808", clusterCamera))?.object)
+    // No panel, no title heart: a circled star (its heart is on the sky, by its name) and free roam.
+    #expect(small.titleObject(snap(.locked("Host", circling(.real))), moon: nil) == nil)
+    #expect(small.titleObject(snap(.roam(overview(.real).pose)), moon: nil) == nil)
+    // A moon code with no moon handed in, or the wrong one, is not the title's object:
+    // the title falls back to the planet rather than saving the wrong thing.
+    #expect(moonGalaxy.titleObject(moonSnap, moon: nil) == .planet("Jupiter", star: "Sun"))
+}
+
+@Test func theSkyHeartShowsOnlyBesideACircledStarYouAreCloseTo() {
+    #expect(small.skyHeartAlpha(lockedOnHost(.real, arrivals: 1)) == 1)
+    var away = circling(.real)
+    away.dist = 70
+    #expect(small.skyHeartAlpha(snap(.locked("Host", away))) == 0)
+    // In a system the heart is in the panel, by the title; on the sky there is none.
+    #expect(small.skyHeartAlpha(snap(.system("Host", planet: nil, camera: overview(.real)))) == 0)
+    #expect(small.skyHeartAlpha(snap(.system("Host", planet: "Host b", camera: overview(.real)))) == 0)
+    #expect(small.skyHeartAlpha(snap(.roam(overview(.real).pose))) == 0)
+    // Circling a non-star, the heart is in its panel, not on the sky by its name.
+    let cluster = Star(name: "NGC 2808", distance: 8928.57, ra: 138.01292, dec: -64.8635, teff: nil,
+                       radius: nil, mass: nil, spectral: "~", vmag: 6.2, constellation: "Car",
+                       kind: "globular cluster", planets: [])
+    let clusterGalaxy = Galaxy(Catalog(stars: [.sun, cluster]))
+    let clusterCamera = Camera(yaw: 0.6, pitch: 0.35, dist: 8, target: cluster.place(.compressed)!,
+                               scale: .compressed)
+    #expect(clusterGalaxy.skyHeartAlpha(snap(.locked("NGC 2808", clusterCamera))) == 0)
 }

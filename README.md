@@ -57,8 +57,8 @@ Pinching walks. The speed lever is the train.
 
 ### Save a place
 
-- A heart floats beside the star the view is locked on once you are close to it, where a tap on the star opens it, and beside the planet you pick in a system. From farther away there is no heart: fly in to save a star. Tap the heart to save that place with the view you have of it. The heart fills in. Tap it again to forget the place.
-- Tap the heart in the bottom bar to open **Saved locations**. The list shows each place, newest first, with how far it is from you and from home, as in "950 light years from you · 1,200 light years from home"; the Sun's row says "Home". A saved planet measures from its star. **Fly to** flies there and ends on the view you saved. A saved planet opens its system with the planet picked. **Remove** forgets the place.
+- A small flat heart sits immediately left of the object's name: by the facts panel's title — a moon, a planet, the star whose system is open, or a non-star such as a cluster — and by a circled star's name on the sky once you are close to it, where a tap on the star opens it. From farther away there is no heart by the star's name: fly in to save it from there. Tap the heart to save that place with the view you have of it. The heart fills in pink. Tap it again to forget the place.
+- Tap the heart in the bottom bar to open **Saved locations**. The list shows each place, newest first, with how far it is from you and from home, as in "950 light years from you · 1,200 light years from home"; the Sun's row says "Home". A saved planet measures from its star. **Fly to** flies there and ends on the view you saved. A saved planet opens its system with the planet picked, and a star saved from its system opens that system again. **Remove** forgets the place.
 - Saved places stay on this device, in a file in the app's Application Support folder. There is no account and nothing is sent anywhere.
 
 ### Open on a given view
@@ -98,7 +98,7 @@ After you change `Orrery/orbit.js`, `Orrery/index.html` or the CSVs, regenerate 
 node tools/fixtures.mjs > OrreryKit/Tests/OrreryKitTests/web.json
 ```
 
-To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then circles the Sun in the locked view at camera distances 70 and 250 and at 1.5e-5, where it arrives, and looks side to side in free roam, standing still and with the speed lever at the top (`lever:1`, +40 light years a second forwards). A case such as `lever:0.5` sets the lever elsewhere on its -1 to 1 travel, and `lever:-1` measures full backwards. A lever case also prints how fast the eye went along its path against what the lever says. It prints the frame intervals, the sky's Canvas draw times, and the heart's own draw times when a heart is on screen (in the locked view close to the Sun, so at 1.5e-5). The locked view runs at true scale; set `SCALE=compressed` for the other.
+To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then circles the Sun in the locked view at camera distances 70 and 250 and at 1.5e-5, where it arrives, and looks side to side in free roam, standing still and with the speed lever at the top (`lever:1`, +40 light years a second forwards). A case such as `lever:0.5` sets the lever elsewhere on its -1 to 1 travel, and `lever:-1` measures full backwards. A lever case also prints how fast the eye went along its path against what the lever says. It prints the frame intervals and the sky's Canvas draw times. The locked view runs at true scale; set `SCALE=compressed` for the other.
 
 ### Ship it to TestFlight
 
@@ -116,7 +116,7 @@ To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then cir
 - `OrreryKit/Sources/OrreryKit/Facts.swift` writes the plain sentences in the bottom sheet.
 - `OtherSuns/Preferences.swift` is the Preferences sheet behind the gear: the sky options, kept on the device.
 - `OtherSuns/Sky.swift` is the one view model. It owns the place, the trip, the clock, the saved places and the sheets.
-- `OtherSuns/Heart.swift` draws the heart beside the picked star or planet.
+- `OtherSuns/Heart.swift` is the flat save heart left of an object's name.
 - `OtherSuns/Renderer.swift` draws a frame into a SwiftUI `Canvas`.
 - `OtherSuns/SkyView.swift` holds the gestures, the buttons and the sheet routing.
 
