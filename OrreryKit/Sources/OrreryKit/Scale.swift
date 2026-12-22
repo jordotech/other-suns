@@ -17,6 +17,9 @@ public enum Scale: String, Codable, Sendable {
     /// One light year in galaxy units at true scale, with the parsec `lengthText` uses.
     static let lightYear = 1 / 3.26156 / parsecs
 
+    /// How far from the Sun free roam goes, in galaxy units: past Andromeda's far side.
+    static let roamEdge = 30_000.0
+
     /// Galaxy camera distances the viewer can zoom between.
     public var zoomRange: ClosedRange<Double> { self == .real ? 1e-9...2000 : 1.5...300 }
 
@@ -31,6 +34,7 @@ public enum Scale: String, Codable, Sendable {
     /// no known orbit size has nothing to fit: nil, and the camera keeps its distance.
     public func arrival(at star: Star) -> Double? {
         guard self == .real else { return 8 }
+        if star.kind == "galaxy" { return Andromeda.standoff }
         return star.reach.map { $0 * Self.au * 0.95 / 0.3 }
     }
 

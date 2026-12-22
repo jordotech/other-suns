@@ -30,6 +30,8 @@ targets:
         buildPhase: resources
       - path: Orrery/moons.csv
         buildPhase: resources
+      - path: Orrery/andromeda.bin
+        buildPhase: resources
     dependencies:
       - package: OrreryKit
     scheme:

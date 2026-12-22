@@ -128,10 +128,10 @@ func ride(_ trip: Trip, from pose: Pose, for seconds: Double, fps: Double = 60) 
     let next = Trip.cruising(speed: -top).advance(farOff, by: 2).pose
     #expect(gap(next.position, farOff.position - farOff.forward * 2 * top) < 1e-15)
     #expect(next.yaw == farOff.yaw && next.pitch == farOff.pitch) // looking around still works
-    // Backwards is clamped within the locked view's zoom range of the Sun, as forwards is.
-    let edge = Pose(position: [0, 0, -1999], yaw: 0, pitch: 0)
+    // Backwards is clamped at the roam edge, as forwards is.
+    let edge = Pose(position: [0, 0, 1 - Scale.roamEdge], yaw: 0, pitch: 0)
     let clamped = Trip.cruising(speed: -top).advance(edge, by: 1e6).pose
-    #expect(abs(gap(clamped.position, .zero) - 2000) < 1e-9, "\(clamped.position)")
+    #expect(abs(gap(clamped.position, .zero) - Scale.roamEdge) < 1e-9, "\(clamped.position)")
 }
 
 @Test func theApproachSlowsDownAndNeverOvershoots() {

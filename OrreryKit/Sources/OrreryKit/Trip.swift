@@ -184,8 +184,8 @@ public enum Trip: Equatable, Sendable {
         switch self {
         case .cruising(let speed):
             moved.position += pose.forward * speed * dt
-            // Within the locked view's zoom range of the Sun, as the walk is.
-            let edge = Scale.real.zoomRange.upperBound, out = (moved.position * moved.position).sum().squareRoot()
+            // Within the roam edge, as the walk is.
+            let edge = Scale.roamEdge, out = (moved.position * moved.position).sum().squareRoot()
             if out > edge { moved.position *= edge / out }
             return (moved, self)
         case .traveling(let d, let speed) where speed > 0:
@@ -209,7 +209,7 @@ public enum Trip: Equatable, Sendable {
                 next = left > 0 ? toward(d, pose, left: max(0, left - run)) : pose
             } else {
                 moved.position += pose.forward * run // signed: a backwards halt keeps backing up while it slows
-                let edge = Scale.real.zoomRange.upperBound, out = (moved.position * moved.position).sum().squareRoot()
+                let edge = Scale.roamEdge, out = (moved.position * moved.position).sum().squareRoot()
                 if out > edge { moved.position *= edge / out }
                 next = moved
             }

@@ -113,7 +113,7 @@ func spread(_ eye: Pose, _ ratio: Double, in galaxy: Galaxy = pair) -> Pose {
 }
 
 @Test func theWalkEndsWhereTheLockedViewStopsZoomingOut() {
-    let edge = Scale.real.zoomRange.upperBound, out = Pose(position: [0, 0, 1 - edge], yaw: 0, pitch: 0)
+    let edge = Scale.roamEdge, out = Pose(position: [0, 0, 1 - edge], yaw: 0, pitch: 0)
     let back = spread(out, 0.5)
     #expect(close(gap(back.position, .zero), edge, 1e-12))
     #expect(gap(spread(back, 2).position, .zero) < edge) // and a spread walks back in

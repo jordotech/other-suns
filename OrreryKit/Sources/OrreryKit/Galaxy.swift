@@ -213,6 +213,8 @@ public struct Galaxy: Sendable {
     public let catalog: Catalog
     /// The Solar System's moons (#46); empty when the caller did not load moons.csv.
     public let moons: [Moon]
+    /// The dots that give Andromeda its shape; nil when the caller did not load them.
+    public let andromeda: Andromeda?
     /// Each star's position at each scale, in catalog order; nil for the few with no measured distance.
     private let real, compressed: [SIMD3<Double>?]
     /// Each star's widest orbit in AU, in catalog order; nil when no orbit can be drawn. Worked out once, so a
@@ -221,10 +223,12 @@ public struct Galaxy: Sendable {
     private let widestReach: Double
     private let index: [Star.ID: Int]
 
-    public init(_ catalog: Catalog, moons: [Moon] = []) {
+    public init(_ catalog: Catalog, moons: [Moon] = [], andromeda: Data? = nil) {
         self.catalog = catalog
         self.moons = moons
         real = catalog.stars.map { $0.place(.real) }
+        let center = catalog.stars.first { $0.id == "Andromeda" }?.place(.real)
+        self.andromeda = center.flatMap { center in andromeda.flatMap { Andromeda($0, center: center) } }
         compressed = catalog.stars.map { $0.place(.compressed) }
         reaches = catalog.stars.map(\.reach)
         widestReach = reaches.compactMap { $0 }.max() ?? 0
@@ -261,6 +265,28 @@ public struct Galaxy: Sendable {
                   let p = eye.pose.project(at, width: vp.width, height: vp.height, near: eye.near),
                   p.x > -20, p.x < vp.width + 20, p.y > -20, p.y < vp.height + 20 else { continue }
             body(i, p)
+        }
+    }
+
+    /// Near enough that Andromeda's own dots show it, so its single catalog dot is left out.
+    public func showsAndromedaShape(_ snap: Snapshot) -> Bool {
+        guard let andromeda, snap.place.scale == .real, let eye = snap.place.eye else { return false }
+        let off = andromeda.center - eye.pose.position
+        return (off * off).sum() < 100 * Andromeda.radius * Andromeda.radius
+    }
+
+    /// Calls `body` with each of Andromeda's dots that lands on screen. True scale only: compressed, it stays one dot.
+    public func forEachAndromedaDot(_ snap: Snapshot, _ vp: Viewport, _ body: (Andromeda.Kind, SIMD3<Double>) -> Void) {
+        guard let andromeda, snap.place.scale == .real, let eye = snap.place.eye,
+              let star = star("Andromeda"), shown(star, snap) else { return }
+        let off = andromeda.center - eye.pose.position, depth = (off * eye.pose.forward).sum()
+        if depth < -Andromeda.radius { return } // wholly behind the eye
+        let distance = (off * off).sum().squareRoot()
+        let size = Andromeda.radius * min(vp.width, vp.height) * 0.95 / max(distance, Andromeda.radius)
+        for point in andromeda.points.prefix(Andromeda.dotCount(screenRadius: size, total: andromeda.points.count)) {
+            guard let p = eye.pose.project(point.place, width: vp.width, height: vp.height, near: eye.near),
+                  p.x > 0, p.x < vp.width, p.y > 0, p.y < vp.height else { continue }
+            body(point.kind, p)
         }
     }
 
@@ -529,12 +555,12 @@ extension Galaxy {
     static let walkFloor = 0.1 * Scale.au
 
     /// Free roam's pinch, one touch event at a time. The eye moves the way it faces by a share of the distance to the
-    /// nearest star, so it is slow beside a star and fast in the void, and it stays within the locked view's zoom range
+    /// nearest star, so it is slow beside a star and fast in the void, and it stays within the roam edge
     /// of the Sun. A ratio under 1 walks backward.
     public func walked(_ pose: Pose, by ratio: Double) -> Pose {
         var moved = pose
         moved.position += pose.forward * max(Self.walkFloor, nearest(to: pose.position)?.distance ?? .infinity) * (1 - pow(ratio, -Self.walkSpeed))
-        let edge = Scale.real.zoomRange.upperBound, out = (moved.position * moved.position).sum().squareRoot()
+        let edge = Scale.roamEdge, out = (moved.position * moved.position).sum().squareRoot()
         if out > edge { moved.position *= edge / out }
         return moved
     }

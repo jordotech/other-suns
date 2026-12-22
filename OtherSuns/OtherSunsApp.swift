@@ -22,7 +22,8 @@ struct OtherSunsApp: App {
         let galaxy = await Task.detached(priority: .userInitiated) {
             // The CSVs are part of the app bundle; without them there is nothing to show.
             let text = { (name: String) in try! String(contentsOf: Bundle.main.url(forResource: name, withExtension: "csv")!, encoding: .utf8) }
-            return Galaxy(Catalog(planets: text("planets"), brightStars: text("stars")), moons: Moon.parse(csv: text("moons")))
+            return Galaxy(Catalog(planets: text("planets"), brightStars: text("stars")), moons: Moon.parse(csv: text("moons")),
+                          andromeda: try! Data(contentsOf: Bundle.main.url(forResource: "andromeda", withExtension: "bin")!))
         }.value
         let now = Date.timeIntervalSinceReferenceDate, args = UserDefaults.standard, dist = args.double(forKey: "dist")
         // -star NAME [-planet NAME] opens a system; -focus NAME flies to a star and locks the view on it; -dist N sets

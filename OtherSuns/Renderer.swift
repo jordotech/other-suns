@@ -43,7 +43,9 @@ struct Renderer {
         let thresholds = Self.opacityThresholds // hoisted: a static read per star costs a lazy-init check
         let real = realism && scale == .real // only real starlight glows; the classic dots never did
         var glows: [(magnitude: Double, at: CGPoint, diameter: Double, color: UInt32, opacity: Double)] = []
+        let shaped = galaxy.showsAndromedaShape(snap) ? galaxy.index(of: "Andromeda") : nil
         galaxy.forEachDot(snap, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
+            if i == shaped { return }
             // Colour by planets, as the web app: turquoise with planets, purple with none known, in place of temperature.
             let color = snap.tint ? (stars[i].planets.isEmpty ? 0x8B5CF6 : 0x19E3D0) : starColor(teff: stars[i].teff)
             // Realism off: main's classic dot, unchanged. On: brightness and size from the eye (#20).
@@ -57,6 +59,7 @@ struct Renderer {
             paths[key, default: Path()].addEllipse(in: CGRect(x: p.x - diameter / 2, y: p.y - diameter / 2, width: diameter, height: diameter))
             drawn += 1
         }
+        drawAndromeda(&ctx)
         var sky = ctx
         sky.opacity = circling == nil ? 1 : 0.45 // the circled star stands out
         // Glows first, under the dots, brightest handful only.
@@ -84,6 +87,17 @@ struct Renderer {
         return drawn
     }
 
+    /// Andromeda's dots, one path per kind of light: warm for old stars, blue for young ones.
+    private func drawAndromeda(_ ctx: inout GraphicsContext) {
+        var paths = [Path](repeating: Path(), count: Andromeda.Kind.allCases.count)
+        galaxy.forEachAndromedaDot(snap, viewport) { kind, p in
+            paths[Int(kind.rawValue)].addRect(CGRect(x: p.x - 0.6, y: p.y - 0.6, width: 1.2, height: 1.2))
+        }
+        for (path, color) in zip(paths, [0xFFBE87, 0x6EAAFF, 0xFFD7AA] as [UInt32]) {
+            ctx.fill(path, with: .color(Color(hex: color, opacity: 0.6)))
+        }
+    }
+
     /// `camera` is the locked view's; nil for a star passed in free roam, whose dot and name fade with its orbits
     /// and which has no "Tap to open" (a tap there flies to it, as for any star in free roam).
     private func drawFocus(_ ctx: inout GraphicsContext, _ layout: FocusLayout, camera: Camera?) {
@@ -100,7 +114,9 @@ struct Renderer {
         }
         var rest = ctx
         if camera == nil { rest.opacity = layout.alpha }
-        dot(&rest, at: center, diameter: 9, color: Color(hex: starColor(teff: layout.star.teff)))
+        if !(layout.star.id == "Andromeda" && galaxy.showsAndromedaShape(snap)) {
+            dot(&rest, at: center, diameter: 9, color: Color(hex: starColor(teff: layout.star.teff)))
+        }
         // A passed star's name only: the circled object's name is a real view over the sky
         // (SkyView's LockedStarName), with the flat heart left of it (#55), and "Tap to open" under
         // it is a real button in the layout's open box, so what is drawn is what is tappable.

@@ -14,6 +14,9 @@ public enum Facts {
             lines.append("Its distance has not been measured.")
             if s.kind != "star" { lines.append(object(of: s)) }
         }
+        if s.id == "Andromeda" {
+            lines.append("Up close it is an illustration shaped by real ultraviolet and infrared images. Its depth is invented.")
+        }
         // A cluster or a galaxy is not a star with no known planets; say what it is and stop.
         guard s.kind == "star" else { return lines }
         let n = s.planets.count
