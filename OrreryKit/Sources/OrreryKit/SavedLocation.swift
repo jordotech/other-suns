@@ -29,6 +29,19 @@ public struct SavedLocation: Codable, Equatable, Sendable {
             case .star(let name), .planet(let name, _), .moon(let name, _, _, _): name
             }
         }
+
+        /// A Wikipedia search for it. An exact title opens its article; a catalog name with none lists what is near.
+        public var wikipedia: URL {
+            let title = switch self {
+            case .star("Andromeda"): "Andromeda Galaxy"
+            case .planet("Mercury", _): "Mercury (planet)"
+            case .moon(let name, _, _, _) where name != "Moon": "\(name) (moon)"
+            default: name
+            }
+            // Encoded by hand: a "+" left bare in a query reads as a space.
+            let search = title.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+            return URL(string: "https://en.wikipedia.org/w/index.php?title=Special:Search&search=\(search)")!
+        }
     }
 
     public let view: View
@@ -99,6 +112,9 @@ public struct SavedLocation: Codable, Equatable, Sendable {
     public func place(in galaxy: Galaxy) -> Place? {
         switch view {
         case .star(let id, let yaw, let pitch, let dist):
+            // A galaxy has a shape only at true scale, and a compressed view's distance means nothing there.
+            let squeezed = scale == .compressed && galaxy.star(id)?.kind == "galaxy"
+            let scale = squeezed ? .real : scale, dist = squeezed ? Andromeda.standoff : dist
             guard let target = galaxy.place(of: id, scale) else { return nil }
             return .locked(id, Camera(yaw: yaw, pitch: pitch, dist: dist, target: target, scale: scale))
         case .planet(let planet, let id, _, _):

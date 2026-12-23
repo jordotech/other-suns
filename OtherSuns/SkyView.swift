@@ -4,7 +4,9 @@ import SwiftUI
 
 /// The whole screen: the sky, three round buttons over it, and at most one sheet.
 struct SkyView: View {
-    static let factsHeight = 170.0
+    static let factsHeight = 85.0
+    /// The facts sheet pulled all the way down: its handle alone, to drag back up.
+    static let closedFactsHeight = 30.0
     /// `-debug` shows where the eye is, in the form `-pose` takes.
     static let debug = ProcessInfo.processInfo.arguments.contains("-debug")
 
@@ -23,6 +25,7 @@ struct SkyView: View {
     @State private var pinching = false
     /// Where the facts sheet starts, in window points.
     @State private var sheetTop = Double.infinity
+    @State private var detent = PresentationDetent.height(Self.factsHeight)
     /// The Navigate panel is open. Free roam only, and open again each time free roam is entered.
     @State private var navigating = true
     /// Planet-view label sides from the last frame, so moon names do not jump
@@ -105,9 +108,13 @@ struct SkyView: View {
             case .facts:
                 FactsSheet(sky: sky)
                     .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { sheetTop = $0 }
-                    .presentationDetents([.height(Self.factsHeight), .medium, .large])
+                    .onAppear { detent = .height(Self.factsHeight) }
+                    .presentationDetents([.height(Self.closedFactsHeight), .height(Self.factsHeight), .medium, .large],
+                                         selection: $detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .interactiveDismissDisabled()
+                    // Sideways, a phone would otherwise give the sheet the whole screen.
+                    .presentationCompactAdaptation(.none)
                     .presentationBackground(Theme.surface)
             case .search: SearchSheet(sky: sky).presentationBackground(Theme.surface)
             case .about: AboutSheet(sky: sky).presentationBackground(Theme.surface)
@@ -219,9 +226,9 @@ private struct OpenButton: View {
 }
 
 /// The circled object's name on the sky, with the flat save heart immediately left of it (#55) while
-/// you are close to a star — the same conditions the floating heart showed under, fading as you back
-/// away. A non-star's heart is in its facts panel instead, so its name stands alone here, as does a
-/// star's from far away. The name and heart together stay centred where the name alone was: the
+/// you are close to a star or a galaxy — the same conditions the floating heart showed under, fading as
+/// you back away. A cluster's heart is in its facts panel instead, so its name stands alone here, as does
+/// a star's from far away. The name and heart together stay centred where the name alone was: the
 /// heart's slot grows with its fade, so the name slides over as the heart comes in rather than jumping.
 /// The name itself takes no tap — the open button under it and the sky keep theirs — and the heart,
 /// drawn over that button, takes only its own.
@@ -728,7 +735,13 @@ private struct NavigatePanel: View {
             let eye = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate).place.eye?.pose
             let left = eye.flatMap { sky.trip.destination?.left(from: $0) } ?? 0
             let speed = sky.trip(at: timeline.date.timeIntervalSinceReferenceDate).speed
-            Text("\(Text(speedText(speed)).font(.headline))\(left > 0 ? Text(" · \(countdownText(parsecs: left * Scale.parsecs, speed: speed * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))")
+            // Far from the stars nothing on screen seems to move, even at full speed; this always does.
+            let home = eye.map { pose in
+                let off = pose.position - sky.homePlace
+                return (off * off).sum().squareRoot() * Scale.parsecs
+            } ?? 0
+            VStack(alignment: .leading, spacing: 2) {
+            Text("\(Text(speedText(speed)).font(.headline))\(left > 0 ? Text(" · \(countdownText(parsecs: left * Scale.parsecs, speed: speed * Scale.parsecs)) to go").foregroundStyle(Theme.dim) : Text(""))\(heightClass == .compact ? Text(" · \(countdownText(parsecs: home, speed: speed * Scale.parsecs)) from home").foregroundStyle(Theme.dim) : Text(""))")
                 .monospacedDigit() // the countdown's digits hold their width as it counts
                 // On a phone the countdown wraps; held open, the panel keeps its height. Without a destination there is
                 // no countdown, so one line, unless accessibility text sizes wrap the speed alone. In landscape, one
@@ -737,6 +750,13 @@ private struct NavigatePanel: View {
                            reservesSpace: true)
                 .minimumScaleFactor(heightClass == .compact ? 0.7 : 1)
                 .accessibilityIdentifier("trip")
+            if heightClass != .compact {
+            Text("\(countdownText(parsecs: home, speed: speed * Scale.parsecs)) from home")
+                .font(.footnote).foregroundStyle(Theme.dim).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .accessibilityIdentifier("from-home")
+            }
+            }
         }
     }
 }
@@ -830,7 +850,7 @@ private struct ZoomBar: View {
     var body: some View {
         TimelineView(.animation) { timeline in
             let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate)
-            if case .locked(_, let camera) = snap.place {
+            if case .locked(let id, let camera) = snap.place {
                 let orbits = camera.scale == .compressed && sky.galaxy.focus(snap, viewport)?.marks.isEmpty == false
                 let ruler = camera.scale.ruler(bar: inch, dist: camera.dist, side: min(viewport.width, viewport.height), orbitsShown: orbits)
                 let range = camera.scale.zoomRange
@@ -842,7 +862,8 @@ private struct ZoomBar: View {
                             if !ruler.note.isEmpty { Text(ruler.note).font(.caption).foregroundStyle(Theme.dim) }
                         }
                         Spacer()
-                        scaleButton(on: camera.scale == .real)
+                        // A galaxy has no compressed view.
+                        if sky.galaxy.star(id)?.kind != "galaxy" { scaleButton(on: camera.scale == .real) }
                     }
                     HStack(spacing: 0) { // one inch, capped at both ends
                         Rectangle().frame(width: 2, height: 9)

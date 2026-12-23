@@ -217,6 +217,8 @@ final class Sky {
     /// Fly to a star in the galaxy and lock the view on it. From free roam the flight starts as a camera circling the
     /// point ahead of the eye, as far off as the star, so nothing jumps.
     func fly(to id: Star.ID, at t: TimeInterval) {
+        // A galaxy has a shape only at true scale, so going to one leaves compressed scale.
+        if galaxy.star(id)?.kind == "galaxy" { setScale(.real, at: t) }
         settle(t)
         let camera = galaxyCamera(toward: id)
         guard let goal = galaxy.place(of: id, camera.scale) else { return }

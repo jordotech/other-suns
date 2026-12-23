@@ -108,6 +108,47 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Roam"].exists)
     }
 
+    func testTheDistanceFromHomeCountsUpAsTheEyeMovesAway() {
+        let app = launch("-forget")
+        let fromHome = app.staticTexts["from-home"]
+        XCTAssertTrue(fromHome.waitForExistence(timeout: 5))
+        let before = fromHome.label
+        app.buttons["Full speed forward"].tap()
+        sleep(2)
+        XCTAssertNotEqual(fromHome.label, before)
+        XCTAssertTrue(fromHome.label.hasSuffix("from home"))
+    }
+
+    func testAndromedaStaysAtTrueScaleAndItsCardLinksToWikipedia() {
+        let app = launch("-focus", "Sun", "-scale", "compressed")
+        XCTAssertTrue(app.buttons["True scale"].waitForExistence(timeout: 5))
+        app.buttons["Search"].tap()
+        app.searchFields.firstMatch.typeText("androm")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Andromeda'")).firstMatch.tap()
+        sleep(UInt32(flight))
+        XCTAssertFalse(app.buttons["True scale"].exists)
+        XCTAssertEqual(app.staticTexts["ruler"].label.contains("First inch"), false) // the compressed ruler's words
+        XCTAssertTrue(app.links["Wikipedia"].exists || app.buttons["Wikipedia"].exists)
+    }
+
+    func testAndromedaCanBeSavedAfterFindingItInSearch() {
+        let app = launch()
+        app.buttons["Search"].tap()
+        app.searchFields.firstMatch.typeText("androm")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Andromeda'")).firstMatch.tap()
+        sleep(UInt32(flight))
+        // Two hearts: one beside the name in the sky, one on the card below it. The sky's rides a view redrawn
+        // every frame, which XCUITest taps unreliably, so this taps the card's.
+        let hearts = app.buttons.matching(identifier: "Save Andromeda")
+        XCTAssertTrue(hearts.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(hearts.count, 2)
+        let save = hearts.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+        save.tap()
+        XCTAssertEqual(save.value as? String, "saved")
+        app.buttons["Saved locations"].tap()
+        XCTAssertTrue(app.buttons["Warp Andromeda"].waitForExistence(timeout: 5))
+    }
+
     func testAStarWithNoPlanetsHasNoTimeBar() {
         let app = launch("-star", "Sirius")
         XCTAssertTrue(app.buttons["Back to the galaxy"].waitForExistence(timeout: 5))

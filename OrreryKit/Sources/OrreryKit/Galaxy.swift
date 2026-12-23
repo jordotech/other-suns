@@ -448,13 +448,13 @@ public struct Galaxy: Sendable {
 
     /// How strongly the flat heart left of a circled star's name on the sky shows, 0 to 1 (#55): it is for
     /// the star you are close to, where a tap opens it — full within two arrival distances, gone at three,
-    /// where `isClose` ends. A star with nothing to fit always has it. Everywhere else there is no sky
-    /// heart: in a system and circling a non-star the heart is in the panel, by the title, and free roam
-    /// picks nothing.
+    /// where `isClose` ends. A star with nothing to fit always has it, and a galaxy has it too. Everywhere
+    /// else there is no sky heart: in a system and circling a cluster the heart is in the panel, by the
+    /// title, and free roam picks nothing.
     public func skyHeartAlpha(_ snap: Snapshot) -> Double {
         switch snap.place {
         case .locked(let id, let camera):
-            guard let star = star(id), star.kind == "star" else { return 0 }
+            guard let star = star(id), star.kind == "star" || star.kind == "galaxy" else { return 0 }
             return camera.scale.arrival(at: star).map { max(0, min(1, 3 - camera.dist / $0)) } ?? 1
         case .roam, .system:
             return 0

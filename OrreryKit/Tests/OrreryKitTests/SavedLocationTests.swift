@@ -405,3 +405,44 @@ func savedEuropa(on day: Date = monday) -> SavedLocation? {
                                scale: .compressed)
     #expect(clusterGalaxy.skyHeartAlpha(snap(.locked("NGC 2808", clusterCamera))) == 0)
 }
+
+// A galaxy is the one non-star with a sky heart: it is a place you arrive at and look at, like a star.
+@Test func arrivingAtAGalaxyShowsItsSkyHeartAndItFadesAsYouBackAway() {
+    let galaxy = Star(name: "Andromeda", distance: 765_000, ra: 10.6847, dec: 41.269, teff: nil, radius: nil,
+                      mass: nil, spectral: "~", vmag: 3.4, constellation: "And", kind: "galaxy", planets: [])
+    let sky = Galaxy(Catalog(stars: [.sun, galaxy]))
+    func alpha(arrivals: Double) -> Double {
+        let camera = Camera(yaw: 0.6, pitch: 0.35, dist: Scale.real.arrival(at: galaxy)! * arrivals,
+                            target: galaxy.place(.real)!, scale: .real)
+        return sky.skyHeartAlpha(snap(.locked("Andromeda", camera)))
+    }
+    #expect(alpha(arrivals: 1) == 1)
+    #expect(alpha(arrivals: 3) == 0)
+}
+
+// A galaxy has a shape only at true scale; compressed, it is one dot. So a view saved compressed lands at true scale,
+// standing where its whole disc shows.
+@Test func aGalaxySavedAtCompressedScaleLandsAtTrueScale() {
+    let galaxy = Star(name: "Andromeda", distance: 765_000, ra: 10.6847, dec: 41.269, teff: nil, radius: nil,
+                      mass: nil, spectral: "~", vmag: 3.4, constellation: "And", kind: "galaxy", planets: [])
+    let sky = Galaxy(Catalog(stars: [.sun, galaxy]))
+    let saved = SavedLocation(view: .star(name: "Andromeda", yaw: 1, pitch: 0.2, dist: 8), scale: .compressed,
+                              name: "Andromeda", created: Date(timeIntervalSince1970: 0))
+    guard case .locked(_, let camera) = saved.place(in: sky) else { Issue.record("not locked"); return }
+    #expect(camera.scale == .real)
+    #expect(camera.dist == Andromeda.standoff)
+    #expect(camera.target == sky.place(of: "Andromeda", .real))
+}
+
+@Test func everyTitledObjectHasAWikipediaSearchThatNamesIt() {
+    func query(_ object: SavedLocation.Object) -> String? {
+        URLComponents(url: object.wikipedia, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "search" }?.value
+    }
+    #expect(query(.star("55 Cnc")) == "55 Cnc")
+    #expect(query(.star("Andromeda")) == "Andromeda Galaxy") // "Andromeda" alone is the myth
+    #expect(query(.planet("Mercury", star: "Sun")) == "Mercury (planet)")
+    #expect(query(.planet("TRAPPIST-1e", star: "TRAPPIST-1")) == "TRAPPIST-1e")
+    #expect(query(.moon(name: "Europa", code: 502, planet: "Jupiter", star: "Sun")) == "Europa (moon)")
+    #expect(query(.moon(name: "Moon", code: 301, planet: "Earth", star: "Sun")) == "Moon")
+    #expect(SavedLocation.Object.star("BD+20 2457").wikipedia.absoluteString.contains("BD%2B20"))
+}

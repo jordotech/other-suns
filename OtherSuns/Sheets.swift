@@ -28,11 +28,20 @@ struct FactsSheet: View {
                     // The heart's 44-point target starts at the margin and reaches under the title's
                     // first letters, so the small glyph itself sits at the margin, immediately left
                     // of the name, as the mockup has it. The title takes no tap of its own.
-                    ZStack(alignment: .leading) {
-                        if let title { SaveHeartButton(sky: sky, object: title, glyphAlignment: .leading) }
-                        Text(title?.name ?? star.name).font(.title2.bold()).foregroundStyle(Theme.ink)
-                            .padding(.leading, title == nil ? 0 : 28)
-                            .allowsHitTesting(false)
+                    HStack {
+                        ZStack(alignment: .leading) {
+                            if let title { SaveHeartButton(sky: sky, object: title, glyphAlignment: .leading) }
+                            Text(title?.name ?? star.name).font(.title2.bold()).foregroundStyle(Theme.ink)
+                                .padding(.leading, title == nil ? 0 : 28)
+                                .allowsHitTesting(false)
+                        }
+                        Spacer()
+                        Link(destination: (title ?? .star(star.id)).wikipedia) {
+                            Label("Wikipedia", systemImage: "arrow.up.right")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(minHeight: 44)
+                        }
+                        .foregroundStyle(Theme.pink)
                     }
                     if let moon {
                         lines(moonFacts(moon))
