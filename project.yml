@@ -12,7 +12,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     # just release rewrites these two lines after each upload; keep them here at this indent.
     MARKETING_VERSION: "0.6.0"
-    CURRENT_PROJECT_VERSION: "29"
+    CURRENT_PROJECT_VERSION: "30"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: WJQ29B32ZT
 targets:
