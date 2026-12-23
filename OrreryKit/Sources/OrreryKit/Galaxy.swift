@@ -49,7 +49,7 @@ public struct Snapshot: Sendable {
     public let jd: Double
     /// The system view's tilt and yaw (spin) in radians, and its zoom factor. The
     /// planet view below shares the tilt and spin, so turning one turns the other.
-    public let tilt, zoom, spin: Double
+    public let tilt, zoom, spin, roll: Double
     /// The planet whose own view is open, one level below its star's system: the
     /// planet centred, its moons enlarged around it. nil in the plain system view.
     /// Only a Sun planet with known moons can be here, and it is the picked planet.
@@ -64,10 +64,10 @@ public struct Snapshot: Sendable {
 
     public init(place: Place, arrived: Double, jd: Double, tilt: Double, zoom: Double,
                 show: StarsToShow = .all, tint: Bool = false, destination: Star.ID? = nil,
-                selectedMoon: Int? = nil, spin: Double = 0, planetView: Planet.ID? = nil) {
+                selectedMoon: Int? = nil, spin: Double = 0, planetView: Planet.ID? = nil, roll: Double = 0) {
         self.place = place; self.arrived = arrived; self.jd = jd; self.tilt = tilt; self.zoom = zoom
         self.show = show; self.tint = tint; self.destination = destination; self.selectedMoon = selectedMoon
-        self.spin = spin; self.planetView = planetView
+        self.spin = spin; self.planetView = planetView; self.roll = roll
     }
 }
 
@@ -161,16 +161,47 @@ public enum TapResult: Equatable, Sendable {
     case nothing
 }
 
-/// How a system (or the planet view inside it) is turned: tilt from a vertical
-/// drag, yaw (spin) from a sideways one, both at the same rate, wrapping round.
+/// How a system (or the planet view inside it) is turned, and the sky around it: a spin in the orbit plane, then a
+/// tilt, then a roll on the screen. A drag turns everything about the screen's own axes, both at the same rate, so
+/// sideways and up and down behave the same however it is already turned.
 public struct SystemAngles: Equatable, Sendable {
-    public let tilt, spin: Double
+    public let tilt, spin, roll: Double
 
-    public init(tilt: Double, spin: Double) { self.tilt = tilt; self.spin = spin }
+    public init(tilt: Double, spin: Double, roll: Double = 0) { self.tilt = tilt; self.spin = spin; self.roll = roll }
+
+    /// An orbit-frame direction as the screen shows it: x right, y up, z toward the viewer.
+    public func apply(_ p: SIMD3<Double>) -> SIMD3<Double> {
+        let x = p.x * cos(spin) - p.y * sin(spin), across = p.x * sin(spin) + p.y * cos(spin)
+        let y = across * cos(tilt) + p.z * sin(tilt), z = -across * sin(tilt) + p.z * cos(tilt)
+        return SIMD3(x * cos(roll) - y * sin(roll), x * sin(roll) + y * cos(roll), z)
+    }
 
     public func turned(dx: Double, dy: Double) -> SystemAngles {
-        SystemAngles(tilt: (tilt + dy * 0.008).truncatingRemainder(dividingBy: 2 * .pi),
-                     spin: (spin + dx * 0.008).truncatingRemainder(dividingBy: 2 * .pi))
+        let a = dy * 0.008, b = dx * 0.008
+        // Where the three axes end up: turned about the screen's horizontal, then its vertical.
+        let axes: [SIMD3<Double>] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+        let m = axes.map { axis in
+            let p = apply(axis)
+            let y = p.y * cos(a) + p.z * sin(a), z = -p.y * sin(a) + p.z * cos(a)
+            return SIMD3(p.x * cos(b) + z * sin(b), y, -p.x * sin(b) + z * cos(b))
+        }
+        return SystemAngles(columns: m[0], m[1], m[2])
+    }
+
+    /// The angles that put the three axes at these places.
+    private init(columns x: SIMD3<Double>, _ y: SIMD3<Double>, _ z: SIMD3<Double>) {
+        let flat = hypot(x.z, y.z)
+        guard flat > 1e-9 else { // face-on or back-on: spin and roll are one turn, kept as spin
+            self.init(tilt: z.z > 0 ? 0 : .pi, spin: atan2(z.z > 0 ? x.y : -x.y, x.x))
+            return
+        }
+        var tilt = -atan2(flat, z.z), spin = atan2(x.z, y.z), roll = atan2(z.x, -z.y)
+        if abs(roll) > .pi / 2 { // the same turn read the other way round, with the smaller roll
+            tilt = -tilt
+            spin += spin > 0 ? -.pi : .pi
+            roll += roll > 0 ? -.pi : .pi
+        }
+        self.init(tilt: tilt, spin: spin, roll: roll)
     }
 }
 
@@ -356,8 +387,42 @@ public struct Galaxy: Sendable {
         guard snap.planetView == nil, case .system(let id, _, _) = snap.place, let star = star(id) else { return nil }
         let warp = Warp(star: star, center: vp.systemCenter, radius: vp.systemRadius * snap.zoom,
                         squash: cos(snap.tilt), lift: sin(snap.tilt), spin: snap.spin,
-                        power: snap.place.scale == .real ? 1 : 0.45)
+                        power: snap.place.scale == .real ? 1 : 0.45, roll: snap.roll)
         return (star, warp, warp.marks(for: star, at: snap.jd))
+    }
+
+    /// The sky behind the open system or planet view, seen from its star and turned with it: each star's catalog
+    /// index and where it shows. Empty elsewhere.
+    public func backdrop(_ snap: Snapshot, _ vp: Viewport) -> [(index: Int, at: SIMD2<Double>)] {
+        guard case .system(let id, _, _) = snap.place, let home = index(of: id) else { return [] }
+        let places = places(.real), angles = SystemAngles(tilt: snap.tilt, spin: snap.spin, roll: snap.roll)
+        guard let here = places[home] else { return [] }
+        // The orbit frame's axes among the stars. Other systems lie face-on to Earth, north up; our own lies in the
+        // ecliptic, x toward the equinox. (The catalog's y is the north pole, its z right ascension 90°.)
+        let distance = (here * here).sum().squareRoot()
+        let right, up, out: SIMD3<Double>
+        if distance < 1e-9 {
+            let e = 23.4393 * .pi / 180
+            (right, up, out) = ([1, 0, 0], [0, sin(e), cos(e)], [0, cos(e), -sin(e)])
+        } else {
+            let away = here / distance
+            let north = SIMD3(0, 1, 0) - away * away.y
+            up = north / max(1e-9, (north * north).sum().squareRoot())
+            right = [up.y * away.z - up.z * away.y, up.z * away.x - up.x * away.z, up.x * away.y - up.y * away.x]
+            out = -away
+        }
+        let focal = min(vp.width, vp.height) * 0.95, center = vp.systemCenter
+        var dots: [(index: Int, at: SIMD2<Double>)] = []
+        for (i, place) in places.enumerated() where i != home {
+            guard let place, shown(catalog.stars[i], snap) else { continue }
+            let off = place - here, length = (off * off).sum().squareRoot()
+            guard length > 0 else { continue }
+            let d = angles.apply(SIMD3((off * right).sum(), (off * up).sum(), (off * out).sum()) / length)
+            guard d.z < -0.05 else { continue } // beside or behind the viewer
+            let at = SIMD2(center.x - d.x / d.z * focal, center.y + d.y / d.z * focal)
+            if at.x > 0, at.x < vp.width, at.y > 0, at.y < vp.height { dots.append((i, at)) }
+        }
+        return dots
     }
 
     /// Whether tapping this planet in its star's system opens its own view: only a
@@ -378,7 +443,7 @@ public struct Galaxy: Sendable {
         let radius = vp.systemRadius * snap.zoom
         let marks = OrreryKit.moonMarks(moons, star: id, parent: picked, center: vp.systemCenter,
                                         maxRadius: radius, squash: cos(snap.tilt), lift: sin(snap.tilt),
-                                        spin: snap.spin, dotScale: 1.6,
+                                        spin: snap.spin, roll: snap.roll, dotScale: 1.6,
                                         selectedCode: snap.selectedMoon, at: snap.jd)
         // The system-view dot (Warp.marks) grown for the centre, within bounds.
         let dot = max(3, min(11, 2.2 * (planet.radius ?? 1.5).squareRoot()))
