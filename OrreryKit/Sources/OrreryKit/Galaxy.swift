@@ -61,6 +61,11 @@ public struct Snapshot: Sendable {
     public let destination: Star.ID?
     /// The picked moon's JPL code, in the planet view with its parent centred (#46).
     public let selectedMoon: Int?
+    /// How far the open system has slid from the middle of the screen by looking around.
+    public var pan = SIMD2<Double>()
+
+    /// Where the open system or planet view is centred.
+    func center(_ vp: Viewport) -> SIMD2<Double> { vp.systemCenter + pan }
 
     public init(place: Place, arrived: Double, jd: Double, tilt: Double, zoom: Double,
                 show: StarsToShow = .all, tint: Bool = false, destination: Star.ID? = nil,
@@ -134,7 +139,7 @@ public struct FocusLayout: Sendable {
     /// screen; the box runs from the name's top through the gap to the pill's foot (#57).
     static func label(center: SIMD2<Double>, radius: Double, squash: Double, name: String, viewport vp: Viewport)
         -> (nameAt: SIMD2<Double>, box: OpenBox) {
-        let below = center.y + min(vp.height * 0.35, radius * squash) + 16
+        let below = center.y + min(vp.height * 0.35, radius * max(0.2, abs(squash))) + 16
         let width = min(max(168, 32 + Double(name.count) * 7), max(168, vp.width - 16))
         let height = openNameHeight + openGap + openPillHeight
         return (SIMD2(center.x, below), OpenBox(center: SIMD2(center.x, below + height / 2), size: SIMD2(width, height)))
@@ -343,9 +348,9 @@ public struct Galaxy: Sendable {
         let radius = real ? (star.reach ?? 1) * Scale.au * side * 0.95 / camera.dist : side * 1.8 / camera.dist
         let alpha = max(0, min(1, real ? (radius - 4) / 30 : (40 - camera.dist) / 25, snap.arrived))
         let center = SIMD2(p.x, p.y)
-        // The orbit plane lies level in the galaxy, so it turns and tilts with the camera.
-        let warp = Warp(star: star, center: center, radius: radius, squash: max(0.2, abs(sin(camera.pitch))),
-                        lift: cos(camera.pitch), spin: camera.yaw, power: real ? 1 : 0.45)
+        // The orbit plane lies level in the galaxy, so it turns and tilts with the camera, over and under.
+        let warp = Warp(star: star, center: center, radius: radius, squash: -sin(camera.pitch),
+                        lift: cos(camera.pitch), spin: camera.yaw, power: real ? 1 : 0.45, roll: camera.pose.roll)
         let label = FocusLayout.label(center: center, radius: radius, squash: warp.squash, name: star.name, viewport: vp)
         return FocusLayout(star: star, center: center, radius: radius, alpha: alpha, warp: warp,
                            marks: alpha > 0 ? warp.marks(for: star, at: snap.jd) : [],
@@ -385,7 +390,7 @@ public struct Galaxy: Sendable {
         // The orbit plane lies level in the galaxy, so it turns and tilts with the eye, as in the locked view.
         return found.sorted { $0.depth < $1.depth }.prefix(2).map { near in
             let warp = Warp(star: near.star, center: near.center, radius: near.radius,
-                            squash: max(0.2, abs(sin(pose.pitch))), lift: cos(pose.pitch), spin: pose.yaw, power: 1)
+                            squash: -sin(pose.pitch), lift: cos(pose.pitch), spin: pose.yaw, power: 1, roll: pose.roll)
             let label = FocusLayout.label(center: near.center, radius: near.radius, squash: warp.squash,
                                           name: near.star.name, viewport: vp)
             return FocusLayout(star: near.star, center: near.center, radius: near.radius, alpha: near.alpha,
@@ -398,7 +403,7 @@ public struct Galaxy: Sendable {
     /// inside a planet view, where no other planets' orbits are drawn.
     public func system(_ snap: Snapshot, _ vp: Viewport) -> (star: Star, warp: Warp, marks: [PlanetMark])? {
         guard snap.planetView == nil, case .system(let id, _, _) = snap.place, let star = star(id) else { return nil }
-        let warp = Warp(star: star, center: vp.systemCenter, radius: vp.systemRadius * snap.zoom,
+        let warp = Warp(star: star, center: snap.center(vp), radius: vp.systemRadius * snap.zoom,
                         squash: cos(snap.tilt), lift: sin(snap.tilt), spin: snap.spin,
                         power: snap.place.scale == .real ? 1 : 0.45, roll: snap.roll)
         return (star, warp, warp.marks(for: star, at: snap.jd))
@@ -424,7 +429,7 @@ public struct Galaxy: Sendable {
             right = [up.y * away.z - up.z * away.y, up.z * away.x - up.x * away.z, up.x * away.y - up.y * away.x]
             out = -away
         }
-        let focal = min(vp.width, vp.height) * 0.95, center = vp.systemCenter
+        let focal = min(vp.width, vp.height) * 0.95, center = snap.center(vp)
         var dots: [(index: Int, at: SIMD2<Double>)] = []
         for (i, place) in places.enumerated() where i != home {
             guard let place, shown(catalog.stars[i], snap) else { continue }
@@ -454,13 +459,13 @@ public struct Galaxy: Sendable {
               opensPlanetView(star: id, planet: picked),
               let star = star(id), let planet = star.planets.first(where: { $0.id == picked }) else { return nil }
         let radius = vp.systemRadius * snap.zoom
-        let marks = OrreryKit.moonMarks(moons, star: id, parent: picked, center: vp.systemCenter,
+        let marks = OrreryKit.moonMarks(moons, star: id, parent: picked, center: snap.center(vp),
                                         maxRadius: radius, squash: cos(snap.tilt), lift: sin(snap.tilt),
                                         spin: snap.spin, roll: snap.roll, dotScale: 1.6,
                                         selectedCode: snap.selectedMoon, at: snap.jd)
         // The system-view dot (Warp.marks) grown for the centre, within bounds.
         let dot = max(3, min(11, 2.2 * (planet.radius ?? 1.5).squareRoot()))
-        return PlanetViewLayout(star: star, planet: planet, center: vp.systemCenter, radius: radius,
+        return PlanetViewLayout(star: star, planet: planet, center: snap.center(vp), radius: radius,
                                 planetRadius: max(9, min(20, dot * 2.5)),
                                 color: planetColor(temp: planet.temp), marks: marks)
     }
@@ -586,7 +591,7 @@ public struct Galaxy: Sendable {
                 return snap.selectedMoon == nil ? .nothing : .selectMoon(nil)
             }
             guard let system = system(snap, vp) else { return .select(nil) }
-            guard case .planet(let p)? = hit(system.marks, star: vp.systemCenter, at: point, within: reach)
+            guard case .planet(let p)? = hit(system.marks, star: snap.center(vp), at: point, within: reach)
             else { return .select(nil) }
             // A planet with moons opens its own view; one without is just picked.
             return opensPlanetView(star: id, planet: p) ? .openPlanet(p) : .select(p)

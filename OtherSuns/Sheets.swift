@@ -6,6 +6,8 @@ import SwiftUI
 /// do not scroll away with this sheet.
 struct FactsSheet: View {
     let sky: Sky
+    /// Opens the drawer further; nil once it is open.
+    var expand: (() -> Void)?
     private let year = Calendar.current.component(.year, from: .now)
 
     var body: some View {
@@ -66,6 +68,22 @@ struct FactsSheet: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
+            }
+            // A hint that there is more above: the drawer can be pulled up, or tapped open here.
+            .overlay(alignment: .bottomTrailing) {
+                if let expand {
+                    Button(action: expand) {
+                        Image(systemName: "chevron.up")
+                            .font(.footnote.weight(.bold))
+                            .frame(width: 30, height: 30)
+                            .background(Theme.pink, in: Circle())
+                            .foregroundStyle(Theme.void)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .padding(.trailing, 10)
+                    .accessibilityLabel("Show more")
+                }
             }
         }
     }

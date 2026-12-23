@@ -70,7 +70,7 @@ public struct SavedLocation: Codable, Equatable, Sendable {
     public init?(_ snap: Snapshot, moon: Moon? = nil, created: Date) {
         switch snap.place {
         case .locked(let id, let c):
-            self.init(view: .star(name: id, yaw: c.yaw, pitch: c.pitch, dist: c.dist), scale: c.scale, name: id, created: created)
+            self.init(view: .star(name: id, yaw: c.yaw, pitch: c.pitch, dist: c.dist), scale: c.scale, name: id, created: created, roll: c.roll)
         case .system(let id, let planet?, let c):
             if snap.planetView == planet, let code = snap.selectedMoon {
                 guard let moon, moon.code == code, moon.parent == planet else { return nil }
@@ -94,7 +94,7 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         switch place {
         case .locked(let id, let c):
             let dist = galaxy.star(id).flatMap(c.scale.arrival(at:)) ?? c.dist
-            self.init(view: .star(name: id, yaw: c.yaw, pitch: c.pitch, dist: dist), scale: c.scale, name: id, created: created)
+            self.init(view: .star(name: id, yaw: c.yaw, pitch: c.pitch, dist: dist), scale: c.scale, name: id, created: created, roll: c.roll)
         case .system(let id, let planet?, let c):
             self.init(view: .planet(name: planet, star: id, tilt: 0, zoom: 1), scale: c.scale, name: planet, created: created)
         case .system(let id, nil, let c):
@@ -136,7 +136,7 @@ public struct SavedLocation: Codable, Equatable, Sendable {
             let squeezed = scale == .compressed && galaxy.star(id)?.kind == "galaxy"
             let scale = squeezed ? .real : scale, dist = squeezed ? galaxy.star(id).flatMap(Scale.real.arrival(at:)) ?? dist : dist
             guard let target = galaxy.place(of: id, scale) else { return nil }
-            return .locked(id, Camera(yaw: yaw, pitch: pitch, dist: dist, target: target, scale: scale))
+            return .locked(id, Camera(yaw: yaw, pitch: pitch, dist: dist, target: target, scale: scale, roll: roll ?? 0))
         case .planet(let planet, let id, _, _):
             return systemPlace(planet: planet, star: id, in: galaxy)
         case .moon(_, let code, let planet, let id, _, _):
