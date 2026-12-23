@@ -415,7 +415,7 @@ final class OtherSunsUITests: XCTestCase {
         heart(app).tap()
         openSaved(app)
         // From you (circling it, so AU) and from home, 41 light years.
-        let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'from you · 41 light years from home'")).firstMatch
+        let row = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH '41 ly from home'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), row.label)
         XCTAssertTrue(app.staticTexts["TRAPPIST-1"].exists)
         XCTAssertTrue(app.buttons["Warp TRAPPIST-1"].exists)
@@ -461,7 +461,7 @@ final class OtherSunsUITests: XCTestCase {
         app.buttons["Roam"].tap()
         XCTAssertTrue(app.buttons["viewing"].waitForNonExistence(timeout: 5))
         openSaved(app)
-        let row = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'TRAPPIST-1 · ' AND label CONTAINS '41 light years from home'")).firstMatch
+        let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '41 ly from home'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), row.label)
         app.buttons["Warp TRAPPIST-1 e"].tap()
         let facts = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A year there lasts 6.1 days'")).firstMatch

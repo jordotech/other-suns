@@ -7,24 +7,22 @@ import Testing
 /// A place `lightYears` from the Sun along x, in galaxy units.
 func at(_ lightYears: Double) -> SIMD3<Double> { SIMD3(lightYears / 3.26156 / Scale.parsecs, 0, 0) }
 
-// The saved list: from you and from home, in light years or AU, with the Sun's row saying Home.
+// A list row: how far away, and how far from home only when that says something else.
 
-@Test func aSavedRowSaysHowFarFromYouAndFromHome() {
-    #expect(savedDistanceText(place: at(1200), you: at(250), home: .zero)
-            == "950 light years from you · 1,200 light years from home")
-    #expect(savedDistanceText(place: at(41), you: .zero, home: .zero)
-            == "41 light years from you · 41 light years from home")
+@Test func aListRowSaysHowFarAwayAndFromHomeWhenThatDiffers() {
+    #expect(savedDistanceText(place: at(1200), you: at(250), home: .zero) == "950 ly away · 1,200 ly from home")
+    #expect(savedDistanceText(place: at(41), you: .zero, home: .zero) == "41 ly away")
 }
 
-@Test func theSunRowSaysHomeAndStillSaysHowFarFromYou() {
-    #expect(savedDistanceText(place: .zero, you: at(41), home: .zero) == "41 light years from you · Home")
+@Test func theSunsRowSaysHome() {
+    #expect(savedDistanceText(place: .zero, you: at(41), home: .zero) == "41 ly away · Home")
+    #expect(savedDistanceText(place: .zero, you: .zero, home: .zero) == "You are here · Home")
 }
 
-@Test func aSavedRowNearByCountsInAUAndOneLightYearIsSingular() {
+@Test func whereYouAreSaysSoRatherThanZeroAU() {
+    #expect(savedDistanceText(place: at(41), you: at(41), home: .zero) == "You are here · 41 ly from home")
     let halfAU = SIMD3(0.5 * Scale.au, 0, 0)
-    #expect(savedDistanceText(place: halfAU, you: .zero, home: .zero) == "0.5 AU from you · 0.5 AU from home")
-    #expect(savedDistanceText(place: at(1), you: .zero, home: .zero)
-            == "1 light year from you · 1 light year from home")
+    #expect(savedDistanceText(place: halfAU, you: .zero, home: .zero) == "0.5 AU away")
 }
 
 // The countdown: at any non-zero lever speed the number changes at least once a second, however far there is to go.

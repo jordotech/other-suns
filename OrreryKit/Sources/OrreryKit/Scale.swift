@@ -60,16 +60,18 @@ public func lengthText(parsecs: Double) -> String {
 /// "1 light years" is the one length `lengthText` writes ungrammatically; the saved list and the countdown fix it.
 private func singular(_ text: String) -> String { text == "1 light years" ? "1 light year" : text }
 
-/// A saved row's distances: how far the place is from where the eye is, and from home, all in galaxy units at true
-/// scale. Home itself says "Home" rather than zero. A planet measures from its star, as its place is its star's.
+/// A list row's distances: how far the place is from where the eye is, and from home when that reads differently, all
+/// in galaxy units at true scale. A planet measures from its star, as its place is its star's.
 public func savedDistanceText(place: SIMD3<Double>, you: SIMD3<Double>, home: SIMD3<Double>) -> String {
     let away = { (from: SIMD3<Double>) in
         let off = place - from
-        return (off * off).sum().squareRoot() * Scale.parsecs
+        let text = lengthText(parsecs: (off * off).sum().squareRoot() * Scale.parsecs)
+        return text.replacingOccurrences(of: " light years", with: " ly")
     }
-    let fromHome = away(home)
-    return "\(singular(lengthText(parsecs: away(you)))) from you · "
-        + (fromHome == 0 ? "Home" : "\(singular(lengthText(parsecs: fromHome))) from home")
+    let here = away(you), fromHome = away(home)
+    let first = here == "0 AU" ? "You are here" : "\(here) away"
+    if place == home { return "\(first) · Home" }
+    return fromHome == here ? first : "\(first) · \(fromHome) from home"
 }
 
 /// The tag under free roam's center cross: "Host · 1 planet · 3.3 light years away". The distance counts down as the
