@@ -20,16 +20,21 @@ final class Sky {
         /// nil once the viewer pinches: their zoom wins.
         var toDist: Double?
         /// Yaw and pitch at the start and the end, for a flight to a saved view. nil once the viewer drags: their turn wins.
-        var turn: (from: SIMD2<Double>, to: SIMD2<Double>)?
+        var turn: (from: SIMD3<Double>, to: SIMD3<Double>)?
         /// Where the viewer is put once the flight is over, when flying cannot get there: a saved planet's system, or a
         /// saved view at the other scale.
         var landing: SavedLocation?
     }
 
     let galaxy: Galaxy
+    /// Whether a drag looks around from where you are (#61) rather than orbiting what you are looking at.
+    private(set) var looking = false
+    /// How far looking around has slid the open system or planet view.
+    private var pan = SIMD2<Double>()
     /// Where the viewer is, with the camera as it was last written down; `snapshot(at:)` adds drift, flight and trip.
     private(set) var place: Place {
         didSet {
+            if Self.looked(place) != Self.looked(oldValue) { orbit() }
             if case .roam = place {} else { trip = .idle; facing = nil } // a trip is free roam's alone
             // Every drag and zoom writes the place too, so only a change of object is kept.
             if let visit = SavedLocation(visit: place, in: galaxy, created: .now),
@@ -42,7 +47,9 @@ final class Sky {
     private(set) var selectedMoon: Moon?
     /// The planet whose own view is open, one level below its star's system (#46);
     /// nil in the plain system view. It is always the picked planet.
-    private(set) var planetView: Planet.ID?
+    private(set) var planetView: Planet.ID? {
+        didSet { if planetView != oldValue { pan = .zero } }
+    }
     /// Home, for the saved list's distances and the way back. The Sun for now; override home (#12) changes this one value.
     static let home: Star.ID = "Sun"
     /// The sky options from Preferences, kept on the device by SkyView and read into every snapshot.
@@ -101,10 +108,12 @@ final class Sky {
     }
 
     func snapshot(at t: TimeInterval) -> Snapshot {
-        Snapshot(place: place(at: t), arrived: flight.map { max(0, (progress($0, t) - 0.6) / 0.4) } ?? 1,
-                 jd: clock.jd(at: t), tilt: tilt, zoom: planetView == nil ? zoom : planetZoom,
-                 show: show, tint: tint, destination: trip.destination?.saved.star,
-                 selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView, roll: roll)
+        var snap = Snapshot(place: place(at: t), arrived: flight.map { max(0, (progress($0, t) - 0.6) / 0.4) } ?? 1,
+                            jd: clock.jd(at: t), tilt: tilt, zoom: planetView == nil ? zoom : planetZoom,
+                            show: show, tint: tint, destination: trip.destination?.saved.star,
+                            selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView, roll: roll)
+        snap.pan = pan
+        return snap
     }
 
     /// Where home is in the galaxy at true scale.
@@ -129,6 +138,45 @@ final class Sky {
 
     // MARK: Intents
 
+    /// The object a view is on; going to another one starts in orbit again.
+    private static func looked(_ place: Place) -> Star.ID? {
+        switch place {
+        case .roam: nil
+        case .locked(let id, _), .system(let id, _, _): id
+        }
+    }
+
+    /// Back to orbiting, facing what is circled.
+    private func orbit() {
+        looking = false
+        pan = .zero
+        if case .locked(let id, var camera) = place, camera.gaze != nil {
+            camera.gaze = nil
+            place = .locked(id, camera)
+        }
+    }
+
+    func look(around: Bool, at t: TimeInterval) {
+        settle(t)
+        if around { looking = true } else { orbit() }
+    }
+
+    /// Two fingers turned by `radians`, clockwise positive: the picture turns with them (#61).
+    func twist(_ radians: Double, at t: TimeInterval) {
+        settle(t)
+        switch place {
+        case .roam(var pose):
+            facing = nil
+            pose.roll -= radians
+            place = .roam(pose)
+        case .locked(let id, let camera):
+            flight?.turn = nil
+            place = .locked(id, camera.rolled(by: -radians))
+        case .system:
+            roll -= radians
+        }
+    }
+
     /// A drag of dx, dy points on a screen whose shorter side is `side`.
     func drag(dx: Double, dy: Double, side: Double, at t: TimeInterval) {
         settle(t)
@@ -136,11 +184,11 @@ final class Sky {
         case .roam(let pose):
             facing = nil
             place = .roam(pose.turned(dx: dx, dy: dy, side: side))
-        case .locked(let id, var camera):
+        case .locked(let id, let camera):
             flight?.turn = nil
-            camera.yaw += dx * 0.005
-            camera.pitch = max(-1.5, min(1.5, camera.pitch + dy * 0.005))
-            place = .locked(id, camera)
+            place = .locked(id, looking ? camera.looked(dx: dx, dy: dy, side: side) : camera.orbited(dx: dx, dy: dy))
+        case .system where looking:
+            pan += SIMD2(dx, dy)
         case .system:
             // Sideways yaws, vertical tilts, in the planet view as in the system.
             let angles = SystemAngles(tilt: tilt, spin: spin, roll: roll).turned(dx: dx, dy: dy)
@@ -303,7 +351,9 @@ final class Sky {
         guard let start = flight?.start, case .locked(_, let camera) = place else { return land(saved) }
         if case .locked(_, let goal) = there, goal.scale == camera.scale {
             flight?.toDist = goal.dist
-            flight?.turn = (SIMD2(camera.yaw, camera.pitch), SIMD2(camera.yaw + remainder(goal.yaw - camera.yaw, 2 * .pi), goal.pitch))
+            flight?.turn = (SIMD3(camera.yaw, camera.pitch, camera.roll),
+                            SIMD3(camera.yaw + remainder(goal.yaw - camera.yaw, 2 * .pi), goal.pitch,
+                                  camera.roll + remainder(goal.roll - camera.roll, 2 * .pi)))
         } else {
             flight?.landing = saved
             let wait = reduceMotion ? 0 : Flight.duration
@@ -408,9 +458,10 @@ final class Sky {
                 let angles = turn.from + (turn.to - turn.from) * glide(done)
                 c.yaw = angles.x
                 c.pitch = angles.y
+                c.roll = angles.z
             }
         }
-        if !reduceMotion { c.yaw += max(0, t - idleSince - driftDelay) * driftRate }
+        if !reduceMotion, !looking { c.yaw += max(0, t - idleSince - driftDelay) * driftRate }
         return .locked(id, c)
     }
 

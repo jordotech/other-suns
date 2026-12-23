@@ -144,7 +144,7 @@ final class OtherSunsUITests: XCTestCase {
     }
 
     func testAndromedaCanBeSavedAfterFindingItInSearch() {
-        let app = launch()
+        let app = launch("-forget")
         app.buttons["Search"].tap()
         app.searchFields.firstMatch.typeText("androm")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Andromeda'")).firstMatch.tap()
@@ -162,7 +162,7 @@ final class OtherSunsUITests: XCTestCase {
     }
 
     func testM110IsFoundAsNGC205AndCanBeSavedWithWarpAndFly() {
-        let app = launch()
+        let app = launch("-forget")
         app.buttons["Search"].tap()
         app.searchFields.firstMatch.typeText("NGC 205")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'M110'")).firstMatch.tap()
@@ -178,6 +178,60 @@ final class OtherSunsUITests: XCTestCase {
         app.buttons["Saved locations"].tap()
         XCTAssertTrue(app.buttons["Warp M110"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Fly to M110"].exists)
+    }
+
+    func testLookingAroundMovesWhatIsCircledAndOrbitCentresItAgain() {
+        let app = launch("-star", "Andromeda")
+        let orbit = app.buttons["Orbit view"], look = app.buttons["Look around"]
+        XCTAssertTrue(orbit.waitForExistence(timeout: 5))
+        XCTAssertTrue(orbit.isSelected)
+        let heart = app.buttons.matching(identifier: "Save Andromeda")
+        let onSky = { heart.allElementsBoundByIndex.map { $0.frame }.min { $0.minY < $1.minY }! }
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        sleep(UInt32(flight))
+        let centred = onSky()
+        from.press(forDuration: 0.05, thenDragTo: to)
+        XCTAssertEqual(onSky().midX, centred.midX, accuracy: 3)
+        look.tap()
+        XCTAssertTrue(look.isSelected)
+        from.press(forDuration: 0.05, thenDragTo: to)
+        XCTAssertGreaterThan(onSky().midX, centred.midX + 40)
+        from.press(forDuration: 0.05, thenDragTo: to)
+        // Moved well off the middle, so both fingers of a twist land on the sky, and the twist carries it round.
+        let aside = onSky()
+        app.rotate(.pi / 2, withVelocity: 1)
+        let turned = onSky()
+        // Screen y runs down, so a clockwise twist raises the angle round the middle. A pinch alone would not.
+        let angle = { (f: CGRect) in atan2(f.midY - app.frame.midY, f.midX - app.frame.midX) }
+        XCTAssertEqual(remainder(angle(turned) - angle(aside), 2 * .pi), .pi / 2, accuracy: 0.5)
+        orbit.tap()
+        XCTAssertEqual(onSky().midX, centred.midX, accuracy: 3)
+    }
+
+    func testLookingAroundSlidesAnOpenSystem() {
+        let app = launch("-star", "TRAPPIST-1")
+        let look = app.buttons["Look around"]
+        XCTAssertTrue(look.waitForExistence(timeout: 5))
+        sleep(UInt32(flight))
+        look.tap()
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4)))
+    }
+
+    func testTheDrawerAndItsPanelShareAWidthAndTheArrowOpensIt() {
+        let app = launch("-star", "Andromeda")
+        let more = app.buttons["Show more"], zoom = app.sliders["Zoom"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        sleep(UInt32(flight))
+        // The panel is centred as the drawer is.
+        XCTAssertEqual(zoom.frame.midX, app.frame.midX, accuracy: 4)
+        let before = app.links["Wikipedia"].frame.minY
+        XCTAssertTrue(app.buttons["Saved locations"].exists)
+        more.tap()
+        XCTAssertTrue(more.waitForNonExistence(timeout: 5))
+        XCTAssertLessThan(app.links["Wikipedia"].frame.minY, before - 100)
+        XCTAssertFalse(app.buttons["Saved locations"].exists) // out of the lifted panel's way
     }
 
     func testAStarWithNoPlanetsHasNoTimeBar() {

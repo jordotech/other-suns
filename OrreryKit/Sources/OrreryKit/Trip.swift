@@ -249,6 +249,6 @@ extension Pose {
     /// The same eye turned so `point` is dead ahead.
     public func facing(_ point: SIMD3<Double>) -> Pose {
         let off = point - position, flat = (off.x * off.x + off.z * off.z).squareRoot()
-        return Pose(position: position, yaw: atan2(off.x, off.z), pitch: atan2(off.y, flat))
+        return Pose(position: position, yaw: atan2(off.x, off.z), pitch: atan2(off.y, flat), roll: roll)
     }
 }

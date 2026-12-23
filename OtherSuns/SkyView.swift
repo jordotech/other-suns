@@ -4,7 +4,8 @@ import SwiftUI
 
 /// The whole screen: the sky, three round buttons over it, and at most one sheet.
 struct SkyView: View {
-    static let factsHeight = 85.0
+    /// Sideways, a phone has no height to spare: a taller drawer there dims the sky and crowds the top bar.
+    private var factsHeight: Double { verticalSize == .compact ? 110 : 150 }
     /// The facts sheet pulled all the way down: its handle alone, to drag back up.
     static let closedFactsHeight = 30.0
     /// `-debug` shows where the eye is, in the form `-pose` takes.
@@ -20,12 +21,17 @@ struct SkyView: View {
     @AppStorage("tint") private var tint = false
     @AppStorage("cross") private var cross = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var verticalSize
+    @Environment(\.horizontalSizeClass) private var horizontalSize
+    @State private var lastTwist: Angle?
     @State private var lastDrag = CGSize.zero
     @State private var moved = 0.0
     @State private var pinching = false
     /// Where the facts sheet starts, in window points.
     @State private var sheetTop = Double.infinity
-    @State private var detent = PresentationDetent.height(Self.factsHeight)
+    /// The facts drawer's width, which the panel above it matches on every screen.
+    @State private var sheetWidth: Double?
+    @State private var detent = PresentationDetent.height(150)
     /// The Navigate panel is open. Free roam only, and open again each time free roam is entered.
     @State private var navigating = true
     /// Planet-view label sides from the last frame, so moon names do not jump
@@ -36,7 +42,7 @@ struct SkyView: View {
         GeometryReader { geo in
             let viewport = Viewport(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
                                     height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom,
-                                    top: geo.safeAreaInsets.top, bottom: sky.sheet == .facts ? Self.factsHeight : 0)
+                                    top: geo.safeAreaInsets.top, bottom: sky.sheet == .facts ? factsHeight : 0)
             ZStack(alignment: .top) {
                 TimelineView(.animation) { timeline in
                     let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate)
@@ -47,7 +53,7 @@ struct SkyView: View {
                     }
                 }
                 .ignoresSafeArea()
-                .gesture(drag(viewport).simultaneously(with: pinch))
+                .gesture(drag(viewport).simultaneously(with: pinch).simultaneously(with: twist))
                 .accessibilityLabel("Star map")
                 .accessibilityValue(systemPlanetNames)
                 .accessibilityHint(hint)
@@ -70,7 +76,7 @@ struct SkyView: View {
                     // (a little over half the screen), after which the large sheet covers them: Navigate in free roam,
                     // the zoom bar in the locked view, and the time bar in a system, so the clock never scrolls away with
                     // the facts sheet (#31). Taller than the screen (Navigate in landscape at large text sizes), they
-                    // scroll. They stop short of the menu rail's column on the right, so they never run under it.
+                    // scroll. The zoom and time bars are as wide as the sheet.
                     let lift = sky.sheet == .facts ? max(0, geo.safeAreaInsets.top + geo.size.height - max(sheetTop, viewport.height / 3) + 8) : 0
                     ViewThatFits(in: .vertical) {
                         bars(viewport)
@@ -86,11 +92,21 @@ struct SkyView: View {
                         HStack(alignment: .top, spacing: 0) {
                             if Self.debug { PoseReadout(sky: sky) }
                             Spacer(minLength: 0)
-                            MenuBar(sky: sky, navigating: roaming ? $navigating : nil).padding(.trailing, 16)
+                            // An expanded drawer lifts the full-width panel into the menu's column on a phone.
+                            let lifted = sky.sheet == .facts && horizontalSize == .compact && (detent == .medium || detent == .large)
+                            if verticalSize != .compact && !lifted { menu(roaming).padding(.trailing, 16) }
                         }
                     }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                // Left of Search and About.
+                if verticalSize == .compact {
+                    menu(roaming)
+                        .padding(.top, 4)
+                        .padding(.trailing, 128)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                }
             }
         }
         .background(Theme.void)
@@ -101,15 +117,18 @@ struct SkyView: View {
         .sheet(item: Binding(get: { sky.sheet }, set: { if $0 == nil { sky.overlay = nil } })) { sheet in
             switch sheet {
             case .facts:
-                FactsSheet(sky: sky)
+                FactsSheet(sky: sky, expand: detent == .height(factsHeight) ? { detent = verticalSize == .compact ? .large : .medium } : nil)
                     .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { sheetTop = $0 }
-                    .onAppear { detent = .height(Self.factsHeight) }
-                    .presentationDetents([.height(Self.closedFactsHeight), .height(Self.factsHeight), .medium, .large],
+                    .onGeometryChange(for: Double.self) { $0.frame(in: .global).width } action: { sheetWidth = $0 }
+                    .onAppear { detent = .height(factsHeight) }
+                    .onChange(of: verticalSize) { detent = .height(factsHeight) }
+                    .presentationDetents([.height(Self.closedFactsHeight), .height(factsHeight), .medium, .large],
                                          selection: $detent)
-                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                    // A sideways phone has no medium height, so the sky stays live up to the short one there.
+                    .presentationBackgroundInteraction(.enabled(upThrough: verticalSize == .compact ? .height(factsHeight) : .medium))
                     .interactiveDismissDisabled()
                     // Sideways, a phone would otherwise give the sheet the whole screen.
-                    .presentationCompactAdaptation(.none)
+                    .background(EdgeAttachedSheet())
                     .presentationBackground(Theme.surface)
             case .search: SearchSheet(sky: sky).presentationBackground(Theme.surface)
             case .about: AboutSheet(sky: sky).presentationBackground(Theme.surface)
@@ -122,15 +141,23 @@ struct SkyView: View {
         }
     }
 
+    private func menu(_ roaming: Bool) -> some View {
+        MenuBar(sky: sky, navigating: roaming ? $navigating : nil)
+    }
+
     /// The bars at the foot of the sky: the zoom bar, Navigate or the trip bar, or the time bar.
     private func bars(_ viewport: Viewport) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport).padding(.trailing, MenuBar.width + 8) }
+            if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport).drawerWide(sheetWidth) }
             if navigating && roaming { NavigatePanel(sky: sky, navigating: $navigating) }
             if roaming && !navigating { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
             // Nothing to animate around a star with no planets.
-            if case .system(let id, _, _) = sky.place, sky.galaxy.star(id)?.planets.isEmpty == false {
-                TimeBar(sky: sky).padding(.horizontal, 16).padding(.trailing, MenuBar.width + 8)
+            if case .system(let id, _, _) = sky.place {
+                if sky.galaxy.star(id)?.planets.isEmpty == false {
+                    TimeBar(sky: sky).drawerWide(sheetWidth)
+                } else {
+                    ViewModeSwitch(sky: sky).drawerWide(sheetWidth)
+                }
             }
         }
     }
@@ -166,6 +193,21 @@ struct SkyView: View {
                 if moved < 12 { sky.tap(at: SIMD2(value.location.x, value.location.y), in: viewport, at: Date.timeIntervalSinceReferenceDate) }
                 lastDrag = .zero
                 moved = 0
+            }
+    }
+
+    /// Two fingers twisting roll the view (#61). The first few degrees are ignored, so a pinch stays level.
+    private var twist: some Gesture {
+        RotateGesture(minimumAngleDelta: .degrees(8))
+            .onChanged { value in
+                pinching = true
+                moved = .infinity
+                if let last = lastTwist { sky.twist((value.rotation - last).radians, at: Date.timeIntervalSinceReferenceDate) }
+                lastTwist = value.rotation
+            }
+            .onEnded { _ in
+                lastTwist = nil
+                pinching = false
             }
     }
 
@@ -344,7 +386,7 @@ private struct Chrome: View {
                 // Roam never truncates; a long star name does, and VoiceOver still hears it whole.
                 HStack(spacing: 0) {
                     PlaceSwitch(backTitle: "Roam", currentTitle: id,
-                                backSymbol: "arrow.up.and.down.and.arrow.left.and.right",
+                                backSymbol: nil,
                                 backAccessibilityLabel: "Roam", currentIdentifier: "viewing",
                                 backKeepsWhole: true) { sky.roam(at: Date.timeIntervalSinceReferenceDate) }
                     Spacer(minLength: 0)
@@ -360,12 +402,15 @@ private struct Chrome: View {
 /// and in free roam, Navigate.
 private struct MenuBar: View {
     static let width = 44.0
+    @Environment(\.verticalSizeClass) private var verticalSize
     let sky: Sky
     /// Whether the Navigate panel is open; nil outside free roam, where there is no Navigate.
     let navigating: Binding<Bool>?
 
     var body: some View {
-        VStack(spacing: 0) {
+        // Flat along the top on a sideways phone, where a column would run into the full-width panels.
+        let row = verticalSize == .compact ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        row {
             Button { sky.overlay = .saved } label: { icon("heart") }
                 .accessibilityLabel("Saved locations")
             Button { sky.overlay = .recents } label: { icon("clock") }
@@ -375,7 +420,7 @@ private struct MenuBar: View {
             Button { sky.overlay = .preferences } label: { icon("gearshape") }
                 .accessibilityLabel("Preferences")
             if let navigating {
-                Button { navigating.wrappedValue.toggle() } label: { icon("gauge.with.dots.needle.67percent") }
+                Button { navigating.wrappedValue.toggle() } label: { RocketIcon(size: 22).frame(width: Self.width, height: 52).contentShape(Rectangle()) }
                     .foregroundStyle(navigating.wrappedValue ? Theme.pink : Theme.ink)
                     .accessibilityLabel("Navigate")
                     .accessibilityAddTraits(navigating.wrappedValue ? .isSelected : [])
@@ -411,7 +456,11 @@ private struct TimeBar: View {
             }
             // The date on its own line: beside the rate, with the menu rail taking
             // the bar's right end (#47), it was squeezed to a sliver on a phone.
-            date
+            HStack {
+                date
+                Spacer(minLength: 8)
+                ViewModeSwitch(sky: sky)
+            }
             speedRow
         }
         .font(.subheadline)
@@ -528,7 +577,8 @@ private struct TimeBar: View {
 private struct PlaceSwitch: View {
     let backTitle: String
     let currentTitle: String
-    let backSymbol: String
+    /// nil draws the rocket that stands for free roam.
+    let backSymbol: String?
     let backAccessibilityLabel: String
     var currentIdentifier: String?
     let backKeepsWhole: Bool
@@ -537,7 +587,9 @@ private struct PlaceSwitch: View {
     var body: some View {
         HStack(spacing: 0) {
             Button(action: back) {
-                Label(backTitle, systemImage: backSymbol)
+                Label { Text(backTitle) } icon: {
+                    if let backSymbol { Image(systemName: backSymbol) } else { RocketIcon() }
+                }
                     .segment(selected: false)
             }
             .layoutPriority(backKeepsWhole ? 1 : 0)
@@ -558,6 +610,11 @@ private struct PlaceSwitch: View {
 }
 
 extension View {
+    /// As wide as the facts drawer and centred like it; inset from the edges until the drawer has been measured.
+    fileprivate func drawerWide(_ width: Double?) -> some View {
+        frame(maxWidth: width ?? .infinity).padding(.horizontal, width == nil ? 16 : 0).frame(maxWidth: .infinity)
+    }
+
     /// One segment of the place switch: filled pink where you are, plain pink text one step back.
     func segment(selected: Bool) -> some View {
         font(.subheadline.weight(.semibold))
@@ -825,14 +882,18 @@ private struct ZoomBar: View {
                         // A galaxy has no compressed view.
                         if sky.galaxy.star(id)?.kind != "galaxy" { scaleButton(on: camera.scale == .real) }
                     }
-                    HStack(spacing: 0) { // one inch, capped at both ends
-                        Rectangle().frame(width: 2, height: 9)
-                        Rectangle().frame(height: 2)
-                        Rectangle().frame(width: 2, height: 9)
+                    HStack {
+                        HStack(spacing: 0) { // one inch, capped at both ends
+                            Rectangle().frame(width: 2, height: 9)
+                            Rectangle().frame(height: 2)
+                            Rectangle().frame(width: 2, height: 9)
+                        }
+                        .frame(width: inch)
+                        .foregroundStyle(Theme.pink)
+                        .accessibilityHidden(true)
+                        Spacer(minLength: 8)
+                        ViewModeSwitch(sky: sky)
                     }
-                    .frame(width: inch)
-                    .foregroundStyle(Theme.pink)
-                    .accessibilityHidden(true)
                     // Logarithmic, so every part of its length zooms by the same ratio. Right is nearer.
                     Slider(value: Binding(get: { -log10(camera.dist) }, set: { sky.zoom(to: pow(10, -$0), at: Date.timeIntervalSinceReferenceDate) }),
                            in: -log10(range.upperBound)...(-log10(range.lowerBound))) {
@@ -849,7 +910,6 @@ private struct ZoomBar: View {
                 .foregroundStyle(Theme.ink)
                 .padding(14)
                 .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
-                .padding(.horizontal, 16)
             }
         }
     }
@@ -914,6 +974,87 @@ final class FrameMeter {
                 BENCH draw call work: \(ms(work))
 
                 """.utf8))
+        }
+    }
+}
+
+/// Free roam's mark: a rocket with three trails.
+struct RocketIcon: View {
+    var size = 20.0
+
+    var body: some View {
+        Rocket().stroke(style: StrokeStyle(lineWidth: size * 1.9 / 24, lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size)
+    }
+
+    private struct Rocket: Shape {
+        func path(in rect: CGRect) -> Path {
+            func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: rect.minX + x * rect.width / 24, y: rect.minY + y * rect.height / 24) }
+            var path = Path()
+            path.move(to: at(12, 2))
+            path.addCurve(to: at(15.5, 15), control1: at(16, 5), control2: at(17, 10))
+            path.addLine(to: at(8.5, 15))
+            path.addCurve(to: at(12, 2), control1: at(7, 10), control2: at(8, 5))
+            path.closeSubpath()
+            path.addEllipse(in: CGRect(origin: at(10.2, 6.7), size: CGSize(width: rect.width * 0.15, height: rect.height * 0.15)))
+            for line in [[(8.5, 11.0), (5, 16), (5, 18), (8.8, 16)], [(15.5, 11), (19, 16), (19, 18), (15.2, 16)],
+                         [(10, 18), (10, 20.5)], [(14, 18), (14, 20.5)], [(12, 18), (12, 22)]] {
+                path.move(to: at(line[0].0, line[0].1))
+                for point in line.dropFirst() { path.addLine(to: at(point.0, point.1)) }
+            }
+            return path
+        }
+    }
+}
+
+/// Orbit what you are looking at, or look around from where you are (#61). The filled one is what a drag does.
+private struct ViewModeSwitch: View {
+    let sky: Sky
+
+    var body: some View {
+        HStack(spacing: 0) {
+            button(around: false, "Orbit view") {
+                ZStack {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Circle().frame(width: 3, height: 3)
+                }
+            }
+            button(around: true, "Look around") { Image(systemName: "arrow.up.and.down.and.arrow.left.and.right") }
+        }
+        .buttonStyle(.plain)
+        .background(Theme.button, in: Capsule().inset(by: 8))
+        .padding(.vertical, -8) // drawn small, but each half keeps a 44-point tap height
+        .accessibilityElement(children: .contain)
+    }
+
+    private func button(around: Bool, _ label: String, @ViewBuilder icon: () -> some View) -> some View {
+        let selected = sky.looking == around
+        return Button { sky.look(around: around, at: Date.timeIntervalSinceReferenceDate) } label: {
+            icon()
+                .font(.caption.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 34, height: 28)
+                .foregroundStyle(selected ? Theme.void : Theme.pink)
+                .background(selected ? Theme.pink : Color.clear, in: Capsule())
+                .frame(width: 40, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Holds a sideways phone's sheet along the bottom edge, as wide as the screen and no taller than its detent.
+/// SwiftUI has no modifier for it.
+private struct EdgeAttachedSheet: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Probe { Probe() }
+    func updateUIViewController(_ controller: Probe, context: Context) {}
+
+    final class Probe: UIViewController {
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            sheetPresentationController?.prefersEdgeAttachedInCompactHeight = true
+            sheetPresentationController?.widthFollowsPreferredContentSizeWhenEdgeAttached = false
         }
     }
 }

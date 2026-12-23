@@ -129,7 +129,7 @@ struct Renderer {
     private func drawSystem(_ ctx: inout GraphicsContext, selected: Planet.ID?) {
         guard let system = galaxy.system(snap, viewport) else { return }
         drawOrbits(&ctx, system.warp, system.star, system.marks, selected: selected, zoneLimit: .infinity)
-        let center = CGPoint(x: viewport.systemCenter.x, y: viewport.systemCenter.y)
+        let center = CGPoint(x: viewport.systemCenter.x + snap.pan.x, y: viewport.systemCenter.y + snap.pan.y)
         dot(&ctx, at: center, diameter: 12, color: Color(hex: starColor(teff: system.star.teff)))
         if system.marks.isEmpty {
             let note = system.star.planets.isEmpty ? "No planets are known around this star." : "No planet here has a measured orbit."
@@ -155,7 +155,7 @@ struct Renderer {
     private func drawEarthward(_ ctx: inout GraphicsContext) {
         // Systems are first drawn face-on as seen from Earth, so Earth is out of the screen until the view is turned.
         let earth = SystemAngles(tilt: snap.tilt, spin: snap.spin, roll: snap.roll).apply([0, 0, 1])
-        let center = viewport.systemCenter, side = hypot(earth.x, earth.y)
+        let center = viewport.systemCenter + snap.pan, side = hypot(earth.x, earth.y)
         let top = viewport.top + 72, bottom = viewport.height - viewport.bottom - 20
         guard side > 0.2 else {
             label(&ctx, earth.z > 0 ? "Earth is behind you" : "Earth is beyond this star",
