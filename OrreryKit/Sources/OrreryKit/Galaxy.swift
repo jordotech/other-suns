@@ -139,7 +139,7 @@ public struct FocusLayout: Sendable {
     /// screen; the box runs from the name's top through the gap to the pill's foot (#57).
     static func label(center: SIMD2<Double>, radius: Double, squash: Double, name: String, viewport vp: Viewport)
         -> (nameAt: SIMD2<Double>, box: OpenBox) {
-        let below = center.y + min(vp.height * 0.35, radius * squash) + 16
+        let below = center.y + min(vp.height * 0.35, radius * max(0.2, abs(squash))) + 16
         let width = min(max(168, 32 + Double(name.count) * 7), max(168, vp.width - 16))
         let height = openNameHeight + openGap + openPillHeight
         return (SIMD2(center.x, below), OpenBox(center: SIMD2(center.x, below + height / 2), size: SIMD2(width, height)))
@@ -348,8 +348,8 @@ public struct Galaxy: Sendable {
         let radius = real ? (star.reach ?? 1) * Scale.au * side * 0.95 / camera.dist : side * 1.8 / camera.dist
         let alpha = max(0, min(1, real ? (radius - 4) / 30 : (40 - camera.dist) / 25, snap.arrived))
         let center = SIMD2(p.x, p.y)
-        // The orbit plane lies level in the galaxy, so it turns and tilts with the camera.
-        let warp = Warp(star: star, center: center, radius: radius, squash: max(0.2, abs(sin(camera.pitch))),
+        // The orbit plane lies level in the galaxy, so it turns and tilts with the camera, over and under.
+        let warp = Warp(star: star, center: center, radius: radius, squash: -sin(camera.pitch),
                         lift: cos(camera.pitch), spin: camera.yaw, power: real ? 1 : 0.45, roll: camera.pose.roll)
         let label = FocusLayout.label(center: center, radius: radius, squash: warp.squash, name: star.name, viewport: vp)
         return FocusLayout(star: star, center: center, radius: radius, alpha: alpha, warp: warp,
@@ -390,7 +390,7 @@ public struct Galaxy: Sendable {
         // The orbit plane lies level in the galaxy, so it turns and tilts with the eye, as in the locked view.
         return found.sorted { $0.depth < $1.depth }.prefix(2).map { near in
             let warp = Warp(star: near.star, center: near.center, radius: near.radius,
-                            squash: max(0.2, abs(sin(pose.pitch))), lift: cos(pose.pitch), spin: pose.yaw, power: 1, roll: pose.roll)
+                            squash: -sin(pose.pitch), lift: cos(pose.pitch), spin: pose.yaw, power: 1, roll: pose.roll)
             let label = FocusLayout.label(center: near.center, radius: near.radius, squash: warp.squash,
                                           name: near.star.name, viewport: vp)
             return FocusLayout(star: near.star, center: near.center, radius: near.radius, alpha: near.alpha,

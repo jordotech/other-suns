@@ -72,11 +72,27 @@ func draggingRightMovesTheMiddleOfTheSkyRightAtAnyRoll(roll: Double) {
 }
 
 @Test func aPannedSystemViewMovesWholly() {
-    let place = Place.locked("Sun", camera)
     let system = Place.system("Sun", planet: nil, camera: camera)
     var moved = snap(system)
     moved.pan = SIMD2(40, -30)
     let a = galaxy.system(snap(system), phone)!.warp, b = galaxy.system(moved, phone)!.warp
     #expect(close(b.center - a.center, SIMD2(40, -30)))
-    _ = place
+}
+
+/// The circled star's orbits are a diagram of a level plane (orbit x, y along the galaxy's x, z). It has to turn with
+/// the sky all the way round: the far side from above, the underside from below, a line edge-on.
+@Test(arguments: [1.2, 0.6, 0.05, -0.05, -0.6, -1.2])
+func circledOrbitsTurnWithTheSky(pitch: Double) throws {
+    let trappist = try #require(star("TRAPPIST-1"))
+    let target = try #require(trappist.place(.real)), reach = try #require(trappist.reach)
+    let c = Camera(yaw: 0.4, pitch: pitch, dist: reach * Scale.au * 8, target: target, scale: .real)
+    let layout = try #require(galaxy.focus(snap(.locked("TRAPPIST-1", c)), phone))
+    for (x, y) in [(reach, 0.0), (0.0, reach), (-reach, -reach / 2)] {
+        let drawn = layout.warp(SIMD3(x, y, 0)) - layout.center
+        let seen = c.project(target + SIMD3(x, 0, y) * Scale.au, width: phone.width, height: phone.height)!
+        let real = SIMD2(seen.x, seen.y) - layout.center
+        // Perspective makes the sizes differ a little, never the side of the star a point is on.
+        let error = remainder(atan2(drawn.y, drawn.x) - atan2(real.y, real.x), 2 * .pi)
+        #expect(abs(error) < 0.2, "pitch \(pitch), point \(x), \(y)")
+    }
 }

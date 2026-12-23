@@ -234,6 +234,17 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Saved locations"].exists) // out of the lifted panel's way
     }
 
+    func testThePanelKeepsItsWidthAfterTheDrawerCloses() {
+        let app = launch("-star", "TRAPPIST-1")
+        let back = app.buttons["Back to the galaxy"], zoom = app.sliders["Zoom"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        sleep(UInt32(flight))
+        back.tap() // a circled star has no drawer
+        XCTAssertTrue(zoom.waitForExistence(timeout: 5))
+        sleep(2)
+        XCTAssertGreaterThan(zoom.frame.width, app.frame.width * 0.6)
+    }
+
     func testAStarWithNoPlanetsHasNoTimeBar() {
         let app = launch("-star", "Sirius")
         XCTAssertTrue(app.buttons["Back to the galaxy"].waitForExistence(timeout: 5))

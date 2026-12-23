@@ -119,7 +119,7 @@ struct SkyView: View {
             case .facts:
                 FactsSheet(sky: sky, expand: detent == .height(factsHeight) ? { detent = verticalSize == .compact ? .large : .medium } : nil)
                     .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { sheetTop = $0 }
-                    .onGeometryChange(for: Double.self) { $0.frame(in: .global).width } action: { sheetWidth = $0 }
+                    .onGeometryChange(for: Double.self) { $0.frame(in: .global).width } action: { if sky.sheet == .facts { sheetWidth = $0 } } // a closing sheet shrinks
                     .onAppear { detent = .height(factsHeight) }
                     .onChange(of: verticalSize) { detent = .height(factsHeight) }
                     .presentationDetents([.height(Self.closedFactsHeight), .height(factsHeight), .medium, .large],
@@ -145,18 +145,21 @@ struct SkyView: View {
         MenuBar(sky: sky, navigating: roaming ? $navigating : nil)
     }
 
+    /// Without a drawer on screen there is nothing to match, and the panel spans the screen.
+    private var drawerWidth: Double? { sky.sheet == .facts ? sheetWidth : nil }
+
     /// The bars at the foot of the sky: the zoom bar, Navigate or the trip bar, or the time bar.
     private func bars(_ viewport: Viewport) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport).drawerWide(sheetWidth) }
+            if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport).drawerWide(drawerWidth) }
             if navigating && roaming { NavigatePanel(sky: sky, navigating: $navigating) }
             if roaming && !navigating { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
             // Nothing to animate around a star with no planets.
             if case .system(let id, _, _) = sky.place {
                 if sky.galaxy.star(id)?.planets.isEmpty == false {
-                    TimeBar(sky: sky).drawerWide(sheetWidth)
+                    TimeBar(sky: sky).drawerWide(drawerWidth)
                 } else {
-                    ViewModeSwitch(sky: sky).drawerWide(sheetWidth)
+                    ViewModeSwitch(sky: sky).drawerWide(drawerWidth)
                 }
             }
         }
