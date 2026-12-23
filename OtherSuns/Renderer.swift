@@ -44,9 +44,9 @@ struct Renderer {
         let thresholds = Self.opacityThresholds // hoisted: a static read per star costs a lazy-init check
         let real = realism && scale == .real // only real starlight glows; the classic dots never did
         var glows: [(magnitude: Double, at: CGPoint, diameter: Double, color: UInt32, opacity: Double)] = []
-        let shaped = galaxy.showsAndromedaShape(snap) ? galaxy.index(of: "Andromeda") : nil
+        let clouds = Set((["Andromeda"] + Andromeda.satellites.keys).filter { galaxy.drawsAsCloud($0, snap) }.compactMap(galaxy.index(of:)))
         galaxy.forEachDot(snap, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
-            if i == shaped { return }
+            if clouds.contains(i) { return }
             // Colour by planets, as the web app: turquoise with planets, purple with none known, in place of temperature.
             let color = snap.tint ? (stars[i].planets.isEmpty ? 0x8B5CF6 : 0x19E3D0) : starColor(teff: stars[i].teff)
             // Realism off: main's classic dot, unchanged. On: brightness and size from the eye (#20).
@@ -115,7 +115,7 @@ struct Renderer {
         }
         var rest = ctx
         if camera == nil { rest.opacity = layout.alpha }
-        if !(layout.star.id == "Andromeda" && galaxy.showsAndromedaShape(snap)) {
+        if !galaxy.drawsAsCloud(layout.star.id, snap) {
             dot(&rest, at: center, diameter: 9, color: Color(hex: starColor(teff: layout.star.teff)))
         }
         // A passed star's name only: the circled object's name is a real view over the sky

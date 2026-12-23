@@ -24,9 +24,8 @@ def median7(a): # removes foreground Milky Way stars
             w.sort(); out[y*N+x]=w[24]
     return out
 def kpc(ra,dec): return ((ra-10.68471)*math.cos(math.radians(41.26875))*KPD,(dec-41.26875)*KPD)
-# M32, NGC 205: masked out of the disc samples below (the far side is borrowed under them).
-# They are catalog objects of their own now (#60), so no dots are written for them here.
-sats=[(*kpc(10.6743,40.8652),1.5),(*kpc(10.0920,41.6853),3.6)]
+# The dots written for these two are the satellites' own clouds in the app (Andromeda.satellites, #60).
+sats=[(*kpc(10.6743,40.8652),1.5),(*kpc(10.0920,41.6853),3.6)] # M32, NGC 205
 def sky(col,row): return (-(col+1-450.5)*.004*KPD,(row+1-450.5)*.004*KPD)
 step=lambda a,b,r: (lambda t:t*t*(3-2*t))(max(0,min(1,(r-a)/(b-a))))
 def sample(name,n,floor,gamma,thick):
@@ -54,6 +53,10 @@ def sample(name,n,floor,gamma,thick):
     return pts
 old=sample('WISE 3.4',29000,3.6,.6,.35)
 young=sample('GALEX Near UV',26000,.0085,.8,.08)
+def onsky(x,y,s,n):
+    u,v=x*sp+y*cp,x*cp-y*sp
+    return [(u+random.gauss(0,s),v*CI+random.gauss(0,s),v*SI+random.gauss(0,s)) for _ in range(n)]
+old+=onsky(sats[0][0],sats[0][1],.18,300)+onsky(sats[1][0],sats[1][1],.55,500)
 bulge=[(random.gauss(0,.8),random.gauss(0,.8),random.gauss(0,.5)) for _ in range(4500)]
 records=[(*p,kind) for kind,points in enumerate((old,young,bulge)) for p in points]
 random.shuffle(records) # any prefix is a fair sample: the app draws fewer dots from far away

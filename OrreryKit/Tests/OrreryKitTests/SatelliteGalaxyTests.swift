@@ -142,3 +142,35 @@ private func circlingSatellite(_ name: String) -> (Star, Camera)? {
     #expect(sky.skyHeartAlpha(here) == 1)
     #expect(sky.titleObject(here, moon: nil) == .star("Andromeda"))
 }
+
+private func cloudSky() throws -> Galaxy {
+    Galaxy(catalog, andromeda: try Data(contentsOf: repo.appending(path: "Orrery/andromeda.bin")))
+}
+
+/// Dots drawn within `reach` points of where `s` itself lands.
+private func dots(_ sky: Galaxy, around s: Star, _ camera: Camera, reach: Double) -> Int {
+    let at = screen(s, camera)
+    var n = 0
+    sky.forEachAndromedaDot(snap(.locked(s.id, camera)), phone) { _, p in
+        if abs(p.x - at.x) < reach, abs(p.y - at.y) < reach { n += 1 }
+    }
+    return n
+}
+
+@Test func eachSatelliteIsDrawnAsACloudInPlaceOfItsOneDot() throws {
+    let sky = try cloudSky()
+    let (_, wide) = try #require(circlingSatellite("Andromeda"))
+    for name in ["M32", "M110"] {
+        let (s, own) = try #require(circlingSatellite(name))
+        // Circled: a cloud that fills a good part of the screen, not a speck.
+        let circled = snap(.locked(name, own))
+        #expect(sky.drawsAsCloud(name, circled))
+        #expect(dots(sky, around: s, own, reach: 120) > 200, "\(name) circled has no cloud")
+        #expect(dots(sky, around: s, own, reach: 20) < dots(sky, around: s, own, reach: 120) / 2,
+                "\(name) circled is still a speck")
+        // Seen in Andromeda's view, its dots are there too.
+        #expect(sky.drawsAsCloud(name, snap(.locked("Andromeda", wide))))
+        #expect(dots(sky, around: s, wide, reach: 25) > 200, "\(name) is missing from Andromeda's view")
+    }
+    #expect(!sky.drawsAsCloud("Sirius", snap(.locked("Andromeda", wide))))
+}

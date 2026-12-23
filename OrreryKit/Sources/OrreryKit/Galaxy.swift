@@ -306,18 +306,31 @@ public struct Galaxy: Sendable {
         return (off * off).sum() < 100 * Andromeda.radius * Andromeda.radius
     }
 
-    /// Calls `body` with each of Andromeda's dots that lands on screen. True scale only: compressed, it stays one dot.
+    /// Whether `id` is drawn by its dots here, so its single catalog dot is left out: Andromeda or a satellite of it.
+    public func drawsAsCloud(_ id: Star.ID, _ snap: Snapshot) -> Bool {
+        (id == "Andromeda" || andromeda?.clouds[id] != nil) && showsAndromedaShape(snap)
+    }
+
+    /// Calls `body` with each dot of Andromeda and its satellites that lands on screen. True scale only: compressed,
+    /// each stays one dot.
     public func forEachAndromedaDot(_ snap: Snapshot, _ vp: Viewport, _ body: (Andromeda.Kind, SIMD3<Double>) -> Void) {
-        guard let andromeda, snap.place.scale == .real, let eye = snap.place.eye,
-              let star = star("Andromeda"), shown(star, snap) else { return }
+        guard let andromeda, snap.place.scale == .real, let eye = snap.place.eye else { return }
+        func dot(_ place: SIMD3<Double>, _ kind: Andromeda.Kind) {
+            guard let p = eye.pose.project(place, width: vp.width, height: vp.height, near: eye.near),
+                  p.x > 0, p.x < vp.width, p.y > 0, p.y < vp.height else { return }
+            body(kind, p)
+        }
+        for (name, cloud) in andromeda.clouds {
+            guard let star = star(name), shown(star, snap), let center = star.place(.real) else { continue }
+            for offset in cloud { dot(center + offset, .old) }
+        }
+        guard let star = star("Andromeda"), shown(star, snap) else { return }
         let off = andromeda.center - eye.pose.position, depth = (off * eye.pose.forward).sum()
         if depth < -Andromeda.radius { return } // wholly behind the eye
         let distance = (off * off).sum().squareRoot()
         let size = Andromeda.radius * min(vp.width, vp.height) * 0.95 / max(distance, Andromeda.radius)
         for point in andromeda.points.prefix(Andromeda.dotCount(screenRadius: size, total: andromeda.points.count)) {
-            guard let p = eye.pose.project(point.place, width: vp.width, height: vp.height, near: eye.near),
-                  p.x > 0, p.x < vp.width, p.y > 0, p.y < vp.height else { continue }
-            body(point.kind, p)
+            dot(point.place, point.kind)
         }
     }
 
