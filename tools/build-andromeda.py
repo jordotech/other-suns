@@ -24,6 +24,7 @@ def median7(a): # removes foreground Milky Way stars
             w.sort(); out[y*N+x]=w[24]
     return out
 def kpc(ra,dec): return ((ra-10.68471)*math.cos(math.radians(41.26875))*KPD,(dec-41.26875)*KPD)
+# The dots written for these two are the satellites' own clouds in the app (Andromeda.satellites, #60).
 sats=[(*kpc(10.6743,40.8652),1.5),(*kpc(10.0920,41.6853),3.6)] # M32, NGC 205
 def sky(col,row): return (-(col+1-450.5)*.004*KPD,(row+1-450.5)*.004*KPD)
 step=lambda a,b,r: (lambda t:t*t*(3-2*t))(max(0,min(1,(r-a)/(b-a))))

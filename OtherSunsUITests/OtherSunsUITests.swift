@@ -161,6 +161,25 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Warp Andromeda"].waitForExistence(timeout: 5))
     }
 
+    func testM110IsFoundAsNGC205AndCanBeSavedWithWarpAndFly() {
+        let app = launch()
+        app.buttons["Search"].tap()
+        app.searchFields.firstMatch.typeText("NGC 205")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'M110'")).firstMatch.tap()
+        sleep(UInt32(flight))
+        // Its card, like Andromeda's: a Wikipedia link and two hearts, sky and card.
+        XCTAssertTrue(app.links["Wikipedia"].exists || app.buttons["Wikipedia"].exists)
+        let hearts = app.buttons.matching(identifier: "Save M110")
+        XCTAssertTrue(hearts.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(hearts.count, 2)
+        let save = hearts.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+        save.tap()
+        XCTAssertEqual(save.value as? String, "saved")
+        app.buttons["Saved locations"].tap()
+        XCTAssertTrue(app.buttons["Warp M110"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Fly to M110"].exists)
+    }
+
     func testAStarWithNoPlanetsHasNoTimeBar() {
         let app = launch("-star", "Sirius")
         XCTAssertTrue(app.buttons["Back to the galaxy"].waitForExistence(timeout: 5))

@@ -1,8 +1,9 @@
 # Non-stellar objects in stars.csv
 
-Audit for #49, 2026-12-19. `Orrery/stars.csv` (9,101 rows, from the Bright Star Catalogue via
-`tools/build-stars.py`) contains a handful of fuzzy objects that are not stars. They now carry a
-`kind` other than `star`, written from the reviewed list in `tools/build-stars.py`.
+Audit for #49, 2026-12-19, extended for #60. `Orrery/stars.csv` (9,103 rows, from the Bright
+Star Catalogue via `tools/build-stars.py`, plus the two rows that script appends) contains a
+handful of fuzzy objects that are not stars. They now carry a `kind` other than `star`, written
+from the reviewed lists in `tools/build-stars.py`.
 
 How the audit was done, over every row rather than only the suspicious ones:
 
@@ -14,7 +15,7 @@ How the audit was done, over every row rather than only the suspicious ones:
   file are NGC 2281, NGC 2808, and M 67, all below. Every remaining row is an HD star or a named
   star with a spectral type and a magnitude.
 
-## The five non-stars
+## The seven non-stars
 
 - 47 Tuc Cluster — `globular cluster` — https://science.nasa.gov/asset/hubble/47-tucanae-4/
   NASA: 47 Tucanae (NGC 104) is a globular cluster in Tucana, about 15,000 light years (4.6 kpc) away.
@@ -39,13 +40,27 @@ How the audit was done, over every row rather than only the suspicious ones:
   A globular cluster in Carina at 31.3 kly (9.6 kpc), apparent magnitude (V) 6.2.
   The CSV distance, 8,928.57 pc (about 29,100 light years), is close to NASA/ESA's rounded
   30,000 light years (9,000 pc), so it is unchanged.
+- M32 — `galaxy` — https://en.wikipedia.org/wiki/Messier_32
+  Not in the bright-star catalog; appended by `tools/build-stars.py` (#60). Messier 32 (NGC 221)
+  is a compact dwarf elliptical galaxy, a satellite of the Andromeda Galaxy, about 8,000 light years
+  across, at RA 00h 42m 41.8s, Dec +40° 51′ 55″ (RA 10.67417, Dec 40.86528), 763 ± 24 kpc
+  (2.49 million light years) away, apparent magnitude (V) 8.08 — all from that source. The CSV
+  distance is 763,000 pc.
+- M110 — `galaxy` — https://en.wikipedia.org/wiki/Messier_110
+  Not in the bright-star catalog; appended by `tools/build-stars.py` (#60). Messier 110
+  (NGC 205) is a dwarf elliptical galaxy, a satellite of the Andromeda Galaxy, about
+  17,000 light years across (17,050 ly estimated), at RA 00h 40m 22.05s, Dec +41° 41′ 07.5″
+  (RA 10.09189, Dec 41.68542), 825 ± 28 kpc (2.69 million light years) away, apparent
+  magnitude (V) 8.5 — all from that source. The CSV distance is 825,000 pc, so M110 sits
+  behind Andromeda (765 kpc) as the measurements have it, not at Andromeda's distance.
 
 ## Brightness
 
-The catalog's `vmag` 0 for these five is its stand-in for "not measured". Drawn as a real
+The catalog's `vmag` 0 for five of these is its stand-in for "not measured". Drawn as a real
 magnitude 0, each would sit among the brightest stars in the sky (Andromeda included, at
 765,000 pc). So `tools/build-stars.py` carries a reviewed `VMAGS` list with each object's
-sourced apparent visual magnitude above, and the CSV rows carry those values; the app's
+sourced apparent visual magnitude above, and the two appended rows carry theirs the same way;
+the CSV rows carry those values, and the app's
 brightness then derives from a real magnitude and the distance, with no fallback inventing
 brightness for them. (The web page reads the same CSV but does not draw by magnitude.)
 

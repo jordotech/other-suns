@@ -34,6 +34,8 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         public var wikipedia: URL {
             let title = switch self {
             case .star("Andromeda"): "Andromeda Galaxy"
+            case .star("M32"): "Messier 32"
+            case .star("M110"): "Messier 110"
             case .planet("Mercury", _): "Mercury (planet)"
             case .moon(let name, _, _, _) where name != "Moon": "\(name) (moon)"
             default: name
@@ -132,7 +134,7 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         case .star(let id, let yaw, let pitch, let dist):
             // A galaxy has a shape only at true scale, and a compressed view's distance means nothing there.
             let squeezed = scale == .compressed && galaxy.star(id)?.kind == "galaxy"
-            let scale = squeezed ? .real : scale, dist = squeezed ? Andromeda.standoff : dist
+            let scale = squeezed ? .real : scale, dist = squeezed ? galaxy.star(id).flatMap(Scale.real.arrival(at:)) ?? dist : dist
             guard let target = galaxy.place(of: id, scale) else { return nil }
             return .locked(id, Camera(yaw: yaw, pitch: pitch, dist: dist, target: target, scale: scale))
         case .planet(let planet, let id, _, _):

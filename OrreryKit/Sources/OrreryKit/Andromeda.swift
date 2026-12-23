@@ -16,6 +16,17 @@ public struct Andromeda: Sendable {
 
     private static let record = 7
 
+    /// Andromeda's satellites are catalog objects (#60) whose dots come in the same file: the two clumps it holds,
+    /// each with where it sits there (parsecs along, across and out of the disc), a radius that takes in the clump and
+    /// no disc dot, and how far out most of its dots reach.
+    public static let satellites: [String: (filed: SIMD3<Double>, within: Double, radius: Double)] = [
+        "M32": (SIMD3(-4310, 728, 3152) / Scale.parsecs, 1000 / Scale.parsecs, 500 / Scale.parsecs),
+        "M110": (SIMD3(721, -1825, -7903) / Scale.parsecs, 3000 / Scale.parsecs, 1500 / Scale.parsecs),
+    ]
+
+    /// Each satellite's dots, measured from its own middle, so they are drawn wherever the catalog puts it.
+    public let clouds: [String: [SIMD3<Double>]]
+
     /// nil when the file is cut off or holds a kind this build does not know.
     public init?(_ data: Data, center: SIMD3<Double>) {
         guard data.count % Self.record == 0 else { return nil }
@@ -29,13 +40,24 @@ public struct Andromeda: Sendable {
         let inPlane = across * cos(tip) + sight * sin(tip), out = across * sin(tip) - sight * cos(tip)
         var points: [(place: SIMD3<Double>, kind: Kind)] = []
         points.reserveCapacity(bytes.count / Self.record)
+        var clouds: [String: [SIMD3<Double>]] = [:]
         for start in stride(from: 0, to: bytes.count, by: Self.record) {
             // Thousandths of a kiloparsec are parsecs.
             let at = { (i: Int) in Double(Int16(bitPattern: UInt16(bytes[start + i]) | UInt16(bytes[start + i + 1]) << 8)) / Scale.parsecs }
             guard let kind = Kind(rawValue: bytes[start + 6]) else { return nil }
-            points.append((center + along * at(0) + inPlane * at(2) + out * at(4), kind))
+            let filed = SIMD3(at(0), at(2), at(4))
+            if let (name, clump) = Self.satellites.first(where: {
+                let off = filed - $0.value.filed
+                return (off * off).sum() < $0.value.within * $0.value.within
+            }) {
+                let off = filed - clump.filed
+                clouds[name, default: []].append(along * off.x + inPlane * off.y + out * off.z)
+                continue
+            }
+            points.append((center + along * filed.x + inPlane * filed.y + out * filed.z, kind))
         }
         self.points = points
+        self.clouds = clouds
         self.center = center
     }
 

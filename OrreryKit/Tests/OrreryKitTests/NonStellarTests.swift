@@ -26,7 +26,7 @@ import Testing
 @Test func everyNonStarHasASourceLineInTheAuditNote() throws {
     let note = try String(contentsOf: repo.appending(path: "docs/non-stellar-objects.md"), encoding: .utf8)
     let nonStars = catalog.stars.filter { $0.kind != "star" }
-    #expect(nonStars.map(\.name).sorted() == ["47 Tuc Cluster", "Andromeda", "M 67", "NGC 2281", "NGC 2808"])
+    #expect(nonStars.map(\.name).sorted() == ["47 Tuc Cluster", "Andromeda", "M 67", "M110", "M32", "NGC 2281", "NGC 2808"])
     for s in nonStars {
         #expect(note.split(separator: "\n").contains { $0.contains(s.name) && $0.contains("http") },
                 "\(s.name) has no source line in docs/non-stellar-objects.md")
@@ -44,14 +44,17 @@ import Testing
 }
 
 @Test func nonStarsCarryTheirSourcedVisualMagnitudes() {
-    // The catalog's vmag 0 for these five is its stand-in for "not measured"; drawn as real it
+    // The catalog's vmag 0 for five of these is its stand-in for "not measured"; drawn as real it
     // puts them among the brightest stars in the sky. Each carries its sourced apparent V
     // magnitude instead (sources in docs/non-stellar-objects.md), so from the Sun each draws
-    // at the brightness it actually has.
+    // at the brightness it actually has. M32 and M110 are not in the catalog at all (#60); their
+    // rows carry the same sourced kind of magnitude.
     let expected: [String: Double] = ["47 Tuc Cluster": 4.09, "Andromeda": 3.44,
-                                      "NGC 2281": 5.4, "M 67": 6.1, "NGC 2808": 6.2]
+                                      "NGC 2281": 5.4, "M 67": 6.1, "NGC 2808": 6.2,
+                                      "M32": 8.08, "M110": 8.5]
     for (name, vmag) in expected {
-        #expect(star(name).vmag == vmag, "\(name) vmag is \(String(describing: star(name).vmag)), not \(vmag)")
+        let found = catalog.stars.first { $0.name == name }?.vmag
+        #expect(found == vmag, "\(name) vmag is \(String(describing: found)), not \(vmag)")
     }
 }
 

@@ -10,6 +10,13 @@
   // Hosts the archive lists under a survey number although people know them by another name.
   const KNOWN_AS = { 'KOI-351': 'Kepler-90' };
 
+  // Other names an object is found by (#60): Andromeda's satellites are Messier objects with
+  // NGC numbers too. The app's search carries the same list (Catalog.alsoKnownAs).
+  const ALSO_KNOWN_AS = {
+    M32: ['M 32', 'Messier 32', 'NGC 221'],
+    M110: ['M 110', 'Messier 110', 'NGC 205'],
+  };
+
   // "Kepler-90 i" is labelled "i"; a name without a planet letter stays whole.
   O.shortName = name => / [a-z]$/.test(name) ? name.slice(-1) : name;
 
@@ -50,7 +57,7 @@
         name, ra: Number(ra), dec: Number(dec), distance: distance ? Number(distance) : null, spectral,
         // No spectral class (for example "~") means no temperature is known; none is invented.
         teff: CLASS_TEMP[spectral.match(/[OBAFGKM]/)?.[0]] ?? null, radius: null, mass: null, planets: [],
-        kind: kind || 'star', con: con || null,
+        kind: kind || 'star', con: con || null, aliases: ALSO_KNOWN_AS[name] || [],
       }];
     });
   };

@@ -34,7 +34,8 @@ public enum Scale: String, Codable, Sendable {
     /// no known orbit size has nothing to fit: nil, and the camera keeps its distance.
     public func arrival(at star: Star) -> Double? {
         guard self == .real else { return 8 }
-        if star.kind == "galaxy" { return Andromeda.standoff }
+        // A satellite is far smaller than Andromeda, so a flight to it stops far closer.
+        if star.kind == "galaxy" { return Andromeda.satellites[star.id].map { 5 * $0.radius } ?? Andromeda.standoff }
         return star.reach.map { $0 * Self.au * 0.95 / 0.3 }
     }
 
