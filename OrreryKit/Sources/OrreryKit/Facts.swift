@@ -20,7 +20,7 @@ public enum Facts {
         // Andromeda's satellites (#60): what they are and how big, from the sources in
         // docs/non-stellar-objects.md. The line above already says a galaxy in Andromeda.
         if s.id == "M32" {
-            lines.append("A dwarf elliptical galaxy, a satellite of the Andromeda Galaxy, "
+            lines.append("A compact dwarf elliptical galaxy, a satellite of the Andromeda Galaxy, "
                          + "about 8,000 light years across.")
         }
         if s.id == "M110" {

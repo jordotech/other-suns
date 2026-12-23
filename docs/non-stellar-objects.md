@@ -42,7 +42,7 @@ How the audit was done, over every row rather than only the suspicious ones:
   30,000 light years (9,000 pc), so it is unchanged.
 - M32 — `galaxy` — https://en.wikipedia.org/wiki/Messier_32
   Not in the bright-star catalog; appended by `tools/build-stars.py` (#60). Messier 32 (NGC 221)
-  is a dwarf elliptical galaxy, a satellite of the Andromeda Galaxy, about 8,000 light years
+  is a compact dwarf elliptical galaxy, a satellite of the Andromeda Galaxy, about 8,000 light years
   across, at RA 00h 42m 41.8s, Dec +40° 51′ 55″ (RA 10.67417, Dec 40.86528), 763 ± 24 kpc
   (2.49 million light years) away, apparent magnitude (V) 8.08 — all from that source. The CSV
   distance is 763,000 pc.
