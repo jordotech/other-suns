@@ -116,19 +116,53 @@ private func pvSystem(_ planet: Planet.ID? = nil, jd: Double = 2461389.123, spin
     #expect(pvGalaxy.backStep(pvSnap(.roam(Camera.overview.pose))) == .none)
 }
 
-@Test func sidewaysDragYawsAndVerticalDragTilts() {
-    let start = SystemAngles(tilt: 0.2, spin: 0)
-    let yawed = start.turned(dx: 100, dy: 0)
-    #expect(abs(yawed.spin - 0.8) < 1e-12)
-    #expect(yawed.tilt == 0.2)
+private func near(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Bool { ((a - b) * (a - b)).sum() < 1e-18 }
+private let axes: [SIMD3<Double>] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+
+@Test func aDragTurnsEverythingAboutTheScreensOwnAxesHoweverItIsAlreadyTurned() {
+    for start in [SystemAngles(tilt: 0, spin: 0), SystemAngles(tilt: 0.7, spin: 1.9, roll: -0.4),
+                  SystemAngles(tilt: .pi, spin: 0.3), SystemAngles(tilt: -2.5, spin: -3, roll: 2)] {
+        for (dx, dy) in [(40.0, 0.0), (0, 40), (-25, 60)] {
+            let turned = start.turned(dx: dx, dy: dy), a = dy * 0.008, b = dx * 0.008
+            for axis in axes {
+                let p = start.apply(axis)
+                let y = p.y * cos(a) + p.z * sin(a), z = -p.y * sin(a) + p.z * cos(a)
+                let want = SIMD3(p.x * cos(b) + z * sin(b), y, -p.x * sin(b) + z * cos(b))
+                #expect(near(turned.apply(axis), want), "\(start) by \(dx), \(dy)")
+            }
+        }
+    }
+}
+
+@Test func fromFaceOnASidewaysDragMovesEarthSidewaysAndAVerticalDragOnlyTilts() {
+    let start = SystemAngles(tilt: 0, spin: 0)
+    let sideways = start.turned(dx: 100, dy: 0).apply([0, 0, 1])
+    #expect(sideways.x > 0.7 && abs(sideways.y) < 1e-12)
     let tilted = start.turned(dx: 0, dy: 50)
-    #expect(abs(tilted.tilt - 0.6) < 1e-12)
-    #expect(tilted.spin == 0)
-    let both = start.turned(dx: -25, dy: 50)
-    #expect(abs(both.spin + 0.2) < 1e-12 && abs(both.tilt - 0.6) < 1e-12)
-    // A long drag wraps round instead of winding up without bound.
-    let wrapped = start.turned(dx: 10000, dy: 0)
-    #expect(wrapped.spin > -2 * .pi && wrapped.spin < 2 * .pi)
+    #expect(abs(tilted.tilt - 0.4) < 1e-12 && abs(tilted.roll) < 1e-12)
+}
+
+@Test func aVerticalDragGoesAllTheWayRound() {
+    var angles = SystemAngles(tilt: 0, spin: 0)
+    var lowest = 1.0
+    for _ in 0..<100 {
+        angles = angles.turned(dx: 0, dy: 2 * .pi / 0.008 / 100)
+        lowest = min(lowest, angles.apply([0, 0, 1]).z)
+    }
+    #expect(lowest < -0.99) // Earth went right round the back
+    for axis in axes { #expect(near(angles.apply(axis), axis)) }
+}
+
+@Test func theSkyBehindAnOpenSystemTurnsWithIt() throws {
+    let galaxy = Galaxy(Catalog(stars: [.sun, host]), moons: moons)
+    let sun = try #require(galaxy.index(of: "Sun"))
+    func sunDot(_ tilt: Double, spin: Double = 0) -> SIMD2<Double>? {
+        galaxy.backdrop(pvSnap(.system(host.id, planet: nil, camera: overview(.real)), tilt: tilt, spin: spin), phone)
+            .first { $0.index == sun }?.at
+    }
+    #expect(sunDot(0) == nil) // Earth is behind you at first
+    let ahead = try #require(sunDot(.pi)) // turned right over, the Sun is straight beyond the star
+    #expect(abs(ahead.x - phone.systemCenter.x) < 1e-6 && abs(ahead.y - phone.systemCenter.y) < 1e-6)
 }
 
 @Test func spinTurnsBothTheSystemAndPlanetViews() throws {

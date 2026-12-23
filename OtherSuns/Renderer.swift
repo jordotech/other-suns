@@ -29,6 +29,7 @@ struct Renderer {
         case .roam: return drawGalaxy(&ctx, circling: nil)
         case .locked(let id, let camera): return drawGalaxy(&ctx, circling: (id, camera))
         case .system(_, let planet, _):
+            drawBackdrop(&ctx)
             if let view = galaxy.planetView(snap, viewport) { drawPlanetView(&ctx, view) }
             else { drawSystem(&ctx, selected: planet) }
             return 0
@@ -134,13 +135,42 @@ struct Renderer {
             let note = system.star.planets.isEmpty ? "No planets are known around this star." : "No planet here has a measured orbit."
             label(&ctx, note, at: CGPoint(x: center.x, y: center.y - 40), anchor: .bottom, color: Theme.dim)
         }
-        if system.star.name != "Sun" {
-            // Other systems are drawn face-on as seen from Earth; seen from the other side, Earth is below.
-            let flipped = cos(snap.tilt) < 0
-            label(&ctx, flipped ? "↓ toward Earth" : "↑ toward Earth",
-                  at: CGPoint(x: center.x, y: flipped ? viewport.height - viewport.bottom - 12 : viewport.top + 64),
-                  anchor: flipped ? .bottom : .top, color: Theme.dim)
+        if system.star.name != "Sun" { drawEarthward(&ctx) }
+    }
+
+    /// The other stars, seen from the open system and turned with it, so a drag turns the whole sky about the centre.
+    private func drawBackdrop(_ ctx: inout GraphicsContext) {
+        var bright = Path(), faint = Path()
+        for star in galaxy.backdrop(snap, viewport) {
+            let isBright = (galaxy.catalog.stars[star.index].vmag ?? 20) < 8
+            let size = isBright ? 2.4 : 1.4
+            let rect = CGRect(x: star.at.x - size / 2, y: star.at.y - size / 2, width: size, height: size)
+            if isBright { bright.addEllipse(in: rect) } else { faint.addEllipse(in: rect) }
         }
+        ctx.fill(bright, with: .color(Theme.ink.opacity(0.6)))
+        ctx.fill(faint, with: .color(Theme.ink.opacity(0.3)))
+    }
+
+    /// Which way Earth lies from here: an arrow at the edge it is off, or a note when it is straight ahead or behind.
+    private func drawEarthward(_ ctx: inout GraphicsContext) {
+        // Systems are first drawn face-on as seen from Earth, so Earth is out of the screen until the view is turned.
+        let earth = SystemAngles(tilt: snap.tilt, spin: snap.spin, roll: snap.roll).apply([0, 0, 1])
+        let center = viewport.systemCenter, side = hypot(earth.x, earth.y)
+        let top = viewport.top + 72, bottom = viewport.height - viewport.bottom - 20
+        guard side > 0.2 else {
+            label(&ctx, earth.z > 0 ? "Earth is behind you" : "Earth is beyond this star",
+                  at: CGPoint(x: center.x, y: top), anchor: .center, color: Theme.dim)
+            return
+        }
+        // Along its direction on screen as far as the edge of the clear area.
+        let x = earth.x / side, y = -earth.y / side
+        // The right side keeps further in, clear of the menu rail.
+        let reach = min(abs(x) > 1e-6 ? (viewport.width / 2 - (x > 0 ? 118 : 62)) / abs(x) : .infinity,
+                        y < -1e-6 ? (center.y - top) / -y : y > 1e-6 ? (bottom - center.y) / y : .infinity)
+        let arrows = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"]
+        let arrow = arrows[(Int((atan2(y, x) / (.pi / 4)).rounded()) + 8) % 8]
+        label(&ctx, "\(arrow) toward Earth", at: CGPoint(x: center.x + x * reach, y: center.y + y * reach),
+              anchor: .center, color: Theme.dim)
     }
 
     private func drawOrbits(_ ctx: inout GraphicsContext, _ warp: Warp, _ star: Star, _ marks: [PlanetMark],

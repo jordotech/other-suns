@@ -115,63 +115,94 @@ struct SearchSheet: View {
     }
 }
 
-/// The places kept with the heart, newest first.
-struct SavedSheet: View {
+/// The places kept with the heart, or the places visited, newest first.
+struct PlacesSheet: View {
     let sky: Sky
+    let recent: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let saves = sky.favorites.found(in: sky.galaxy)
+        let places = (recent ? sky.recents : sky.favorites).found(in: sky.galaxy)
         NavigationStack {
-            List(saves, id: \.object) { save in
-                VStack(alignment: .leading, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(save.name).foregroundStyle(Theme.ink)
-                        Text(detail(save)).font(.subheadline).foregroundStyle(Theme.dim)
-                    }
-                    HStack(spacing: 10) {
-                        pill("Warp", for: save, filled: true) { sky.go(to: save, at: Date.timeIntervalSinceReferenceDate) }
-                        pill("Remove", for: save, filled: false) { sky.forget(save.object) }
-                    }
+            List(places, id: \.object) { save in
+                // Buttons beside the name; at accessibility text sizes there is no room, so under it.
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                layout {
+                    name(save).frame(maxWidth: .infinity, alignment: .leading)
+                    buttons(save)
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 4)
                 .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .overlay {
-                if saves.isEmpty {
-                    Text("Tap the heart beside a star, a planet or a moon to keep it here.")
+                if places.isEmpty {
+                    Text(recent ? "Stars and planets you visit are listed here."
+                                : "Tap the heart beside a star, a planet or a moon to keep it here.")
                         .foregroundStyle(Theme.dim).multilineTextAlignment(.center).padding(32)
                 }
             }
-            .navigationTitle("Saved locations")
+            .navigationTitle(recent ? "Recent locations" : "Saved locations")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { sky.overlay = nil } }
         }
     }
 
-    /// How far it is from you and from home, and for a planet, which star it circles (it measures from that star).
+    private func name(_ save: SavedLocation) -> some View {
+        HStack(spacing: 4) {
+            SaveHeartButton(sky: sky, object: save.object, glyphAlignment: .leading, keeping: save)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(save.object.name).foregroundStyle(Theme.ink)
+                Text(kind(save)).font(.footnote).foregroundStyle(Theme.dim)
+                // One fact a line, so the buttons beside them always fit.
+                Text(distance(save).replacingOccurrences(of: " · ", with: "\n")).font(.footnote).foregroundStyle(Theme.dim)
+            }
+        }
+    }
+
+    private func buttons(_ save: SavedLocation) -> some View {
+        HStack(spacing: 8) {
+            pill("Warp", "Warp \(save.name)", filled: true) { sky.go(to: save, at: Date.timeIntervalSinceReferenceDate) }
+            pill("Fly", "Fly to \(save.name)", filled: false) { sky.fly(toward: save, at: Date.timeIntervalSinceReferenceDate) }
+                // A place with no measured distance has nowhere to fly to.
+                .disabled(sky.galaxy.place(of: save.star, .real) == nil)
+        }
+    }
+
+    /// What the named thing is, which its name alone does not say.
+    private func kind(_ save: SavedLocation) -> String {
+        switch save.object {
+        case .moon(_, _, let planet, _): return "Moon of \(planet)"
+        case .planet(_, let star): return "Planet of \(star)"
+        case .star(let id):
+            guard let star = sky.galaxy.star(id) else { return "" }
+            if star.kind != "star" { return star.kind.prefix(1).uppercased() + star.kind.dropFirst() }
+            let count = star.planets.count
+            return count == 0 ? "Star" : "Star · \(count) planet\(count == 1 ? "" : "s")"
+        }
+    }
+
     /// Worked out as the sheet opens; you cannot move with it open, so it needs no live count.
-    private func detail(_ save: SavedLocation) -> String {
-        guard let star = sky.galaxy.star(save.star) else { return "" }
-        let prefix = if case .star = save.object { "" } else { "\(star.name) · " }
-        guard let place = sky.galaxy.place(of: save.star, .real) else { return prefix + "Distance not measured" }
-        return prefix + savedDistanceText(place: place, you: sky.you(at: Date.timeIntervalSinceReferenceDate),
-                                          home: sky.homePlace)
+    private func distance(_ save: SavedLocation) -> String {
+        guard let place = sky.galaxy.place(of: save.star, .real) else { return "Distance not measured" }
+        return savedDistanceText(place: place, you: sky.you(at: Date.timeIntervalSinceReferenceDate), home: sky.homePlace)
     }
 
     /// Both buttons stay in sight, so neither hides behind a swipe. Borderless, so a tap on the row presses neither.
-    private func pill(_ title: String, for save: SavedLocation, filled: Bool, action: @escaping () -> Void) -> some View {
+    private func pill(_ title: String, _ label: String, filled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .fixedSize()
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
                 .foregroundStyle(filled ? Theme.void : Theme.ink)
                 .background(filled ? Theme.pink : Theme.button, in: Capsule())
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel("\(title) \(save.name)")
+        .accessibilityLabel(label)
     }
 }
 

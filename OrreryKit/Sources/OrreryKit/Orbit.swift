@@ -105,18 +105,19 @@ public func pathDistance(_ path: [SIMD2<Double>], to point: SIMD2<Double>) -> Do
 /// squash and lift are how much the view shows of the orbit plane and of the height above it; spin turns the plane.
 public struct Warp: Sendable {
     public let center: SIMD2<Double>
-    public let radius, squash, lift, spin, power: Double
+    public let radius, squash, lift, spin, power, roll: Double
     /// Farthest point of any orbit, in AU: it lands at `radius` from the centre.
     public let reach: Double
 
-    public init(star: Star, center: SIMD2<Double>, radius: Double, squash: Double, lift: Double, spin: Double, power: Double) {
-        self.center = center; self.radius = radius; self.squash = squash; self.lift = lift; self.spin = spin; self.power = power
+    public init(star: Star, center: SIMD2<Double>, radius: Double, squash: Double, lift: Double, spin: Double, power: Double, roll: Double = 0) {
+        self.center = center; self.radius = radius; self.squash = squash; self.lift = lift; self.spin = spin; self.power = power; self.roll = roll
         reach = max(1e-6, star.reach ?? 0)
     }
 
     public func callAsFunction(_ p: SIMD3<Double>) -> SIMD2<Double> {
         let r = (p * p).sum().squareRoot(), safe = r == 0 ? 1e-12 : r
         let k = radius * pow(safe / reach, power) / safe, c = cos(spin), n = sin(spin)
-        return SIMD2(center.x + (p.x * c - p.y * n) * k, center.y - ((p.x * n + p.y * c) * squash + p.z * lift) * k)
+        let x = (p.x * c - p.y * n) * k, y = ((p.x * n + p.y * c) * squash + p.z * lift) * k
+        return SIMD2(center.x + x * cos(roll) - y * sin(roll), center.y - (x * sin(roll) + y * cos(roll)))
     }
 }

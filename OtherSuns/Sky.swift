@@ -8,7 +8,7 @@ import OrreryKit
 @MainActor @Observable
 final class Sky {
     enum Sheet: String, Identifiable {
-        case facts, search, about, saved, preferences
+        case facts, search, about, saved, recents, preferences
         var id: Self { self }
     }
 
@@ -29,7 +29,12 @@ final class Sky {
     let galaxy: Galaxy
     /// Where the viewer is, with the camera as it was last written down; `snapshot(at:)` adds drift, flight and trip.
     private(set) var place: Place {
-        didSet { if case .roam = place {} else { trip = .idle; facing = nil } } // a trip is free roam's alone
+        didSet {
+            if case .roam = place {} else { trip = .idle; facing = nil } // a trip is free roam's alone
+            // Every drag and zoom writes the place too, so only a change of object is kept.
+            if let visit = SavedLocation(visit: place, in: galaxy, created: .now),
+               visit.object != recents.all.first?.object { recents.visit(visit) }
+        }
     }
     /// Search, About, the saved locations or Preferences, over whatever else is showing.
     var overlay: Sheet?
@@ -44,6 +49,8 @@ final class Sky {
     var show = StarsToShow.all
     var tint = false
     private(set) var favorites: Favorites
+    /// Where the viewer has been, newest first.
+    private(set) var recents: Favorites
     private(set) var clock: Clock
     var reduceMotion = false
     /// Radians a second the locked view circles its star by itself once left alone for `driftDelay` seconds. Free roam
@@ -66,6 +73,7 @@ final class Sky {
     /// Yaw of the system and planet views, from a sideways drag; shared, so the
     /// planet view opens turned as the system was and back again.
     private var spin = 0.0
+    private var roll = 0.0
     private var zoom = 1.0
     /// The planet view's own zoom, so pinching in on the moons does not leave the
     /// system behind it zoomed in when the viewer goes back.
@@ -74,9 +82,10 @@ final class Sky {
     /// its last step instead, since each step depends on where the eye has got to.
     private var pinchFrom: Double?
 
-    init(galaxy: Galaxy, favorites: Favorites, from pose: Pose = Camera.overview.pose, now t: TimeInterval) {
+    init(galaxy: Galaxy, favorites: Favorites, recents: Favorites, from pose: Pose = Camera.overview.pose, now t: TimeInterval) {
         self.galaxy = galaxy
         self.favorites = favorites
+        self.recents = recents
         place = .roam(pose)
         clock = Clock(jd: julianDate(at: t), since: t)
         idleSince = t
@@ -95,7 +104,7 @@ final class Sky {
         Snapshot(place: place(at: t), arrived: flight.map { max(0, (progress($0, t) - 0.6) / 0.4) } ?? 1,
                  jd: clock.jd(at: t), tilt: tilt, zoom: planetView == nil ? zoom : planetZoom,
                  show: show, tint: tint, destination: trip.destination?.saved.star,
-                 selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView)
+                 selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView, roll: roll)
     }
 
     /// Where home is in the galaxy at true scale.
@@ -134,9 +143,10 @@ final class Sky {
             place = .locked(id, camera)
         case .system:
             // Sideways yaws, vertical tilts, in the planet view as in the system.
-            let angles = SystemAngles(tilt: tilt, spin: spin).turned(dx: dx, dy: dy)
+            let angles = SystemAngles(tilt: tilt, spin: spin, roll: roll).turned(dx: dx, dy: dy)
             tilt = angles.tilt
             spin = angles.spin
+            roll = angles.roll
         }
     }
 
@@ -238,6 +248,7 @@ final class Sky {
         place = .system(id, planet: planet, camera: galaxyCamera(toward: id))
         tilt = 0
         spin = 0
+        roll = 0
         zoom = 1
         planetZoom = 1
     }
@@ -304,6 +315,19 @@ final class Sky {
     }
 
     func forget(_ object: SavedLocation.Object) { favorites.remove(object) }
+    /// A list row's heart: keep that row's place, or forget it.
+    func toggle(_ saved: SavedLocation) { favorites.toggle(saved) }
+
+    /// From a list: leave for free roam, turn toward the place and set off at a speed that gets there soon.
+    func fly(toward saved: SavedLocation, at t: TimeInterval) {
+        overlay = nil
+        while case .system = place { back(at: t) }
+        roam(at: t)
+        head(to: saved, at: t)
+        guard case .roam(let pose) = place, let there = trip.destination else { return }
+        trip = trip.lever(Lever.comfortable(over: there.left(from: pose)))
+        wake()
+    }
 
     /// The heart left of a name (#55): keep the object that name names — the panel title's moon, planet,
     /// star or non-star, or the circled star on the sky — with where the viewer is now, or forget it.
@@ -398,6 +422,7 @@ final class Sky {
         selectedMoon = landing.selectedMoon.flatMap { code in galaxy.moons.first { $0.code == code } }
         tilt = landing.tilt
         spin = landing.spin
+        roll = landing.roll
         zoom = landing.zoom
         planetZoom = landing.zoom
         place = landing.place

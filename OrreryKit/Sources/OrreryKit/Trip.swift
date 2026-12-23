@@ -13,6 +13,10 @@ public enum Lever {
     /// Positions nearer the center than this, from -1 to 1, are the dead zone. At the edge the speed is 1 AU a second.
     public static let deadZone = 0.08
 
+    /// The speed Fly sets: the way there in about twenty seconds, held within the lever's ends. The farthest places
+    /// take longer at the fastest.
+    public static func comfortable(over distance: Double) -> Double { max(slowest, min(fastest, distance / 20)) }
+
     /// Signed galaxy units a second at a position from -1 to 1; 0 in the dead zone around the center.
     public static func speed(at position: Double) -> Double {
         let side = abs(position)
