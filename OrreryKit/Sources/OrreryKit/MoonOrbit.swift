@@ -113,7 +113,7 @@ public struct MoonMark: Sendable {
 /// labelled (Saturn has 292), plus the selected one; orbit lines follow the same rule
 /// for the big swarms, while smaller systems draw every orbit.
 public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2<Double>,
-                      maxRadius: Double, squash: Double, lift: Double, spin: Double = 0,
+                      maxRadius: Double, squash: Double, lift: Double, spin: Double = 0, roll: Double = 0,
                       dotScale: Double = 1, selectedCode: Int?, at jd: Double) -> [MoonMark] {
     let moons = systemMoons(all, star: star, parent: parent)
     guard let innermost = moons.first?.aKm, let outermost = moons.last?.aKm else { return [] }
@@ -130,7 +130,8 @@ public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2
         let unit = km / distance, shown = displayRadius(distance)
         // Turned in the orbit plane by the spin, as Warp turns a point.
         let turned = SIMD3(unit.x * c - unit.y * n, unit.x * n + unit.y * c, unit.z)
-        return SIMD2(center.x + turned.x * shown, center.y - (turned.y * squash + turned.z * lift) * shown)
+        let x = turned.x * shown, y = (turned.y * squash + turned.z * lift) * shown
+        return SIMD2(center.x + x * cos(roll) - y * sin(roll), center.y - (x * sin(roll) + y * cos(roll)))
     }
     // The viewer's direction, as Warp.depth works it out, for label dimming.
     let viewer = SIMD3(-n * lift, -c * lift, squash)

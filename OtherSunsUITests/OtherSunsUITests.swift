@@ -127,8 +127,8 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Save TRAPPIST-1"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Warp TRAPPIST-1"].exists)
         app.buttons["Fly to TRAPPIST-1"].tap()
-        XCTAssertTrue(app.buttons["Destination"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["Destination"].value as? String, "TRAPPIST-1")
+        XCTAssertTrue(app.staticTexts["destination"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["destination"].label.hasSuffix("to TRAPPIST-1"))
     }
 
     func testAndromedaStaysAtTrueScaleAndItsCardLinksToWikipedia() {
@@ -537,12 +537,17 @@ final class OtherSunsUITests: XCTestCase {
 
     /// Navigate open with TRAPPIST-1 chosen, the lever still at center zero. The panel opens by itself on
     /// entering free roam, so there is no Navigate tap here.
+    /// Fly picks the destination and sets off at once.
+    private func headForTrappist(_ app: XCUIApplication) {
+        openSaved(app)
+        app.buttons["Fly to TRAPPIST-1"].tap()
+        XCTAssertTrue(app.staticTexts["destination"].waitForExistence(timeout: 5))
+    }
+
     private func trappistChosen() -> XCUIApplication {
         let app = trappistSavedRoamingAtTheSun()
         XCTAssertTrue(lever(app).waitForExistence(timeout: 5))
-        app.buttons["Destination"].tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'TRAPPIST-1'")).firstMatch.tap()
-        XCTAssertEqual(app.buttons["Destination"].value as? String, "TRAPPIST-1")
+        headForTrappist(app)
         return app
     }
 
@@ -551,7 +556,6 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Navigate"].waitForExistence(timeout: 5))
         XCTAssertTrue(lever(app).waitForExistence(timeout: 5)) // open by itself, no tap
         XCTAssertEqual(lever(app).value as? String, "Stopped")
-        XCTAssertTrue(app.staticTexts["Save a star with the heart to travel to it."].exists) // nothing saved yet
         XCTAssertFalse(app.buttons["Lock position"].exists)
         app.buttons["Navigate"].tap()
         XCTAssertTrue(lever(app).waitForNonExistence(timeout: 5))
@@ -650,10 +654,9 @@ final class OtherSunsUITests: XCTestCase {
         // The state of the report: stopped, Navigate open, and the cross's star tag drawn over the sky (the Sun here).
         XCTAssertTrue(app.staticTexts["star-tag"].exists)
         assertMenuBarOnScreen(app, at("Navigate open, no destination, star tag shown"), short: textSize == nil)
-        app.buttons["Destination"].tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'TRAPPIST-1'")).firstMatch.tap()
-        assertMenuBarOnScreen(app, at("destination chosen"), short: textSize == nil)
-        app.buttons["Next notch forward"].tap() // 1 AU a second, exactly: a drag on the short slider can arrive at once
+        headForTrappist(app)
+        // Slowed to 1,000 AU a second by button, or the trip arrives before the checks are done.
+        for _ in 0..<3 { app.buttons["Next notch back"].tap() }
         XCTAssertTrue(app.buttons["Stop here"].waitForExistence(timeout: 5))
         assertMenuBarOnScreen(app, at("traveling, panel open"), short: textSize == nil)
         turn(app, to: orientation.isPortrait ? .landscapeLeft : .portrait)
@@ -684,20 +687,21 @@ final class OtherSunsUITests: XCTestCase {
 
     func testStopResumeAndCancelLiveInThePanelWithoutChangingItsHeight() {
         let app = trappistChosen()
+        app.buttons["Stop here"].tap() // Fly set off already; halt before the trip arrives
         let panel = app.otherElements["navigate-panel"]
-        XCTAssertTrue(panel.waitForExistence(timeout: 5))
-        let idle = panel.frame
-        app.buttons["Next notch forward"].tap() // 1 AU a second, exactly: a drag on the short slider can arrive at once
+        let resume = app.buttons["Resume trip"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        let halted = panel.frame
+        XCTAssertTrue(halted.contains(app.buttons["Cancel trip"].frame))
+        assertMenuBarOnScreen(app)
+        resume.tap()
         let stop = app.buttons["Stop here"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
-        XCTAssertEqual(panel.frame, idle) // nothing grows or moves as the trip starts
-        XCTAssertTrue(idle.contains(stop.frame), "\(stop.frame) outside \(idle)")
-        assertMenuBarOnScreen(app)
+        XCTAssertEqual(panel.frame, halted) // nothing grows or moves as the trip starts
+        XCTAssertTrue(halted.contains(stop.frame), "\(stop.frame) outside \(halted)")
         stop.tap()
-        XCTAssertTrue(app.buttons["Resume trip"].waitForExistence(timeout: 5))
-        XCTAssertEqual(panel.frame, idle)
-        XCTAssertTrue(idle.contains(app.buttons["Cancel trip"].frame))
-        assertMenuBarOnScreen(app)
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertEqual(panel.frame, halted)
     }
 
     func testNavigateIsFreeRoamOnly() {
@@ -743,21 +747,17 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertEqual(pose(app), stopped)
     }
 
-    func testChoosingASavedPlaceThenMovingTheLeverStartsATripThere() {
+    func testFlyingToASavedPlaceStartsATripThere() {
         let app = trappistChosen()
-        let start = pose(app)
-        XCTAssertFalse(app.buttons["Stop here"].exists) // the lever is still at center zero
-        sleep(2)
-        XCTAssertEqual(moved(pose(app), start), 0)
-        lever(app).adjust(toNormalizedSliderPosition: 0.75)
         XCTAssertTrue(app.buttons["Stop here"].waitForExistence(timeout: 5))
+        XCTAssertNotEqual(lever(app).value as? String, "Stopped")
+        let start = pose(app)
         sleep(1)
         XCTAssertGreaterThan(moved(pose(app), start), 1e-4, "\(pose(app))")
     }
 
     func testStopHereHaltsAndOffersResumeAndCancel() {
         let app = trappistChosen()
-        lever(app).adjust(toNormalizedSliderPosition: 0.75)
         app.buttons["Stop here"].tap()
         XCTAssertTrue(app.buttons["Resume trip"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Cancel trip"].exists)
@@ -776,7 +776,7 @@ final class OtherSunsUITests: XCTestCase {
         app.buttons["Cancel trip"].tap()
         XCTAssertTrue(app.buttons["Resume trip"].waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Stop here"].exists)
-        XCTAssertEqual(app.buttons["Destination"].value as? String, "None")
+        XCTAssertFalse(app.staticTexts["destination"].exists)
         let cancelled = pose(app)
         sleep(1)
         XCTAssertEqual(moved(pose(app), cancelled), 0) // free roam, right where it stopped
@@ -784,13 +784,12 @@ final class OtherSunsUITests: XCTestCase {
 
     func testMovingTheLeverAfterStoppingCancelsTheTrip() {
         let app = trappistChosen()
-        lever(app).adjust(toNormalizedSliderPosition: 0.75)
         app.buttons["Stop here"].tap()
         XCTAssertTrue(app.buttons["Resume trip"].waitForExistence(timeout: 5))
         lever(app).adjust(toNormalizedSliderPosition: 0.65)
         XCTAssertTrue(app.buttons["Resume trip"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Stop here"].exists) // cruising now, and Stop here shows whenever you move
-        XCTAssertEqual(app.buttons["Destination"].value as? String, "None")
+        XCTAssertFalse(app.staticTexts["destination"].exists)
         XCTAssertNotEqual(lever(app).value as? String, "Stopped") // and the lever moves the eye the way it faces
     }
 

@@ -55,9 +55,11 @@ public struct SavedLocation: Codable, Equatable, Sendable {
     /// no spin at all — still decodes, as nil; the whole file is read at once, so a required field would lose
     /// every save in it.
     public let spin: Double?
+    /// The view's roll, optional for the same reason.
+    public let roll: Double?
 
-    public init(view: View, scale: Scale, name: String, created: Date, spin: Double? = nil) {
-        self.view = view; self.scale = scale; self.name = name; self.created = created; self.spin = spin
+    public init(view: View, scale: Scale, name: String, created: Date, spin: Double? = nil, roll: Double? = nil) {
+        self.view = view; self.scale = scale; self.name = name; self.created = created; self.spin = spin; self.roll = roll
     }
 
     /// What the heart saves in this view, named after its object: the star the locked view circles, the planet picked
@@ -73,14 +75,14 @@ public struct SavedLocation: Codable, Equatable, Sendable {
             if snap.planetView == planet, let code = snap.selectedMoon {
                 guard let moon, moon.code == code, moon.parent == planet else { return nil }
                 self.init(view: .moon(name: moon.name, code: code, planet: planet, star: id, tilt: snap.tilt, zoom: snap.zoom),
-                          scale: c.scale, name: "\(moon.name), moon of \(planet)", created: created, spin: snap.spin)
+                          scale: c.scale, name: "\(moon.name), moon of \(planet)", created: created, spin: snap.spin, roll: snap.roll)
             } else {
                 self.init(view: .planet(name: planet, star: id, tilt: snap.tilt, zoom: snap.zoom),
-                          scale: c.scale, name: planet, created: created, spin: snap.spin)
+                          scale: c.scale, name: planet, created: created, spin: snap.spin, roll: snap.roll)
             }
         case .system(let id, nil, let c):
             self.init(view: .system(name: id, tilt: snap.tilt, zoom: snap.zoom),
-                      scale: c.scale, name: id, created: created, spin: snap.spin)
+                      scale: c.scale, name: id, created: created, spin: snap.spin, roll: snap.roll)
         case .roam:
             return nil
         }
@@ -162,6 +164,7 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         public let planetView: Planet.ID?
         public let selectedMoon: Int?
         public let tilt, spin, zoom: Double
+        public var roll = 0.0
     }
 
     public func landing(in galaxy: Galaxy) -> Landing? {
@@ -172,13 +175,13 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         case .planet(let planet, let id, let tilt, let zoom):
             return Landing(place: place,
                            planetView: galaxy.opensPlanetView(star: id, planet: planet) ? planet : nil,
-                           selectedMoon: nil, tilt: tilt, spin: spin ?? 0, zoom: zoom)
+                           selectedMoon: nil, tilt: tilt, spin: spin ?? 0, zoom: zoom, roll: roll ?? 0)
         case .moon(_, let code, let planet, _, let tilt, let zoom):
             return Landing(place: place, planetView: planet, selectedMoon: code,
-                           tilt: tilt, spin: spin ?? 0, zoom: zoom)
+                           tilt: tilt, spin: spin ?? 0, zoom: zoom, roll: roll ?? 0)
         case .system(_, let tilt, let zoom):
             return Landing(place: place, planetView: nil, selectedMoon: nil,
-                           tilt: tilt, spin: spin ?? 0, zoom: zoom)
+                           tilt: tilt, spin: spin ?? 0, zoom: zoom, roll: roll ?? 0)
         }
     }
 }

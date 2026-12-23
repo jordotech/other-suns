@@ -73,6 +73,7 @@ final class Sky {
     /// Yaw of the system and planet views, from a sideways drag; shared, so the
     /// planet view opens turned as the system was and back again.
     private var spin = 0.0
+    private var roll = 0.0
     private var zoom = 1.0
     /// The planet view's own zoom, so pinching in on the moons does not leave the
     /// system behind it zoomed in when the viewer goes back.
@@ -103,7 +104,7 @@ final class Sky {
         Snapshot(place: place(at: t), arrived: flight.map { max(0, (progress($0, t) - 0.6) / 0.4) } ?? 1,
                  jd: clock.jd(at: t), tilt: tilt, zoom: planetView == nil ? zoom : planetZoom,
                  show: show, tint: tint, destination: trip.destination?.saved.star,
-                 selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView)
+                 selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView, roll: roll)
     }
 
     /// Where home is in the galaxy at true scale.
@@ -142,9 +143,10 @@ final class Sky {
             place = .locked(id, camera)
         case .system:
             // Sideways yaws, vertical tilts, in the planet view as in the system.
-            let angles = SystemAngles(tilt: tilt, spin: spin).turned(dx: dx, dy: dy)
+            let angles = SystemAngles(tilt: tilt, spin: spin, roll: roll).turned(dx: dx, dy: dy)
             tilt = angles.tilt
             spin = angles.spin
+            roll = angles.roll
         }
     }
 
@@ -246,6 +248,7 @@ final class Sky {
         place = .system(id, planet: planet, camera: galaxyCamera(toward: id))
         tilt = 0
         spin = 0
+        roll = 0
         zoom = 1
         planetZoom = 1
     }
@@ -419,6 +422,7 @@ final class Sky {
         selectedMoon = landing.selectedMoon.flatMap { code in galaxy.moons.first { $0.code == code } }
         tilt = landing.tilt
         spin = landing.spin
+        roll = landing.roll
         zoom = landing.zoom
         planetZoom = landing.zoom
         place = landing.place
