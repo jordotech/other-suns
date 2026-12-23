@@ -636,9 +636,8 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["star-tag"].exists)
         assertMenuBarOnScreen(app, at("Navigate open, no destination, star tag shown"), short: textSize == nil)
         headForTrappist(app)
-        app.buttons["Stop here"].tap() // or the trip arrives, and leaves free roam, before the checks are done
-        assertMenuBarOnScreen(app, at("destination chosen"), short: textSize == nil)
-        app.buttons["Next notch forward"].tap() // 1 AU a second, exactly: a drag on the short slider can arrive at once
+        // Slowed to 1,000 AU a second by button, or the trip arrives before the checks are done.
+        for _ in 0..<3 { app.buttons["Next notch back"].tap() }
         XCTAssertTrue(app.buttons["Stop here"].waitForExistence(timeout: 5))
         assertMenuBarOnScreen(app, at("traveling, panel open"), short: textSize == nil)
         turn(app, to: orientation.isPortrait ? .landscapeLeft : .portrait)
