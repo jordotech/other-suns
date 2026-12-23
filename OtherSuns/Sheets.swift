@@ -115,22 +115,28 @@ struct SearchSheet: View {
     }
 }
 
-/// The places kept with the heart, newest first.
-struct SavedSheet: View {
+/// The places kept with the heart, or the places visited, newest first.
+struct PlacesSheet: View {
     let sky: Sky
+    let recent: Bool
 
     var body: some View {
-        let saves = sky.favorites.found(in: sky.galaxy)
+        let places = (recent ? sky.recents : sky.favorites).found(in: sky.galaxy)
         NavigationStack {
-            List(saves, id: \.object) { save in
+            List(places, id: \.object) { save in
                 VStack(alignment: .leading, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(save.name).foregroundStyle(Theme.ink)
-                        Text(detail(save)).font(.subheadline).foregroundStyle(Theme.dim)
+                    HStack(spacing: 4) {
+                        SaveHeartButton(sky: sky, object: save.object, glyphAlignment: .leading, keeping: save)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(save.name).foregroundStyle(Theme.ink)
+                            Text(detail(save)).font(.subheadline).foregroundStyle(Theme.dim)
+                        }
                     }
                     HStack(spacing: 10) {
-                        pill("Warp", for: save, filled: true) { sky.go(to: save, at: Date.timeIntervalSinceReferenceDate) }
-                        pill("Remove", for: save, filled: false) { sky.forget(save.object) }
+                        pill("Warp", "Warp \(save.name)", filled: true) { sky.go(to: save, at: Date.timeIntervalSinceReferenceDate) }
+                        pill("Fly", "Fly to \(save.name)", filled: false) { sky.fly(toward: save, at: Date.timeIntervalSinceReferenceDate) }
+                            // A place with no measured distance has nowhere to fly to.
+                            .disabled(sky.galaxy.place(of: save.star, .real) == nil)
                     }
                 }
                 .padding(.vertical, 6)
@@ -139,12 +145,13 @@ struct SavedSheet: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .overlay {
-                if saves.isEmpty {
-                    Text("Tap the heart beside a star, a planet or a moon to keep it here.")
+                if places.isEmpty {
+                    Text(recent ? "Stars and planets you visit are listed here."
+                                : "Tap the heart beside a star, a planet or a moon to keep it here.")
                         .foregroundStyle(Theme.dim).multilineTextAlignment(.center).padding(32)
                 }
             }
-            .navigationTitle("Saved locations")
+            .navigationTitle(recent ? "Recent locations" : "Saved locations")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { sky.overlay = nil } }
         }
@@ -161,17 +168,17 @@ struct SavedSheet: View {
     }
 
     /// Both buttons stay in sight, so neither hides behind a swipe. Borderless, so a tap on the row presses neither.
-    private func pill(_ title: String, for save: SavedLocation, filled: Bool, action: @escaping () -> Void) -> some View {
+    private func pill(_ title: String, _ label: String, filled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 20)
+                .frame(minHeight: 44)
                 .foregroundStyle(filled ? Theme.void : Theme.ink)
                 .background(filled ? Theme.pink : Theme.button, in: Capsule())
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel("\(title) \(save.name)")
+        .accessibilityLabel(label)
     }
 }
 

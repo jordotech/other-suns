@@ -119,6 +119,18 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(fromHome.label.hasSuffix("from home"))
     }
 
+    func testRecentsListsWhereYouWentAndFlySetsOffThere() {
+        let app = launch("-focus", "TRAPPIST-1", "-forget")
+        sleep(UInt32(flight))
+        app.buttons["Roam"].tap()
+        app.buttons["Recent locations"].tap()
+        XCTAssertTrue(app.buttons["Save TRAPPIST-1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Warp TRAPPIST-1"].exists)
+        app.buttons["Fly to TRAPPIST-1"].tap()
+        XCTAssertTrue(app.buttons["Destination"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["Destination"].value as? String, "TRAPPIST-1")
+    }
+
     func testAndromedaStaysAtTrueScaleAndItsCardLinksToWikipedia() {
         let app = launch("-focus", "Sun", "-scale", "compressed")
         XCTAssertTrue(app.buttons["True scale"].waitForExistence(timeout: 5))
@@ -397,7 +409,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertFalse(heart(app).exists)
     }
 
-    func testTheListShowsASaveWithWarpAndRemoveAndRemoveEmptiesIt() {
+    func testTheListShowsASaveAndItsHeartRemovesIt() {
         let app = launch("-forget", "-focus", "TRAPPIST-1")
         sleep(UInt32(flight))
         heart(app).tap()
@@ -407,7 +419,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), row.label)
         XCTAssertTrue(app.staticTexts["TRAPPIST-1"].exists)
         XCTAssertTrue(app.buttons["Warp TRAPPIST-1"].exists)
-        app.buttons["Remove TRAPPIST-1"].tap()
+        app.collectionViews.buttons["Save TRAPPIST-1"].tap() // its row's heart
         XCTAssertTrue(app.staticTexts["Tap the heart beside a star, a planet or a moon to keep it here."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Warp TRAPPIST-1"].exists)
         app.buttons["Done"].tap()

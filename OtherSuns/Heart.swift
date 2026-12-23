@@ -13,12 +13,14 @@ struct SaveHeartButton: View {
     var glyph: Font = .title3
     /// Where the glyph sits in its 44-point target: at the panel's margin, or centred on the sky.
     var glyphAlignment: Alignment = .center
+    /// A list row's place. nil keeps the object where the viewer is now.
+    var keeping: SavedLocation?
 
     var body: some View {
         let saved = sky.favorites.contains(object)
         Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            sky.toggleSaved(at: Date.timeIntervalSinceReferenceDate)
+            if let keeping { sky.toggle(keeping) } else { sky.toggleSaved(at: Date.timeIntervalSinceReferenceDate) }
         } label: {
             Image(systemName: saved ? "heart.fill" : "heart")
                 .font(glyph.weight(.semibold))

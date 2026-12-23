@@ -36,7 +36,8 @@ struct OtherSunsApp: App {
         let raw = ProcessInfo.processInfo.arguments, pose = raw.firstIndex(of: "-pose").flatMap { raw.dropFirst($0 + 1).first }
         // -forget keeps saved locations in memory, so a UI test starts with none and leaves none behind.
         let favorites = Favorites(file: raw.contains("-forget") ? nil : .applicationSupportDirectory.appending(path: "saved-locations.json"))
-        let sky = Sky(galaxy: galaxy, favorites: favorites, from: pose.flatMap(Pose.init(argument:)) ?? start.pose, now: now)
+        let recents = Favorites(file: raw.contains("-forget") ? nil : .applicationSupportDirectory.appending(path: "recent-locations.json"))
+        let sky = Sky(galaxy: galaxy, favorites: favorites, recents: recents, from: pose.flatMap(Pose.init(argument:)) ?? start.pose, now: now)
         if let name = args.string(forKey: "star"), galaxy.star(name) != nil {
             sky.open(name, planet: args.string(forKey: "planet"), at: now)
         } else if let name = args.string(forKey: "focus"), galaxy.star(name) != nil {

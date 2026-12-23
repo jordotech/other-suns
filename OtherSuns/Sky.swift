@@ -8,7 +8,7 @@ import OrreryKit
 @MainActor @Observable
 final class Sky {
     enum Sheet: String, Identifiable {
-        case facts, search, about, saved, preferences
+        case facts, search, about, saved, recents, preferences
         var id: Self { self }
     }
 
@@ -29,7 +29,12 @@ final class Sky {
     let galaxy: Galaxy
     /// Where the viewer is, with the camera as it was last written down; `snapshot(at:)` adds drift, flight and trip.
     private(set) var place: Place {
-        didSet { if case .roam = place {} else { trip = .idle; facing = nil } } // a trip is free roam's alone
+        didSet {
+            if case .roam = place {} else { trip = .idle; facing = nil } // a trip is free roam's alone
+            // Every drag and zoom writes the place too, so only a change of object is kept.
+            if let visit = SavedLocation(visit: place, in: galaxy, created: .now),
+               visit.object != recents.all.first?.object { recents.visit(visit) }
+        }
     }
     /// Search, About, the saved locations or Preferences, over whatever else is showing.
     var overlay: Sheet?
@@ -44,6 +49,8 @@ final class Sky {
     var show = StarsToShow.all
     var tint = false
     private(set) var favorites: Favorites
+    /// Where the viewer has been, newest first.
+    private(set) var recents: Favorites
     private(set) var clock: Clock
     var reduceMotion = false
     /// Radians a second the locked view circles its star by itself once left alone for `driftDelay` seconds. Free roam
@@ -74,9 +81,10 @@ final class Sky {
     /// its last step instead, since each step depends on where the eye has got to.
     private var pinchFrom: Double?
 
-    init(galaxy: Galaxy, favorites: Favorites, from pose: Pose = Camera.overview.pose, now t: TimeInterval) {
+    init(galaxy: Galaxy, favorites: Favorites, recents: Favorites, from pose: Pose = Camera.overview.pose, now t: TimeInterval) {
         self.galaxy = galaxy
         self.favorites = favorites
+        self.recents = recents
         place = .roam(pose)
         clock = Clock(jd: julianDate(at: t), since: t)
         idleSince = t
@@ -304,6 +312,19 @@ final class Sky {
     }
 
     func forget(_ object: SavedLocation.Object) { favorites.remove(object) }
+    /// A list row's heart: keep that row's place, or forget it.
+    func toggle(_ saved: SavedLocation) { favorites.toggle(saved) }
+
+    /// From a list: leave for free roam, turn toward the place and set off at a speed that gets there soon.
+    func fly(toward saved: SavedLocation, at t: TimeInterval) {
+        overlay = nil
+        while case .system = place { back(at: t) }
+        roam(at: t)
+        head(to: saved, at: t)
+        guard case .roam(let pose) = place, let there = trip.destination else { return }
+        trip = trip.lever(Lever.comfortable(over: there.left(from: pose)))
+        wake()
+    }
 
     /// The heart left of a name (#55): keep the object that name names — the panel title's moon, planet,
     /// star or non-star, or the circled star on the sky — with where the viewer is now, or forget it.

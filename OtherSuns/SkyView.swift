@@ -118,7 +118,10 @@ struct SkyView: View {
                     .presentationBackground(Theme.surface)
             case .search: SearchSheet(sky: sky).presentationBackground(Theme.surface)
             case .about: AboutSheet(sky: sky).presentationBackground(Theme.surface)
-            case .saved: SavedSheet(sky: sky).presentationBackground(Theme.surface)
+            case .saved: PlacesSheet(sky: sky, recent: false).presentationBackground(Theme.surface)
+            case .recents:
+                PlacesSheet(sky: sky, recent: true).presentationDetents([.medium, .large])
+                    .presentationBackground(Theme.surface)
             case .preferences: PreferencesSheet(sky: sky).presentationBackground(Theme.surface)
             }
         }
@@ -583,6 +586,10 @@ private struct NavigatePanel: View {
 
     var body: some View {
         let saves = sky.favorites.found(in: sky.galaxy)
+        let stopped = switch sky.trip {
+        case .stopped(.some, _), .halting(.some, _, _, _): true
+        default: false
+        }
         VStack(alignment: .leading, spacing: 8) {
             // Stop here, Resume and Cancel take the trailing end of the destination row, which is 44 points tall
             // whatever it holds, so they cost the panel no height of their own and the panel never changes height as
@@ -590,12 +597,20 @@ private struct NavigatePanel: View {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 : AnyLayout(HStackLayout(spacing: 10))
             layout {
-                if saves.isEmpty {
+                if saves.isEmpty && sky.trip.destination == nil {
                     Text("Save a star with the heart to travel to it.").font(.footnote).foregroundStyle(Theme.dim)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 44)
                 } else {
                     destination(saves)
+                }
+                // Resume and Cancel take the whole row on a phone, so the clock steps aside for them.
+                if !stopped {
+                    Button { sky.overlay = .recents } label: {
+                        Image(systemName: "clock").font(.subheadline.weight(.semibold)).frame(width: 44, height: 44)
+                            .background(Theme.button, in: Circle())
+                    }
+                    .accessibilityLabel("Recent locations")
                 }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 TripBar(sky: sky, navigating: $navigating, short: true).layoutPriority(1) // the destination's name gives way first
@@ -811,7 +826,7 @@ private struct TripBar: View {
     }
 
     private func pill(_ title: String, filled: Bool) -> some View {
-        Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, 2).pill(filled ? Theme.pink : Theme.surface.opacity(0.85))
+        Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize().padding(.horizontal, 2).pill(filled ? Theme.pink : Theme.surface.opacity(0.85))
     }
 }
 

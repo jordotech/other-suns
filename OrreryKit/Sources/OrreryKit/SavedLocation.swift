@@ -84,6 +84,22 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         }
     }
 
+    /// Where the viewer has gone, for the recents list: the star the locked view circles or whose system is open, or
+    /// the planet picked there, seen from where a flight to it ends. nil in free roam, which is nowhere in particular.
+    public init?(visit place: Place, in galaxy: Galaxy, created: Date) {
+        switch place {
+        case .locked(let id, let c):
+            let dist = galaxy.star(id).flatMap(c.scale.arrival(at:)) ?? c.dist
+            self.init(view: .star(name: id, yaw: c.yaw, pitch: c.pitch, dist: dist), scale: c.scale, name: id, created: created)
+        case .system(let id, let planet?, let c):
+            self.init(view: .planet(name: planet, star: id, tilt: 0, zoom: 1), scale: c.scale, name: planet, created: created)
+        case .system(let id, nil, let c):
+            self.init(view: .system(name: id, tilt: 0, zoom: 1), scale: c.scale, name: id, created: created)
+        case .roam:
+            return nil
+        }
+    }
+
     public var object: Object {
         switch view {
         case .star(let name, _, _, _): return .star(name)
@@ -184,6 +200,14 @@ public struct Favorites: Sendable {
     public mutating func toggle(_ location: SavedLocation) {
         if contains(location.object) { return remove(location.object) }
         all.insert(location, at: 0)
+        write()
+    }
+
+    /// For the recents list, which is kept the same way: it moves to the top, and only the last 30 stay.
+    public mutating func visit(_ location: SavedLocation) {
+        all.removeAll { $0.object == location.object }
+        all.insert(location, at: 0)
+        all = Array(all.prefix(30))
         write()
     }
 
