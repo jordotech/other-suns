@@ -738,8 +738,9 @@ addEventListener('keydown', e => {
 
 $('q').oninput = () => {
   const q = $('q').value.trim().toLowerCase();
-  const hits = q ? stars.filter(s => s.name.toLowerCase().includes(q) || s.planets.some(p => p.name.toLowerCase().includes(q))) : [];
-  hits.sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q));
+  const names = s => [s.name, ...(s.aliases || [])];
+  const hits = q ? stars.filter(s => names(s).some(n => n.toLowerCase().includes(q)) || s.planets.some(p => p.name.toLowerCase().includes(q))) : [];
+  hits.sort((a, b) => names(b).some(n => n.toLowerCase().startsWith(q)) - names(a).some(n => n.toLowerCase().startsWith(q)));
   $('results').replaceChildren(...hits.slice(0, 8).map(s => {
     const b = el('button', s.name);
     b.append(el('span', s.kind && s.kind !== 'star' ? s.kind

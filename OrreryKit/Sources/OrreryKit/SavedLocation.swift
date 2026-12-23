@@ -34,6 +34,8 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         public var wikipedia: URL {
             let title = switch self {
             case .star("Andromeda"): "Andromeda Galaxy"
+            case .star("M32"): "Messier 32"
+            case .star("M110"): "Messier 110"
             case .planet("Mercury", _): "Mercury (planet)"
             case .moon(let name, _, _, _) where name != "Moon": "\(name) (moon)"
             default: name

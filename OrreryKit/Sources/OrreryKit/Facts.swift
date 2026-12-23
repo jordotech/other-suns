@@ -17,6 +17,16 @@ public enum Facts {
         if s.id == "Andromeda" {
             lines.append("Up close it is an illustration shaped by real ultraviolet and infrared images. Its depth is invented.")
         }
+        // Andromeda's satellites (#60): what they are and how big, from the sources in
+        // docs/non-stellar-objects.md. The line above already says a galaxy in Andromeda.
+        if s.id == "M32" {
+            lines.append("A dwarf elliptical galaxy, a satellite of the Andromeda Galaxy, "
+                         + "about 8,000 light years across.")
+        }
+        if s.id == "M110" {
+            lines.append("A dwarf elliptical galaxy, a satellite of the Andromeda Galaxy, "
+                         + "about 17,000 light years across.")
+        }
         // A cluster or a galaxy is not a star with no known planets; say what it is and stop.
         guard s.kind == "star" else { return lines }
         let n = s.planets.count

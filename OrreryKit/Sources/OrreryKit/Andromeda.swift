@@ -16,6 +16,17 @@ public struct Andromeda: Sendable {
 
     private static let record = 7
 
+    /// The two clumps that drew M32 and NGC 205 in files written before they were catalog
+    /// objects of their own (#60), in the file's own coordinates (parsecs along, across and
+    /// out of the disc) with a radius that holds each clump and no disc dot: the nearest disc
+    /// dot is more than twice as far from either centre. tools/build-andromeda.py no longer
+    /// writes them, so a regenerated file loses nothing here; until then they are dropped, so
+    /// the satellites are not drawn twice.
+    private static let satelliteClumps: [(center: SIMD3<Double>, radius: Double)] = [
+        (SIMD3(-4310, 728, 3152) / Scale.parsecs, 1000 / Scale.parsecs), // M32's 300 dots
+        (SIMD3(721, -1825, -7903) / Scale.parsecs, 3000 / Scale.parsecs), // NGC 205's 500
+    ]
+
     /// nil when the file is cut off or holds a kind this build does not know.
     public init?(_ data: Data, center: SIMD3<Double>) {
         guard data.count % Self.record == 0 else { return nil }
@@ -33,7 +44,12 @@ public struct Andromeda: Sendable {
             // Thousandths of a kiloparsec are parsecs.
             let at = { (i: Int) in Double(Int16(bitPattern: UInt16(bytes[start + i]) | UInt16(bytes[start + i + 1]) << 8)) / Scale.parsecs }
             guard let kind = Kind(rawValue: bytes[start + 6]) else { return nil }
-            points.append((center + along * at(0) + inPlane * at(2) + out * at(4), kind))
+            let filed = SIMD3(at(0), at(2), at(4))
+            if Self.satelliteClumps.contains(where: { clump in
+                let off = filed - clump.center
+                return (off * off).sum() < clump.radius * clump.radius
+            }) { continue }
+            points.append((center + along * filed.x + inPlane * filed.y + out * filed.z, kind))
         }
         self.points = points
         self.center = center

@@ -254,3 +254,13 @@ test('the trailing constellation column leaves both catalogs parsing as before',
   const sirius = O.otherStars([], read('stars.csv')).find(s => s.name === 'Sirius');
   assert.deepEqual([sirius.distance, sirius.spectral], [2.64, 'A0mA1Va']);
 });
+
+test('Andromeda\'s satellites are catalog galaxies findable by each of their names', () => {
+  const read = name => fs.readFileSync(__dirname + '/' + name, 'utf8');
+  const bare = O.otherStars([], read('stars.csv'));
+  const m32 = bare.find(s => s.name === 'M32'), m110 = bare.find(s => s.name === 'M110');
+  assert.deepEqual([m32.kind, m32.distance, m32.aliases],
+    ['galaxy', 763000, ['M 32', 'Messier 32', 'NGC 221']]);
+  assert.deepEqual([m110.kind, m110.distance, m110.aliases],
+    ['galaxy', 825000, ['M 110', 'Messier 110', 'NGC 205']]);
+});
