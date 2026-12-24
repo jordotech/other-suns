@@ -187,6 +187,14 @@ private func request(_ x: Double, _ y: Double, priority: Double = 1, width: Doub
     #expect(placeLabels([request(100, 100)], dots: dots, bounds: labelBounds, previous: [.hidden])[0].rect == nil)
 }
 
+@Test func aHiddenLabelComesBackWhenItsOnlyNeighbourIsItsOwnDot() {
+    // The renderer's dot list includes the label's own body, which sits closer
+    // than the reappearance margin and must not count against it.
+    let own = request(100, 100)
+    let placed = placeLabels([own], dots: [own.dot], bounds: labelBounds, previous: [.hidden])
+    #expect(placed[0].side == .right)
+}
+
 @Test func jupitersLabelsDoNotCoverEachOtherOrAnyDot() throws {
     // The reported scene, with caption-sized names approximated: Jupiter centred
     // on a phone, Europa picked, every moon's dot an obstacle.
