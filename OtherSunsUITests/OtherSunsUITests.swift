@@ -905,6 +905,49 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(realism.waitForNonExistence(timeout: 5))
     }
 
+    /// The Cockpit HUD and Center cross switches decide what marks the middle of free roam: the cross, the HUD's
+    /// flight path marker while the travel readout shows, or nothing with the cross off. `-debug` shows the mark.
+    func testTheCockpitHUDSwitchAndTheCenterCrossDecideTheCenterMark() {
+        var app = launch("-forget", "-debug", "-head", "TRAPPIST-1") // a destination, so the travel readout shows
+        XCTAssertTrue(app.staticTexts["destination"].waitForExistence(timeout: 5))
+        let mark = { app.descendants(matching: .any)["center-mark"] }
+        let cockpit = { app.switches["Cockpit HUD"] }, cross = { app.switches["Center cross"] }
+        app.buttons["Preferences"].tap()
+        XCTAssertTrue(cockpit().waitForExistence(timeout: 5))
+        let was = (cockpit().value as? String ?? "0", cross().value as? String ?? "1") // both persist; put them back
+        let set = { (toggle: XCUIElement, value: String) in
+            if toggle.value as? String != value { toggle.switches.firstMatch.tap() } // the knob: the row's middle is its label
+            XCTAssertTrue(self.waitFor(toggle, value: value))
+        }
+        // Cockpit HUD, Center cross, and what marks the middle with a trip under way.
+        for (hud, drawn, shown) in [("0", "1", "cross"), ("0", "0", nil), ("1", "1", "flight path"), ("1", "0", nil)] {
+            set(cockpit(), hud)
+            set(cross(), drawn)
+            app.buttons["Done"].tap()
+            if let shown {
+                XCTAssertTrue(mark().waitForExistence(timeout: 5), "HUD \(hud), cross \(drawn)")
+                XCTAssertEqual(mark().label, shown, "HUD \(hud), cross \(drawn)")
+            } else {
+                XCTAssertTrue(mark().waitForNonExistence(timeout: 5), "HUD \(hud), cross \(drawn)")
+            }
+            app.buttons["Preferences"].tap()
+            XCTAssertTrue(cockpit().waitForExistence(timeout: 5))
+        }
+        set(cross(), "1")
+        app.buttons["Done"].tap()
+        // Floating idle there is no readout, so even with the HUD on the cross marks the middle.
+        app.terminate()
+        app = launch("-forget", "-debug")
+        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
+        XCTAssertEqual(mark().label, "cross")
+        XCTAssertFalse(app.staticTexts["destination"].exists)
+        app.buttons["Preferences"].tap()
+        XCTAssertTrue(cockpit().waitForExistence(timeout: 5))
+        set(cockpit(), was.0)
+        set(cross(), was.1)
+        app.buttons["Done"].tap()
+    }
+
     /// A pinch that turned too little to be a twist used to leave every later drag and pinch dead.
     func testTheSkyStillTurnsAndZoomsAfterAPinchThatNeverTwists() {
         for galaxy in ["Andromeda", "M32", "M110"] {

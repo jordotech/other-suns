@@ -24,6 +24,7 @@ struct SkyView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSize
     @Environment(\.horizontalSizeClass) private var horizontalSize
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var lastTwist: Angle?
     @State private var lastDrag = CGSize.zero
     @State private var moved = 0.0
@@ -35,6 +36,8 @@ struct SkyView: View {
     @State private var detent = PresentationDetent.height(150)
     /// The Navigate panel is open. Free roam only, and open again each time free roam is entered.
     @State private var navigating = true
+    /// The foot of the readouts at the top left, in window points, which the cockpit's heading tape keeps below.
+    @State private var readoutBottom = 0.0
     /// Planet-view label sides from the last frame, so moon names do not jump
     /// sides or flicker while the clock runs.
     @State private var labelMemory = LabelHistoryMemory()
@@ -65,6 +68,12 @@ struct SkyView: View {
                     let wide = geo.size.width > geo.size.height
                     // In landscape the menu rail reaches the cross's height, so the tag keeps out of the rail's column.
                     let rail = wide ? geo.safeAreaInsets.trailing + 16 + MenuBar.width + 8 : 0
+                    // Under the cross, so the star tag reads over the tapes. A phone held sideways, or the largest text
+                    // sizes, leave the tapes and ladder no room clear of the controls.
+                    if roaming && cockpit {
+                        CockpitHUD(sky: sky, viewport: viewport, tapes: verticalSize != .compact && !textSize.isAccessibilitySize,
+                                   below: readoutBottom)
+                    }
                     if roaming {
                         CenterCross(sky: sky, viewport: viewport, cross: cross, cockpit: cockpit, realism: realism,
                                     above: navigating && wide && geo.size.height < 500, trailing: rail)
@@ -95,6 +104,7 @@ struct SkyView: View {
                                 if Self.debug { PoseReadout(sky: sky) }
                                 if roaming { TravelReadoutView(sky: sky, cockpit: cockpit) }
                             }
+                            .onGeometryChange(for: Double.self) { $0.frame(in: .global).maxY } action: { readoutBottom = $0 }
                             Spacer(minLength: 0)
                             // An expanded drawer lifts the full-width panel into the menu's column on a phone.
                             let lifted = sky.sheet == .facts && horizontalSize == .compact && (detent == .medium || detent == .large)
