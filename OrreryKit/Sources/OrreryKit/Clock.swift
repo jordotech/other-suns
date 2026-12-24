@@ -13,12 +13,15 @@ public struct Clock: Sendable {
     /// The speed slider's ends, log10 of days a second: 0.001 to 10,000, as on the web.
     public static let speedRange = -3.0...4.0
 
+    /// Five hours a second: the pace the clock starts at, and returns to on opening a star or a planet.
+    public static let defaultSpeed = log10(5.0 / 24)
+
     public private(set) var jd: Double
     public private(set) var since: TimeInterval
     public private(set) var playing: Bool
     public private(set) var speed: Double
 
-    public init(jd: Double, since: TimeInterval, playing: Bool = true, speed: Double = 0.7) {
+    public init(jd: Double, since: TimeInterval, playing: Bool = true, speed: Double = Clock.defaultSpeed) {
         self.jd = jd
         self.since = since
         self.playing = playing

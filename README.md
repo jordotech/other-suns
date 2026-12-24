@@ -136,6 +136,12 @@ The archive has no entry for the Sun, so `orbit.js` holds the eight Solar System
 python3 -I tools/build-moons.py Orrery/moons.csv
 ```
 
+The 20 major moons are placed from orbits fitted to JPL Horizons for 2000-2050, not from the table. `MoonAccuracyTests` holds them within 2° of Horizons. To refit:
+
+```bash
+python3 -I tools/fit-moons.py OrreryKit/Sources/OrreryKit/MoonFits.swift
+```
+
 NASA/JPL Solar System Dynamics. Data retrieved on 2026-12-17. Planetary Satellite Mean Elements, Planetary Satellite Physical Parameters, and Planetary Satellite Discovery Circumstances. https://ssd.jpl.nasa.gov — public domain; columns selected and joined, as noted in the file header. Mean elements describe an orbit's shape and orientation, not an ephemeris. There are no confirmed exomoons, so these are all the known moons there are.
 
 The composite table mixes values from different studies, some of them calculated, so do not cite them as research figures.

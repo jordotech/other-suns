@@ -46,3 +46,7 @@ import Testing
     paused.set(playing: true, at: 12)
     #expect(paused.jd(at: 13) == 2460001)
 }
+
+@Test func theClockStartsAtFiveHoursASecond() {
+    #expect(rateText(speed: Clock(jd: 2460000, since: 0).speed) == "5 hours a second")
+}
