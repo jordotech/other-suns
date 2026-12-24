@@ -16,10 +16,10 @@ While traveling in free roam, show target, distance and ETA without taking new s
 - ETA format: `100y 3d 12h`, `3d 12h`, `3h 00m`, `3m 20s`, `14s`.
 
 ## Cockpit HUD (setting)
-- Preferences toggle "Cockpit HUD", off by default.
+- A "HUD" button in the Navigate panel, beside the lever's scale, off by default. No Preferences switch.
 - Keeps the corner readout and adds a heading tape, pitch ladder (rolls with the view), speed tape, range tape and target lock brackets, in `Theme.turquoise` and `Theme.pink`.
 - Visible at the same times as the corner readout.
-- While the setting is on, an iPhone stays in portrait. iPad still rotates.
+- While it is on, an iPhone stays in portrait in free roam. Other views and iPad still rotate.
 - Lock brackets sit on the destination's position on screen. Hidden with no destination or when it is off screen.
 - Heading and pitch come from the camera. Heading is the app's own 0 to 359, not an astronomical bearing.
 - Tapes switch between AU and light years as `lengthText` does.

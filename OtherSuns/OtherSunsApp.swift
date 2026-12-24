@@ -2,12 +2,15 @@ import OrreryKit
 import SentrySwift
 import SwiftUI
 
-/// The cockpit HUD is drawn for an upright phone, so a phone stays upright while that setting is on. An iPad has room
+/// The cockpit HUD is drawn for an upright phone, so a phone stays upright in free roam while it is on. An iPad has room
 /// either way, and iOS would not hold a multitasking one still anyway.
-private final class Orientations: NSObject, UIApplicationDelegate {
+final class Orientations: NSObject, UIApplicationDelegate {
+    /// Free roam with the cockpit HUD on. SkyView writes it.
+    static var upright = false
+
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         if UIDevice.current.userInterfaceIdiom != .phone { return .all }
-        return UserDefaults.standard.bool(forKey: "cockpit") ? .portrait : .allButUpsideDown
+        return Self.upright ? .portrait : .allButUpsideDown
     }
 }
 

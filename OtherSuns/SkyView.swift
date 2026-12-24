@@ -127,7 +127,8 @@ struct SkyView: View {
         .onChange(of: reduceMotion, initial: true) { sky.reduceMotion = reduceMotion }
         .onChange(of: show, initial: true) { sky.show = show }
         .onChange(of: tint, initial: true) { sky.tint = tint }
-        .onChange(of: cockpit) { // ask again which way up the screen may be, so it turns at once
+        .onChange(of: roaming && cockpit, initial: true) { _, upright in
+            Orientations.upright = upright // then ask again which way up the screen may be, so it turns at once
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
                 for window in scene.windows { window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
             }
@@ -680,6 +681,7 @@ private struct NavigatePanel: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Compact in landscape on a phone, where the panel must stay short.
     @Environment(\.verticalSizeClass) private var heightClass
+    @AppStorage("cockpit") private var cockpit = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -692,7 +694,7 @@ private struct NavigatePanel: View {
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 TripBar(sky: sky, navigating: $navigating, short: true).layoutPriority(1) // the readout shrinks first
             }
-            lever
+            lever.overlay(alignment: .bottomTrailing) { hudSwitch } // the empty corner beside the lever's scale
         }
         .font(.subheadline)
         .foregroundStyle(Theme.ink)
@@ -704,6 +706,26 @@ private struct NavigatePanel: View {
         .frame(maxWidth: 560)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity)
+    }
+
+    /// The cockpit HUD, on or off.
+    private var hudSwitch: some View {
+        Button { cockpit.toggle() } label: {
+            Text("HUD")
+                .font(.caption.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(cockpit ? Theme.void : Theme.dim)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(cockpit ? Theme.turquoise : .clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(cockpit ? Theme.turquoise : Theme.dim.opacity(0.4)))
+                .frame(width: 72, height: heightClass == .compact ? 24 : 44) // the two arrows' width, the scale's height
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Cockpit HUD")
+        .accessibilityAddTraits(cockpit ? .isSelected : [])
+        .accessibilityIdentifier("cockpit-hud")
     }
 
     /// The lever, -1 to 1 with the center zero ticked. Read from the trip at each frame, so during a halt the thumb

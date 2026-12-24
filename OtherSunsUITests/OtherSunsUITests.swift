@@ -911,53 +911,55 @@ final class OtherSunsUITests: XCTestCase {
         var app = launch("-forget", "-debug", "-head", "TRAPPIST-1") // a destination, so the travel readout shows
         XCTAssertTrue(app.staticTexts["destination"].waitForExistence(timeout: 5))
         let mark = { app.descendants(matching: .any)["center-mark"] }
-        let cockpit = { app.switches["Cockpit HUD"] }, cross = { app.switches["Center cross"] }
-        app.buttons["Preferences"].tap()
-        XCTAssertTrue(cockpit().waitForExistence(timeout: 5))
-        let was = (cockpit().value as? String ?? "0", cross().value as? String ?? "1") // both persist; put them back
-        let set = { (toggle: XCUIElement, value: String) in
-            if toggle.value as? String != value { toggle.switches.firstMatch.tap() } // the knob: the row's middle is its label
-            XCTAssertTrue(self.waitFor(toggle, value: value))
+        let hud = { app.buttons["cockpit-hud"] }, cross = { app.switches["Center cross"] }
+        let setHUD = { (on: Bool) in
+            if hud().isSelected != on { hud().tap() }
+            XCTAssertEqual(hud().isSelected, on)
         }
-        // Cockpit HUD, Center cross, and what marks the middle with a trip under way.
-        for (hud, drawn, shown) in [("0", "1", "cross"), ("0", "0", nil), ("1", "1", "flight path"), ("1", "0", nil)] {
-            set(cockpit(), hud)
-            set(cross(), drawn)
-            app.buttons["Done"].tap()
-            if let shown {
-                XCTAssertTrue(mark().waitForExistence(timeout: 5), "HUD \(hud), cross \(drawn)")
-                XCTAssertEqual(mark().label, shown, "HUD \(hud), cross \(drawn)")
-            } else {
-                XCTAssertTrue(mark().waitForNonExistence(timeout: 5), "HUD \(hud), cross \(drawn)")
-            }
+        let setCross = { (value: String) in
             app.buttons["Preferences"].tap()
-            XCTAssertTrue(cockpit().waitForExistence(timeout: 5))
+            XCTAssertTrue(cross().waitForExistence(timeout: 5))
+            if cross().value as? String != value { cross().switches.firstMatch.tap() } // the knob: the row's middle is its label
+            XCTAssertTrue(self.waitFor(cross(), value: value))
+            app.buttons["Done"].tap()
         }
-        set(cross(), "1")
-        app.buttons["Done"].tap()
+        XCTAssertTrue(hud().waitForExistence(timeout: 5))
+        let was = hud().isSelected // persists; put it back
+        // Cockpit HUD, Center cross, and what marks the middle with a trip under way.
+        for (on, drawn, shown) in [(false, "1", "cross"), (false, "0", nil), (true, "1", "flight path"), (true, "0", nil)] {
+            setCross(drawn)
+            setHUD(on)
+            if let shown {
+                XCTAssertTrue(mark().waitForExistence(timeout: 5), "HUD \(on), cross \(drawn)")
+                XCTAssertEqual(mark().label, shown, "HUD \(on), cross \(drawn)")
+            } else {
+                XCTAssertTrue(mark().waitForNonExistence(timeout: 5), "HUD \(on), cross \(drawn)")
+            }
+        }
+        setCross("1")
         // Floating idle there is no readout, so even with the HUD on the cross marks the middle.
         app.terminate()
         app = launch("-forget", "-debug")
-        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
+        XCTAssertTrue(hud().waitForExistence(timeout: 5))
         XCTAssertEqual(mark().label, "cross")
         XCTAssertFalse(app.staticTexts["destination"].exists)
-        app.buttons["Preferences"].tap()
-        XCTAssertTrue(cockpit().waitForExistence(timeout: 5))
-        set(cockpit(), was.0)
-        set(cross(), was.1)
-        app.buttons["Done"].tap()
+        setHUD(was)
     }
 
-    func testTheCockpitHUDKeepsAPhoneUpright() throws {
+    func testTheCockpitHUDKeepsAPhoneUprightInFreeRoamOnly() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "an iPad still turns")
-        XCUIDevice.shared.orientation = .portrait
         defer { XCUIDevice.shared.orientation = .portrait }
-        let app = launch("-forget", "-cockpit", "YES")
-        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
-        XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(2) // long enough for a turn that should not happen
-        let frame = app.windows.firstMatch.frame
-        XCTAssertLessThan(frame.width, frame.height)
+        for (arguments, upright) in [([String](), true), (["-focus", "TRAPPIST-1"], false)] {
+            XCUIDevice.shared.orientation = .portrait
+            let app = XCUIApplication()
+            app.launchArguments = ["-forget", "-cockpit", "YES"] + (upright ? ["-dist", "70"] : arguments)
+            app.launch()
+            XCTAssertTrue(app.buttons["Search"].waitForExistence(timeout: 5))
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2) // long enough to turn, or not to
+            let frame = app.windows.firstMatch.frame
+            XCTAssertEqual(frame.width < frame.height, upright, "\(arguments)")
+        }
     }
 
     /// A pinch that turned too little to be a twist used to leave every later drag and pinch dead.
