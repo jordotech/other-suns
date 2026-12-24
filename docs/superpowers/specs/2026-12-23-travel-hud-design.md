@@ -19,6 +19,7 @@ While traveling in free roam, show target, distance and ETA without taking new s
 - Preferences toggle "Cockpit HUD", off by default.
 - Keeps the corner readout and adds a heading tape, pitch ladder (rolls with the view), speed tape, range tape and target lock brackets, in `Theme.turquoise` and `Theme.pink`.
 - Visible at the same times as the corner readout.
+- While the setting is on, an iPhone stays in portrait. iPad still rotates.
 - Lock brackets sit on the destination's position on screen. Hidden with no destination or when it is off screen.
 - Heading and pitch come from the camera. Heading is the app's own 0 to 359, not an astronomical bearing.
 - Tapes switch between AU and light years as `lengthText` does.
@@ -49,6 +50,6 @@ Off-screen target arrow, HUD outside free roam, new fonts.
 ## Constraints and builder's calls
 - The HUD is decorative to VoiceOver; the corner readout is read.
 - No blinking with Reduce Motion.
-- In landscape or at large text sizes, a tape or ladder that would overlap a control is hidden.
+- At accessibility text sizes the tapes and ladder are hidden.
 - Tape tick spacing and placement follow the mock; exact values are the builder's.
 - Tests first: ETA formatting and ETA-per-trip-state in `OrreryKit`; one UI test for the toggle and the cross table.

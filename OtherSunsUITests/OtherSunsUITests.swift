@@ -948,6 +948,18 @@ final class OtherSunsUITests: XCTestCase {
         app.buttons["Done"].tap()
     }
 
+    func testTheCockpitHUDKeepsAPhoneUpright() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "an iPad still turns")
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = launch("-forget", "-cockpit", "YES")
+        XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2) // long enough for a turn that should not happen
+        let frame = app.windows.firstMatch.frame
+        XCTAssertLessThan(frame.width, frame.height)
+    }
+
     /// A pinch that turned too little to be a twist used to leave every later drag and pinch dead.
     func testTheSkyStillTurnsAndZoomsAfterAPinchThatNeverTwists() {
         for galaxy in ["Andromeda", "M32", "M110"] {

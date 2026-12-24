@@ -60,7 +60,7 @@ struct PreferencesSheet: View {
                     Toggle("Cockpit HUD", isOn: $cockpit)
                         .tint(Theme.pink)
                         .listRowBackground(Color.clear)
-                    Text("While you travel in free roam: heading, pitch, speed and range tapes, and brackets on where you are headed. With the center cross on, a flight path marker takes its place.")
+                    Text("While you travel in free roam: heading, pitch, speed and range tapes, and brackets on where you are headed. With the center cross on, a flight path marker takes its place. An iPhone stays upright while this is on.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.dim)
                         .listRowBackground(Color.clear)

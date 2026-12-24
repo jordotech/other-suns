@@ -2,8 +2,18 @@ import OrreryKit
 import SentrySwift
 import SwiftUI
 
+/// The cockpit HUD is drawn for an upright phone, so a phone stays upright while that setting is on. An iPad has room
+/// either way, and iOS would not hold a multitasking one still anyway.
+private final class Orientations: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        if UIDevice.current.userInterfaceIdiom != .phone { return .all }
+        return UserDefaults.standard.bool(forKey: "cockpit") ? .portrait : .allButUpsideDown
+    }
+}
+
 @main
 struct OtherSunsApp: App {
+    @UIApplicationDelegateAdaptor private var orientations: Orientations
     @State private var sky: Sky?
     private let meter = UserDefaults.standard.object(forKey: "bench") == nil ? nil : FrameMeter(seconds: UserDefaults.standard.double(forKey: "bench"))
 

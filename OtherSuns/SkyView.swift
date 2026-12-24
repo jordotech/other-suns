@@ -68,10 +68,10 @@ struct SkyView: View {
                     let wide = geo.size.width > geo.size.height
                     // In landscape the menu rail reaches the cross's height, so the tag keeps out of the rail's column.
                     let rail = wide ? geo.safeAreaInsets.trailing + 16 + MenuBar.width + 8 : 0
-                    // Under the cross, so the star tag reads over the tapes. A phone held sideways, or the largest text
-                    // sizes, leave the tapes and ladder no room clear of the controls.
+                    // Under the cross, so the star tag reads over the tapes. The largest text sizes leave the tapes and
+                    // ladder no room clear of the controls.
                     if roaming && cockpit {
-                        CockpitHUD(sky: sky, viewport: viewport, tapes: verticalSize != .compact && !textSize.isAccessibilitySize,
+                        CockpitHUD(sky: sky, viewport: viewport, tapes: !textSize.isAccessibilitySize,
                                    below: readoutBottom)
                     }
                     if roaming {
@@ -127,6 +127,11 @@ struct SkyView: View {
         .onChange(of: reduceMotion, initial: true) { sky.reduceMotion = reduceMotion }
         .onChange(of: show, initial: true) { sky.show = show }
         .onChange(of: tint, initial: true) { sky.tint = tint }
+        .onChange(of: cockpit) { // ask again which way up the screen may be, so it turns at once
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                for window in scene.windows { window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            }
+        }
         .onChange(of: roaming) { navigating = roaming } // entering free roam opens Navigate; leaving closes it
         .sheet(item: Binding(get: { sky.sheet }, set: { if $0 == nil { sky.overlay = nil } })) { sheet in
             switch sheet {
