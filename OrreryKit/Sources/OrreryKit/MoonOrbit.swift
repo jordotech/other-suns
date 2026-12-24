@@ -1,7 +1,7 @@
 import Foundation
 
 // Where a moon is at the system clock's date, and where its dot lands on screen (#46).
-// The major moons use orbits fitted to JPL Horizons (MoonFits.swift). The rest use the
+// Moons with a listed radius use orbits fitted to JPL Horizons (MoonFits.swift). The rest use the
 // mean elements in moons.csv: mean anomaly advanced from the epoch by elapsed /
 // periodDays, then rotated by node, inclination and periapsis. Both give ecliptic
 // coordinates, the system view's plane.
@@ -14,6 +14,11 @@ struct MoonFit: Sendable {
     let x, y, z: SIMD3<Double>
     /// Periodic terms in mean longitude: period in days, sine and cosine amplitudes.
     let wobbles: [(period: Double, sin: Double, cos: Double)]
+
+    /// The major moons, also dotted beside their planet outside its own view. The other fitted moons are
+    /// too many and too small to read there.
+    static let dotted: Set<Int> = [301, 401, 402, 501, 502, 503, 504, 601, 602, 603, 604, 605, 606, 608,
+                                   701, 702, 703, 704, 705, 801]
 
     static func days(_ jd: Double) -> Double { jd - 2460676.5 }
 

@@ -2,8 +2,9 @@
 import json, time, urllib.parse, urllib.request
 
 CENTERS = {'Earth': 399, 'Mars': 499, 'Jupiter': 599, 'Saturn': 699, 'Uranus': 799, 'Neptune': 899}
-# The moons whose positions are fitted and tested: the large, regular ones.
-MAJOR = [301, 401, 402, 501, 502, 503, 504, 601, 602, 603, 604, 605, 606, 608, 701, 702, 703, 704, 705, 801]
+# The moons whose positions are fitted and tested: every one with a listed radius around a drawn planet.
+MAJOR = [301, 401, 402, 501, 502, 503, 504, 601, 602, 603, 604, 605, 606, 608, 701, 702, 703, 704, 705, 801,
+         505, 506, 514, 515, 516, 607, 609, 610, 611, 612, 615, 616, 617, 618, 802, 803, 804, 805, 806, 807, 808]
 
 
 def vectors(code, parent, **times):
