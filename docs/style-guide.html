@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Other Suns | Style Guide</title>
+<style>
+:root{color-scheme:dark;--void:#0E0A1F;--surface:#181230;--ink:#F4F0FF;--dim:#A79DCC;--pink:#FF2E93;--line:#4A3A8C;--button:#8B5CF626;--sans:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--void);color:var(--ink);font:1rem/1.55 var(--sans)}
+.wrap{width:min(68rem,calc(100% - 2rem));margin-inline:auto}
+header{padding-block:1rem;border-bottom:1px solid var(--line);font-weight:700;font-size:1.25rem}
+h1,h2,h3,h4,p{margin:0}
+h1{font-size:clamp(2.6rem,7vw,4.6rem);line-height:1.05;letter-spacing:-.03em}
+h2{font-size:clamp(1.8rem,4.5vw,2.5rem);line-height:1.15}
+.hero{padding-block:clamp(2rem,6vw,4rem) 2rem}
+.hero p,.intro{max-width:60ch;color:var(--dim);margin-top:.75rem}
+nav{display:flex;flex-wrap:wrap;column-gap:1.35rem;margin-top:1rem}
+nav a{display:inline-flex;align-items:center;min-height:2.75rem}
+a{color:var(--pink);text-underline-offset:.17em}
+:focus-visible{outline:2px solid var(--pink);outline-offset:4px}
+section{border-top:1px solid var(--line);padding-block:1.85rem 2.9rem}
+.grid,.screen-grid{display:grid;gap:1rem;margin-top:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))}
+.screen-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,14rem),1fr))}
+.screen-group{margin-top:1.6rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1.1rem;min-width:0}
+.panel p,.panel ul{margin-top:.5rem}
+.screen-card{display:grid;grid-template-rows:1fr auto;gap:.8rem;margin:0}
+.screen-card:target{outline:2px solid var(--pink)}
+.screen-image img{display:block;width:100%;max-width:19rem;height:auto;margin-inline:auto;border-radius:1.4rem;border:1px solid var(--line)}
+.note{color:var(--dim);font-size:.9rem}
+code,pre{font-family:ui-monospace,Menlo,monospace;font-size:.86em}
+code{overflow-wrap:anywhere}
+pre{background:var(--void);border-radius:.6rem;padding:.85rem;overflow:auto;margin:.75rem 0 0}
+table{width:100%;border-collapse:collapse;margin-top:1.5rem}
+caption{text-align:left;color:var(--dim);font-size:.875rem;padding-bottom:.4rem}
+th,td{text-align:left;padding:.6rem .4rem;border-bottom:1px solid var(--line);vertical-align:middle}
+thead{color:var(--dim);font-size:.84rem}
+.sample{display:inline-flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.swatch{width:1.25rem;height:1.25rem;border-radius:.3rem;border:1px solid var(--dim);background:var(--swatch)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-top:.75rem}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 14px;border-radius:99px;font-size:.94rem;font-weight:600;background:var(--button)}
+.filled{background:var(--pink);color:var(--void)}
+.over{background:#181230D9}
+.outline{border:1.5px solid var(--pink);color:var(--pink)}
+.switch{display:inline-flex;border:1.5px solid var(--pink);border-radius:99px}
+.switch .pill{background:none;color:var(--pink)}
+.switch .filled{background:var(--pink);color:var(--void)}
+footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--dim)}
+@media (max-width:30rem){table{font-size:.8rem}}
+</style>
+</head>
+<body>
+<header class="wrap">Other Suns</header>
+<main class="wrap">
+<div class="hero">
+<h1>App style guide</h1>
+<p>Use this reference when designing the native iOS app. It is dark only: the app sets <code>.preferredColorScheme(.dark)</code>.</p>
+<nav aria-label="On this page"><a href="#screen-flow">Screen flow</a><a href="#palette">Palette</a><a href="#components">Components</a><a href="#app-icon">App icon</a><a href="#type-layout">Type and layout</a><a href="#swiftui">SwiftUI</a></nav>
+</div>
+
+<section id="screen-flow">
+<h2>Screen names and flow</h2>
+<p class="intro">Use these names in tickets and handoffs. Screenshots are from an iPhone 18 Pro simulator; under each is the launch argument that opens it (always add <code>-forget</code>). Select an image to enlarge it.</p>
+<p class="intro">Flow: <strong>System</strong> ⇄ <em>Galaxy</em> ⇄ <strong>Locked Star</strong>; <em>Roam</em> leaves it for <strong>Free Roam</strong>; tapping a star flies back to a locked view. A system without planets has no time bar, only the view switch.</p>
+<h3 class="screen-group">Explore</h3>
+<div class="screen-grid">
+<figure class="panel screen-card" id="screen-solar-system">
+<figcaption><h4><a href="#screen-solar-system">Solar System (opening view)</a></h4><p class="note">A plain launch: the Sun’s system, planets in motion.</p><p class="note"><code>no other arguments</code></p></figcaption>
+<a class="screen-image" href="screens/solar-system.png"><img src="screens/solar-system.png" alt="The Sun’s system with a place switch, menu rail, time bar and facts drawer." width="603" height="1311" loading="lazy"></a>
+</figure>
+<figure class="panel screen-card" id="screen-free-roam">
+<figcaption><h4><a href="#screen-free-roam">Free Roam · Navigate</a></h4><p class="note">Center cross, star tag and the speed lever.</p><p class="note"><code>-pose 0,0,-20,0,0</code></p></figcaption>
+<a class="screen-image" href="screens/free-roam.png"><img src="screens/free-roam.png" alt="A star field with a cross on the Sun, its tag, and the Navigate panel." width="603" height="1311" loading="lazy"></a>
+</figure>
+<figure class="panel screen-card" id="screen-locked-star">
+<figcaption><h4><a href="#screen-locked-star">Locked Star</a></h4><p class="note">Circling one star: Roam switch, Tap to open, zoom bar.</p><p class="note"><code>-focus TRAPPIST-1</code></p></figcaption>
+<a class="screen-image" href="screens/locked-star.png"><img src="screens/locked-star.png" alt="TRAPPIST-1 circled, with a Tap to open button, ruler and zoom slider." width="603" height="1311" loading="lazy"></a>
+</figure>
+<figure class="panel screen-card" id="screen-system">
+<figcaption><h4><a href="#screen-system">System</a></h4><p class="note">Orbits, habitable zone, time bar and star facts.</p><p class="note"><code>-star TRAPPIST-1</code></p></figcaption>
+<a class="screen-image" href="screens/system.png"><img src="screens/system.png" alt="Seven orbits around TRAPPIST-1 with a green habitable zone." width="603" height="1311" loading="lazy"></a>
+</figure>
+<figure class="panel screen-card" id="screen-planet">
+<figcaption><h4><a href="#screen-planet">System · Planet Picked</a></h4><p class="note">The picked orbit turns pink and the drawer shows the planet.</p><p class="note"><code>-star TRAPPIST-1 -planet "TRAPPIST-1 e"</code></p></figcaption>
+<a class="screen-image" href="screens/planet.png"><img src="screens/planet.png" alt="TRAPPIST-1 e’s orbit highlighted pink, with its facts." width="603" height="1311" loading="lazy"></a>
+</figure>
+</div>
+<h3 class="screen-group">Sheets</h3>
+<div class="screen-grid">
+<figure class="panel screen-card" id="screen-search">
+<figcaption><h4><a href="#screen-search">Search</a></h4><p class="note">Suggestions under “Worth a visit” until you type.</p><p class="note"><code>-sheet search</code></p></figcaption>
+<a class="screen-image" href="screens/search.png"><img src="screens/search.png" alt="The search sheet with suggested stars and the keyboard." width="603" height="1311" loading="lazy"></a>
+</figure>
+<figure class="panel screen-card" id="screen-saved">
+<figcaption><h4><a href="#screen-saved">Saved Locations · Empty</a></h4><p class="note">The empty state says how to fill the list.</p><p class="note"><code>-sheet saved</code></p></figcaption>
+<a class="screen-image" href="screens/saved.png"><img src="screens/saved.png" alt="An empty Saved locations sheet." width="603" height="1311" loading="lazy"></a>
+</figure>
+<figure class="panel screen-card" id="screen-recents">
+<figcaption><h4><a href="#screen-recents">Recent Locations</a></h4><p class="note">Heart, name, two short facts, Warp and Fly.</p><p class="note"><code>-focus TRAPPIST-1, then tap the clock</code></p></figcaption>
+<a class="screen-image" href="screens/recents.png"><img src="screens/recents.png" alt="Recent locations listing TRAPPIST-1 with Warp and Fly buttons." width="603" height="1311" loading="lazy"></a>
+</figure>
+<figure class="panel screen-card" id="screen-preferences">
+<figcaption><h4><a href="#screen-preferences">Preferences</a></h4><p class="note">Inline choices and pink switches.</p><p class="note"><code>-sheet preferences</code></p></figcaption>
+<a class="screen-image" href="screens/preferences.png"><img src="screens/preferences.png" alt="The Preferences sheet." width="603" height="1311" loading="lazy"></a>
+</figure>
+<figure class="panel screen-card" id="screen-about">
+<figcaption><h4><a href="#screen-about">About</a></h4><p class="note">Sources and what is real. Links are pink.</p><p class="note"><code>-sheet about</code></p></figcaption>
+<a class="screen-image" href="screens/about.png"><img src="screens/about.png" alt="The About Other Suns sheet." width="603" height="1311" loading="lazy"></a>
+</figure>
+</div>
+</section>
+
+<section id="palette">
+<h2>Color palette</h2>
+<p class="intro">Colors are fixed sRGB values in code. Pink means “you are here”, “on”, or “go”. Never rely on color alone: selected states also carry the VoiceOver selected trait.</p>
+<table><caption>Theme.swift — “Midnight Neon”</caption><thead><tr><th scope="col">Name</th><th scope="col">Hex</th><th scope="col">Use</th></tr></thead><tbody>
+<tr><th scope="row"><code>Theme.void</code></th><td><span class="sample"><span class="swatch" style="--swatch:#0E0A1F"></span>#0E0A1F</span></td><td>Sky background; text on pink. Asset: Void.</td></tr>
+<tr><th scope="row"><code>Theme.surface</code></th><td><span class="sample"><span class="swatch" style="--swatch:#181230"></span>#181230</span></td><td>Sheets; at 85% for bars and buttons over the sky.</td></tr>
+<tr><th scope="row"><code>Theme.ink</code></th><td><span class="sample"><span class="swatch" style="--swatch:#F4F0FF"></span>#F4F0FF</span></td><td>Primary text and icons.</td></tr>
+<tr><th scope="row"><code>Theme.dim</code></th><td><span class="sample"><span class="swatch" style="--swatch:#A79DCC"></span>#A79DCC</span></td><td>Secondary text, unselected glyphs.</td></tr>
+<tr><th scope="row"><code>Theme.pink</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FF2E93"></span>#FF2E93</span></td><td>Accent: here, selected, primary action, links. Asset: AccentColor.</td></tr>
+<tr><th scope="row"><code>Theme.turquoise</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D0"></span>#19E3D0</span></td><td>“Has planets” in the tint legend.</td></tr>
+<tr><th scope="row"><code>Theme.purple</code></th><td><span class="sample"><span class="swatch" style="--swatch:#8B5CF6"></span>#8B5CF6</span></td><td>“None known” in the tint legend.</td></tr>
+<tr><th scope="row"><code>Theme.orbit</code></th><td><span class="sample"><span class="swatch" style="--swatch:#4A3A8C"></span>#4A3A8C</span></td><td>Orbit lines.</td></tr>
+<tr><th scope="row"><code>Theme.zone</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D022"></span>#19E3D0 · 13%</span></td><td>Habitable zone band.</td></tr>
+<tr><th scope="row"><code>Theme.button</code></th><td><span class="sample"><span class="swatch" style="--swatch:#8B5CF626"></span>#8B5CF6 · 15%</span></td><td>Quiet buttons over the sky and in lists.</td></tr>
+</tbody></table>
+<table><caption>Star dots by temperature — starColor in Catalog.swift</caption><thead><tr><th scope="col">Name</th><th scope="col">Hex</th><th scope="col">Use</th></tr></thead><tbody>
+<tr><th scope="row"><code>< 5000 K</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FF2E93"></span>#FF2E93</span></td><td>Cool stars</td></tr>
+<tr><th scope="row"><code>< 5600 K</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FF93C6"></span>#FF93C6</span></td><td>Also used when unknown (5500 K)</td></tr>
+<tr><th scope="row"><code>< 6200 K</code></th><td><span class="sample"><span class="swatch" style="--swatch:#C4B5FD"></span>#C4B5FD</span></td><td>Sun-like</td></tr>
+<tr><th scope="row"><code>< 8000 K</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D0"></span>#19E3D0</span></td><td>Hot</td></tr>
+<tr><th scope="row"><code>≥ 8000 K</code></th><td><span class="sample"><span class="swatch" style="--swatch:#8B5CF6"></span>#8B5CF6</span></td><td>Hotter</td></tr>
+</tbody></table>
+<table><caption>Planet dots by temperature — planetColor in Catalog.swift</caption><thead><tr><th scope="col">Name</th><th scope="col">Hex</th><th scope="col">Use</th></tr></thead><tbody>
+<tr><th scope="row"><code>> 400 K</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FF2E93"></span>#FF2E93</span></td><td>Hot</td></tr>
+<tr><th scope="row"><code>220–400 K or unknown</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D0"></span>#19E3D0</span></td><td>Temperate</td></tr>
+<tr><th scope="row"><code>< 220 K</code></th><td><span class="sample"><span class="swatch" style="--swatch:#8B5CF6"></span>#8B5CF6</span></td><td>Cold</td></tr>
+</tbody></table>
+<table><caption>Planet and moon name labels — planetLabelPalette in Labels.swift</caption><thead><tr><th scope="col">Name</th><th scope="col">Hex</th><th scope="col">Use</th></tr></thead><tbody>
+<tr><th scope="row"><code>pink</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FF2E93"></span>#FF2E93</span></td><td>Label rotation</td></tr>
+<tr><th scope="row"><code>turquoise</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D0"></span>#19E3D0</span></td><td>Label rotation</td></tr>
+<tr><th scope="row"><code>light purple</code></th><td><span class="sample"><span class="swatch" style="--swatch:#A78BFA"></span>#A78BFA</span></td><td>Lighter than Theme.purple, for contrast</td></tr>
+<tr><th scope="row"><code>ink</code></th><td><span class="sample"><span class="swatch" style="--swatch:#F4F0FF"></span>#F4F0FF</span></td><td>Label rotation</td></tr>
+<tr><th scope="row"><code>dim</code></th><td><span class="sample"><span class="swatch" style="--swatch:#A79DCC"></span>#A79DCC</span></td><td>Label rotation</td></tr>
+</tbody></table>
+<p class="note">With “Color by planets” on, stars with planets are turquoise and the rest purple.</p>
+</section>
+
+<section id="components">
+<h2>Components and states</h2>
+<div class="grid">
+<div class="panel"><h3>Primary and quiet actions</h3><div class="row"><span class="pill filled">Warp</span><span class="pill">Fly</span><span class="pill">Today</span></div><p class="note">Filled pink with void text is the way on (Warp, Stop here, Resume). Quiet tint with ink text is the other choice (Fly, Cancel).</p></div>
+<div class="panel"><h3>Place switch</h3><div class="row"><span class="switch"><span class="pill">‹ Galaxy</span><span class="pill filled">Sun</span></span></div><p class="note">Filled is where you are and does nothing. Plain is one step back. Long names truncate in the middle.</p></div>
+<div class="panel"><h3>Toggle button</h3><div class="row"><span class="pill filled">True scale</span><span class="pill">True scale</span></div><p class="note">On, then off.</p></div>
+<div class="panel"><h3>Tap to open</h3><div class="row"><span class="pill over outline">Tap to open ›</span></div><p class="note">The one outlined pill: an action drawn on the sky under the circled star.</p></div>
+<div class="panel"><h3>Over the sky</h3><div class="row"><span class="pill over" aria-label="Search">⌕</span><span class="pill over" aria-label="About">i</span><span class="pill over">Sun · 8 planets</span></div><p class="note"><code>Theme.surface</code> at 85%: circles for Search and About, a capsule rail (44 wide, 52 per item) for the menu, capsules for tags, radius 18 panels for bars.</p></div>
+<div class="panel"><h3>Save heart</h3><div class="row"><span class="pill over" style="color:var(--dim)" aria-label="Not saved">♡</span><span class="pill over" style="color:var(--pink)" aria-label="Saved">♥</span></div><p class="note">Dim outline, then pink fill, with a light haptic. Sits immediately left of the name.</p></div>
+<div class="panel"><h3>Sliders</h3><p class="note">Pink tint. Zoom (− / +), time speed (turtle / hare), and the Navigate lever with a center zero and notch labels. All logarithmic.</p></div>
+<div class="panel"><h3>Sheets and drawer</h3><p class="note">Background <code>Theme.surface</code>, clear list rows, plain list style, inline title with Done. The facts drawer has closed (30), short (150, or 110 landscape), medium and large heights; bars ride above it at its width.</p></div>
+<div class="panel"><h3>Sky marks</h3><p class="note">Picked orbit pink, others <code>Theme.orbit</code>; a dashed orbit means the planet’s position is a guess. The Sun has a pink ring and “Sun (you)”. Labels on busy sky get a void 85% backing.</p></div>
+</div>
+</section>
+
+<section id="app-icon">
+<h2>App icon</h2>
+<p class="intro">From <code>OtherSuns/Assets.xcassets/AppIcon.appiconset</code>.</p>
+<div class="row"><img src="../OtherSuns/Assets.xcassets/AppIcon.appiconset/AppIcon.png" alt="The Other Suns app icon" width="180" height="180" style="border-radius:40px"></div>
+</section>
+
+<section id="type-layout">
+<h2>Type and layout</h2>
+<p class="intro">System font and semantic text styles only, so Dynamic Type works.</p>
+<div class="grid">
+<div class="panel"><h3>Text styles</h3><ul><li><code>.title2.bold()</code> facts title</li><li><code>.headline</code> section headings (pink), lever readout, ruler length</li><li><code>.body</code> facts</li><li><code>.subheadline.weight(.semibold)</code> buttons</li><li><code>.footnote</code> secondary rows (dim)</li><li><code>.caption.weight(.medium)</code> sky labels and tags</li><li><code>.monospacedDigit()</code> for counting numbers</li></ul></div>
+<div class="panel"><h3>Layout</h3><ul><li>44-point minimum targets, even when the glyph is small (the four slider arrows are 36 wide).</li><li>16 from screen edges, 20 inside sheets, 8 between stacked bars.</li><li>Controls over the sky stop growing at <code>xxxLarge</code>; sheets and sky labels keep growing.</li><li>At accessibility sizes, side-by-side rows stack.</li><li>Landscape phone: the menu rail becomes a row.</li></ul></div>
+<div class="panel"><h3>Voice</h3><p class="note">Plain sentences and everyday measures: “41 light years away. Its light left in 1985.” Sentence case for labels. Say what is real and what is a guess.</p></div>
+</div>
+</section>
+
+<section id="swiftui">
+<h2>SwiftUI reference</h2>
+<div class="grid">
+<div class="panel"><h3>Pill button</h3><pre>Button(action: action) {
+    Text("Today")
+        .font(.subheadline.weight(.semibold))
+        .pill(Theme.button) // 14 padding, 44 tall, capsule
+}
+.foregroundStyle(Theme.ink)</pre></div>
+<div class="panel"><h3>Bar over the sky</h3><pre>content
+    .padding(14)
+    .background(Theme.surface.opacity(0.85),
+                in: RoundedRectangle(cornerRadius: 18))</pre></div>
+<div class="panel"><h3>Where to start</h3><ul><li><code>Theme.swift</code> colors</li><li><code>SkyView.swift</code> controls, <code>pill</code>, <code>PlaceSwitch</code></li><li><code>Sheets.swift</code>, <code>Preferences.swift</code> sheets</li><li><code>Heart.swift</code> save heart</li><li><code>Renderer.swift</code> sky drawing</li></ul></div>
+</div>
+</section>
+</main>
+<footer class="wrap">Refresh with <code>/refresh-style-guide</code> after UI changes.</footer>
+</body>
+</html>

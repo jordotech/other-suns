@@ -1,5 +1,7 @@
 # Other Suns
 
+For iOS UI changes, open the [app style guide](docs/style-guide.html) in a browser and reuse `Theme` colors and existing SwiftUI patterns.
+
 ## Delegating to Muse
 
 Muse is the coding agent that takes tickets for this repo. Hand off a ticket only when asked to.
