@@ -163,7 +163,7 @@ struct CockpitHUD: View {
         for tick in ticks where abs(tick.offset) <= 107 {
             path.move(to: CGPoint(x: x, y: center - tick.offset))
             path.addLine(to: CGPoint(x: x + out * (tick.label == nil ? 5 : 9), y: center - tick.offset))
-            if let text = tick.label {
+            if let text = tick.label, abs(tick.offset) > 20 { // the boxed value covers the middle
                 ctx.draw(label(text), at: CGPoint(x: x - out * 5, y: center - tick.offset), anchor: out < 0 ? .leading : .trailing)
             }
         }
@@ -203,6 +203,6 @@ struct CockpitHUD: View {
     }
 
     private func boxText(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(value < 10 ? 1 : 0)).locale(Locale(identifier: "en_US")))
+        value.formatted(.number.precision(.fractionLength(value < 100 ? 1 : 0)).locale(Locale(identifier: "en_US")))
     }
 }
