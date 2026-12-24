@@ -189,7 +189,8 @@ public func placeLabels(_ requests: [LabelRequest], selected: Int? = nil,
             rect.x >= bounds.x + clearance && rect.y >= bounds.y + clearance
                 && rect.maxX <= bounds.maxX - clearance && rect.maxY <= bounds.maxY - clearance
                 && !taken.contains { rect.expanded(by: 2 + clearance).overlaps($0) }
-                && !dots.contains { rect.distance(to: $0.center) < $0.radius + 1 + clearance }
+                // Not for its own dot, which is only `gap` away: the label could never come back.
+                && !dots.contains { rect.distance(to: $0.center) < $0.radius + 1 + ($0 == request.dot ? 0 : clearance) }
         }
         var sides = request.preferred.order
         if case .side(let last) = history {

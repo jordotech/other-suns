@@ -13,6 +13,8 @@ struct PreferencesSheet: View {
     @AppStorage("realism") private var realism = false
     /// The cross at the middle of free roam, for pointing at a star to name it and travel to it. SkyView reads it.
     @AppStorage("cross") private var cross = true
+    /// Distances as they are, rather than squeezed so more fits on screen. SkyView reads it.
+    @AppStorage("trueScale") private var trueScale = true
 
     var body: some View {
         NavigationStack {
@@ -39,6 +41,16 @@ struct PreferencesSheet: View {
                         .tint(Theme.pink)
                         .listRowBackground(Color.clear)
                     Text("Real star brightness and size: most stars are very dim from home, and brighten as you fly close. Off keeps the classic dots.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.dim)
+                        .listRowBackground(Color.clear)
+                }
+                .foregroundStyle(Theme.ink)
+                Section {
+                    Toggle("True scale", isOn: $trueScale)
+                        .tint(Theme.pink)
+                        .listRowBackground(Color.clear)
+                    Text("Distances as they really are. Off squeezes them, so far and near fit on one screen.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.dim)
                         .listRowBackground(Color.clear)

@@ -1,11 +1,22 @@
 import Foundation
 
+/// What sizes, years and distances are compared with. Earth until people can choose their own (#67).
+public struct HomeWorld: Sendable {
+    public let name, star: String
+    /// Days, Earth radii and AU.
+    public let year, radius, axis: Double
+    public init(name: String, star: String, year: Double, radius: Double, axis: Double) {
+        self.name = name; self.star = star; self.year = year; self.radius = radius; self.axis = axis
+    }
+    public static let earth = HomeWorld(name: "Earth", star: "Sun", year: 365.25, radius: 1, axis: 1)
+}
+
 /// A few plain sentences about a star or a planet, for people who want to feel the distances rather than study them.
 public enum Facts {
     public static func of(_ s: Star, year: Int) -> [String] {
         var lines: [String] = []
         if s.distance == 0 {
-            lines.append("Home. Its light reaches Earth in about eight minutes.")
+            lines.append("This is home. Sunlight takes about eight minutes to reach Earth.")
         } else if let d = s.distance {
             let ly = d * 3.26156
             lines.append("\(away(s)). \(lightLeft(lightYears: ly, year: year))")
@@ -56,25 +67,33 @@ public enum Facts {
     private static func directionGuessed(_ p: Planet) -> Bool { (p.ecc ?? 0) > 0 && p.argPeri == nil }
     private static func sizeEstimated(_ p: Planet) -> Bool { p.axis == nil && p.period != nil }
 
-    public static func of(_ p: Planet, around s: Star) -> [String] {
+    public static func of(_ p: Planet, around s: Star, home: HomeWorld = .earth) -> [String] {
         var lines: [String] = []
         let orbit = Orbit(p, starMass: s.mass)
+        let isHome = p.name == home.name && s.name == home.star
+        let its = s.name == "Sun" ? "the Sun" : "its star"
         if let o = orbit {
-            lines.append("A year there lasts \(p.period == nil ? "about " : "")\(duration(days: o.period)).")
-            let a = o.axis
-            lines.append(a < 0.8 ? "\(rough(1 / a)) times closer to its star than Earth is to the Sun."
-                : a <= 1.25 ? "About as far from its star as Earth is from the Sun."
-                : "\(rough(a)) times as far from its star as Earth is from the Sun.")
+            lines.append("A year there lasts \(p.period == nil ? "about " : "")\(duration(days: o.period, home: home)).")
+            let a = o.axis / home.axis
+            if !isHome {
+                lines.append(a < 0.8 ? "It circles \(rough(1 / a)) times closer to \(its) than \(home.name) does\(s.name == home.star ? "" : " to the \(home.star)")."
+                    : a <= 1.25 ? "It circles about as far from \(its) as \(home.name) does\(s.name == home.star ? "" : " from the \(home.star)")."
+                    : "It circles \(rough(a)) times as far from \(its) as \(home.name) does\(s.name == home.star ? "" : " from the \(home.star)").")
+            }
         }
-        if let r = p.radius {
-            lines.append(r < 0.8 ? "\(Int((r * 100).rounded()))% as wide as Earth." : r <= 1.25 ? "About the size of Earth."
-                : "\(rough(r)) times as wide as Earth.")
+        if let radius = p.radius, !isHome {
+            let r = radius / home.radius
+            lines.append(r < 0.8 ? "It's \(Int((r * 100).rounded()))% as wide as \(home.name)."
+                : r <= 1.25 ? "It's about the same size as \(home.name)."
+                : "It's \(rough(r)) times as wide as \(home.name).")
         }
+        if isHome { lines.append("This is home.") }
         if let k = p.temp {
             let celsius = Int(((k - 273.15) / 10).rounded()) * 10
-            lines.append("Warmed by its star to roughly \(celsius.formatted(english).replacingOccurrences(of: "-", with: "−")) °C.")
+            let warmer = s.name == "Sun" ? "The Sun" : "Its star"
+            lines.append("\(warmer) warms it to roughly \(celsius.formatted(english).replacingOccurrences(of: "-", with: "−")) °C.")
         }
-        if let o = orbit, s.zone?.contains(o.axis) == true { lines.append("It orbits where water could be liquid.") }
+        if let o = orbit, s.zone?.contains(o.axis) == true { lines.append("Water could stay liquid at that distance.") }
         if let method = p.method {
             lines.append("Found\(p.year.map { " in \($0)," } ?? "") \(found[method] ?? "by " + method.lowercased()).")
         }
@@ -107,11 +126,12 @@ public enum Facts {
         x.formatted(.number.precision(.significantDigits(1...2)).locale(Locale(identifier: "en_US")))
     }
 
-    private static func duration(days: Double) -> String {
+    /// Hours and days as they are; years are the home world's.
+    private static func duration(days: Double, home: HomeWorld) -> String {
         if days < 2 { return "\(Int((days * 24).rounded())) hours" }
         if days < 1000 { return days < 10 ? "\(rough(days)) days" : "\(Int(days.rounded())) days" }
-        let years = days / 365.25
-        return years < 10 ? "\(rough(years)) years" : "\(Int(years.rounded())) years"
+        let years = days / home.year
+        return "\(years < 10 ? rough(years) : String(Int(years.rounded()))) \(home.name) years"
     }
 
     /// The constellations the catalog's non-stars sit in, by IAU code (docs/non-stellar-objects.md).

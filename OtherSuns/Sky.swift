@@ -56,6 +56,9 @@ final class Sky {
     /// The sky options from Preferences, kept on the device by SkyView and read into every snapshot.
     var show = StarsToShow.all
     var tint = false
+    var background = true
+    /// The True scale preference, which the locked view opens at.
+    private(set) var trueScale = true
     private(set) var favorites: Favorites
     /// Where the viewer has been, newest first.
     private(set) var recents: Favorites
@@ -114,6 +117,7 @@ final class Sky {
                             show: show, tint: tint, destination: trip.destination?.saved.star,
                             selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView, roll: roll)
         snap.pan = pan
+        snap.background = background
         return snap
     }
 
@@ -167,6 +171,24 @@ final class Sky {
     func look(around: Bool, at t: TimeInterval) {
         settle(t)
         if around { looking = true } else { orbit() }
+    }
+
+    /// Back to what warping to this object shows: square on, at its own distance, orbiting.
+    func resetView(at t: TimeInterval) {
+        settle(t)
+        orbit()
+        switch place {
+        case .roam: return
+        case .locked(let id, var camera):
+            guard flight == nil else { return }
+            camera.roll = 0
+            camera.dist = clamped(arrival(at: id, camera.scale) ?? camera.dist, camera.scale)
+            place = .locked(id, camera)
+        case .system:
+            (tilt, spin, roll) = (0, 0, 0)
+            if planetView == nil { zoom = 1 } else { planetZoom = 1 }
+        }
+        idleSince = t
     }
 
     /// Two fingers turned by `radians`, clockwise positive: the picture turns with them (#61).
@@ -240,6 +262,12 @@ final class Sky {
         place = .locked(id, camera)
     }
 
+    func prefer(trueScale on: Bool, at t: TimeInterval) {
+        guard on != trueScale else { return } // unchanged at launch, so `-scale` stands
+        trueScale = on
+        setScale(on ? .real : .compressed, at: t)
+    }
+
     /// The camera stays on the star it circles. Close to that star, it lands where the new scale fits the star's orbits,
     /// since the two scales' distances differ by powers of ten there. Elsewhere the zoom stays put, so what changes on
     /// screen is the scale itself. Inside a system it sets the scale the system and the way back use.
@@ -284,8 +312,8 @@ final class Sky {
     /// Fly to a star in the galaxy and lock the view on it. From free roam the flight starts as a camera circling the
     /// point ahead of the eye, as far off as the star, so nothing jumps.
     func fly(to id: Star.ID, at t: TimeInterval) {
-        // A galaxy has a shape only at true scale, so going to one leaves compressed scale.
-        if galaxy.star(id)?.kind == "galaxy" { setScale(.real, at: t) }
+        // A galaxy has a shape only at true scale, so going to one leaves compressed scale; the next star returns to it.
+        setScale(galaxy.star(id)?.kind == "galaxy" || trueScale ? .real : .compressed, at: t)
         settle(t)
         let camera = galaxyCamera(toward: id)
         guard let goal = galaxy.place(of: id, camera.scale) else { return }
@@ -501,7 +529,13 @@ final class Sky {
         switch place {
         case .roam(let pose):
             let at = galaxy.place(of: id, .real) ?? pose.position + pose.forward
-            return Camera(pose, dist: max(Scale.real.zoomRange.lowerBound, ((at - pose.position) * (at - pose.position)).sum().squareRoot()))
+            var camera = Camera(pose, dist: max(Scale.real.zoomRange.lowerBound, ((at - pose.position) * (at - pose.position)).sum().squareRoot()))
+            if !trueScale, galaxy.star(id)?.kind != "galaxy", let squeezed = galaxy.place(of: id, .compressed) {
+                camera.scale = .compressed
+                camera.target = squeezed
+                camera.dist = clamped(arrival(at: id, .compressed) ?? camera.dist, .compressed)
+            }
+            return camera
         case .locked(_, let camera), .system(_, _, let camera): return camera
         }
     }

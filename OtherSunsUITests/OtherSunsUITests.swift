@@ -56,28 +56,36 @@ final class OtherSunsUITests: XCTestCase {
         return XCTWaiter().wait(for: [shown], timeout: 5) == .completed
     }
 
-    func testTrueScaleIsTheDefaultAndOneTapSwitchesToCompressedAndBack() {
+    func testTrueScaleIsTheDefaultAndPreferencesSwitchesToCompressedAndBack() {
         let app = launch("-focus", "Sun", "-dist", "70")
-        let ruler = app.staticTexts["ruler"], trueScale = app.buttons["True scale"]
+        let ruler = app.staticTexts["ruler"]
         XCTAssertTrue(ruler.waitForExistence(timeout: 5))
         XCTAssertTrue(ruler.label.hasPrefix("1 inch ≈"), ruler.label)
-        XCTAssertTrue(trueScale.isSelected)
-        trueScale.tap()
+        flipTrueScale(app)
         XCTAssertTrue(waitFor(ruler, toStartWith: "First inch from the Sun ≈"), ruler.label)
-        XCTAssertFalse(trueScale.isSelected)
-        trueScale.tap()
+        flipTrueScale(app) // leave it on, as it was found; the setting persists on the device
         XCTAssertTrue(waitFor(ruler, toStartWith: "1 inch ≈"), ruler.label)
-        XCTAssertTrue(trueScale.isSelected)
+    }
+
+    private func flipTrueScale(_ app: XCUIApplication) {
+        app.buttons["Preferences"].tap()
+        let toggle = app.switches["True scale"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        let was = toggle.value as? String
+        toggle.switches.firstMatch.tap()
+        XCTAssertTrue(waitFor(toggle, value: was == "1" ? "0" : "1"))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(toggle.waitForNonExistence(timeout: 5))
     }
 
     func testSwitchingScaleBesideAStarKeepsItsOrbitsInView() {
         let app = launch("-focus", "TRAPPIST-1")
-        let ruler = app.staticTexts["ruler"], trueScale = app.buttons["True scale"]
+        let ruler = app.staticTexts["ruler"]
         sleep(UInt32(flight))
         XCTAssertTrue(ruler.label.hasSuffix(" AU"), ruler.label) // its orbits span AU, not light years
-        trueScale.tap()
+        flipTrueScale(app)
         XCTAssertTrue(waitFor(ruler, toStartWith: "First inch from the Sun ≈"), ruler.label)
-        trueScale.tap()
+        flipTrueScale(app)
         XCTAssertTrue(waitFor(ruler, toStartWith: "1 inch ≈"), ruler.label)
         XCTAssertTrue(ruler.label.hasSuffix(" AU"), ruler.label)
         tapCentre(app) // still circling the star, close enough to open it
@@ -102,8 +110,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(back.isHittable)
         XCTAssertGreaterThan(back.frame.width, back.frame.height) // the labeled Galaxy segment, not a round chevron (#30)
         XCTAssertTrue(app.buttons["TRAPPIST-1"].isSelected) // ( Galaxy | TRAPPIST-1 ), filled where you are (#57)
-        XCTAssertTrue(app.buttons["Search"].isHittable) // the switch does not push them off the screen
-        XCTAssertTrue(app.buttons["About"].isHittable)
+        XCTAssertTrue(app.buttons["Search"].isHittable) // the switch does not push the menu off the screen
         back.tap()
         XCTAssertTrue(trappistFacts(app).waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.buttons["viewing"].label, "TRAPPIST-1")
@@ -135,12 +142,11 @@ final class OtherSunsUITests: XCTestCase {
 
     func testAndromedaStaysAtTrueScaleAndItsCardLinksToWikipedia() {
         let app = launch("-focus", "Sun", "-scale", "compressed")
-        XCTAssertTrue(app.buttons["True scale"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["ruler"].waitForExistence(timeout: 5))
         app.buttons["Search"].tap()
         app.searchFields.firstMatch.typeText("androm")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Andromeda'")).firstMatch.tap()
         sleep(UInt32(flight))
-        XCTAssertFalse(app.buttons["True scale"].exists)
         XCTAssertEqual(app.staticTexts["ruler"].label.contains("First inch"), false) // the compressed ruler's words
         XCTAssertTrue(app.links["Wikipedia"].exists || app.buttons["Wikipedia"].exists)
     }
@@ -256,7 +262,7 @@ final class OtherSunsUITests: XCTestCase {
 
     func testTheSystemViewShowsTheTimeBarAndTodayBringsTheDateBack() {
         let app = launch("-star", "TRAPPIST-1")
-        let slider = app.sliders["Speed of time"], rate = app.buttons["rate"], date = app.staticTexts["date"]
+        let slider = app.sliders["Speed of time"], rate = app.staticTexts["rate"], date = app.staticTexts["date"]
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5)) // playing, as a system opens
         XCTAssertTrue(app.buttons["Today"].exists)
         XCTAssertTrue(slider.exists)
@@ -322,7 +328,7 @@ final class OtherSunsUITests: XCTestCase {
     // MARK: Free roam
 
     private func zoomBar(_ app: XCUIApplication) -> [XCUIElement] {
-        [app.sliders["Zoom"], app.buttons["True scale"], app.staticTexts["ruler"]]
+        [app.sliders["Zoom"], app.staticTexts["ruler"]]
     }
 
     /// The `-debug` readout: x, y, z in parsecs from the Sun, then yaw and pitch in degrees.
@@ -660,23 +666,24 @@ final class OtherSunsUITests: XCTestCase {
         shot.name = state
         shot.lifetime = .keepAlways
         add(shot)
-        for name in ["Saved locations", "Home", "Preferences", "Navigate"] {
+        XCTAssertTrue(app.buttons["Search"].isHittable, "Search not hittable: \(state)", file: file, line: line)
+        // Top to bottom, so a short screen's menu only ever needs scrolling one way; then back to the top.
+        let scroll = app.scrollViews["menu"]
+        defer { for _ in 0..<3 where !app.buttons["Search"].isHittable { short ? scroll.swipeRight() : scroll.swipeDown() } }
+        for name in ["Navigate", "Home", "Saved locations", "Preferences"] {
             let button = app.buttons[name]
             XCTAssertTrue(button.waitForExistence(timeout: 5), "\(name) missing: \(state)", file: file, line: line)
+            for _ in 0..<3 where !button.isHittable { short ? scroll.swipeLeft() : scroll.swipeUp(velocity: .slow) }
             XCTAssertTrue(button.isHittable, "\(name) not hittable: \(state)", file: file, line: line)
             XCTAssertTrue(window.contains(button.frame), "\(name) at \(button.frame) outside \(window): \(state)", file: file, line: line)
         }
-        XCTAssertTrue(app.buttons["Search"].isHittable, "Search not hittable: \(state)", file: file, line: line)
         // The panel holds its own content, and keeps clear of the menu rail beside it.
         let panel = app.otherElements["navigate-panel"]
         guard panel.exists else { return }
         for part in [app.staticTexts["trip"], lever(app)] {
             XCTAssertTrue(panel.frame.contains(part.frame), "\(part.frame) outside the panel \(panel.frame): \(state)", file: file, line: line)
         }
-        for name in ["Saved locations", "Home", "Preferences", "Navigate"] {
-            let menu = app.buttons[name].frame
-            XCTAssertFalse(panel.frame.intersects(menu), "panel \(panel.frame) over \(name) \(menu) in the menu rail: \(state)", file: file, line: line)
-        }
+        XCTAssertFalse(panel.frame.intersects(scroll.frame), "panel \(panel.frame) over the menu \(scroll.frame): \(state)", file: file, line: line)
         // Nor does it cover the center cross or the star tag under it.
         XCTAssertFalse(panel.frame.contains(CGPoint(x: window.midX, y: window.midY)), "panel \(panel.frame) over the cross: \(state)", file: file, line: line)
         let tag = app.staticTexts["star-tag"]
@@ -886,6 +893,16 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertEqual(heart(app).value as? String, "saved")
         tapCentre(app) // it ends circling the star at the saved view, close enough to open it
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
+
+    func testTheMenuFoldsAwayAndComesBack() {
+        let app = launch()
+        let hide = app.buttons["Hide menu"], show = app.buttons["Show menu"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 5))
+        hide.tap()
+        XCTAssertTrue(app.buttons["Search"].waitForNonExistence(timeout: 5))
+        show.tap() // leave it as it was found; the choice persists on the device
+        XCTAssertTrue(app.buttons["Search"].waitForExistence(timeout: 5))
     }
 
     // MARK: Preferences

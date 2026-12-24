@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>Other Suns | Style Guide</title>
 <style>
-:root{color-scheme:dark;--void:#0E0A1F;--surface:#181230;--ink:#F4F0FF;--dim:#A79DCC;--pink:#FF2E93;--line:#4A3A8C;--button:#8B5CF626;--sans:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+:root{color-scheme:dark;--void:#0E0A1F;--surface:#181230;--ink:#F4F0FF;--dim:#A79DCC;--pink:#FF2E93;--line:#4A3A8C;--purple:#8B5CF6;--turquoise:#19E3D0;--button:#8B5CF626;--sans:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--void);color:var(--ink);font:1rem/1.55 var(--sans)}
 .wrap{width:min(68rem,calc(100% - 2rem));margin-inline:auto}
@@ -47,6 +47,11 @@ thead{color:var(--dim);font-size:.84rem}
 .switch{display:inline-flex;border:1.5px solid var(--pink);border-radius:99px}
 .switch .pill{background:none;color:var(--pink)}
 .switch .filled{background:var(--pink);color:var(--void)}
+.menu{display:inline-block;padding:1.5px;border-radius:23px;background:linear-gradient(var(--pink),var(--purple),var(--turquoise))}
+.menu>div{width:44px;border-radius:21.5px;overflow:hidden;background:var(--surface);text-align:center}
+.menu span{display:block;line-height:52px}
+.menu .cap{line-height:44px;background:var(--button)}
+.menu .on{background:#8B5CF673}
 footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--dim)}
 @media (max-width:30rem){table{font-size:.8rem}}
 </style>
@@ -121,8 +126,8 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <tr><th scope="row"><code>Theme.ink</code></th><td><span class="sample"><span class="swatch" style="--swatch:#F4F0FF"></span>#F4F0FF</span></td><td>Primary text and icons.</td></tr>
 <tr><th scope="row"><code>Theme.dim</code></th><td><span class="sample"><span class="swatch" style="--swatch:#A79DCC"></span>#A79DCC</span></td><td>Secondary text, unselected glyphs.</td></tr>
 <tr><th scope="row"><code>Theme.pink</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FF2E93"></span>#FF2E93</span></td><td>Accent: here, selected, primary action, links. Asset: AccentColor.</td></tr>
-<tr><th scope="row"><code>Theme.turquoise</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D0"></span>#19E3D0</span></td><td>“Has planets” in the tint legend.</td></tr>
-<tr><th scope="row"><code>Theme.purple</code></th><td><span class="sample"><span class="swatch" style="--swatch:#8B5CF6"></span>#8B5CF6</span></td><td>“None known” in the tint legend.</td></tr>
+<tr><th scope="row"><code>Theme.turquoise</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D0"></span>#19E3D0</span></td><td>“Has planets” in the tint legend; end of the menu border.</td></tr>
+<tr><th scope="row"><code>Theme.purple</code></th><td><span class="sample"><span class="swatch" style="--swatch:#8B5CF6"></span>#8B5CF6</span></td><td>“None known” in the tint legend; middle of the menu border; at 45%, the menu’s selected item.</td></tr>
 <tr><th scope="row"><code>Theme.orbit</code></th><td><span class="sample"><span class="swatch" style="--swatch:#4A3A8C"></span>#4A3A8C</span></td><td>Orbit lines.</td></tr>
 <tr><th scope="row"><code>Theme.zone</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D022"></span>#19E3D0 · 13%</span></td><td>Habitable zone band.</td></tr>
 <tr><th scope="row"><code>Theme.button</code></th><td><span class="sample"><span class="swatch" style="--swatch:#8B5CF626"></span>#8B5CF6 · 15%</span></td><td>Quiet buttons over the sky and in lists.</td></tr>
@@ -153,13 +158,15 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <h2>Components and states</h2>
 <div class="grid">
 <div class="panel"><h3>Primary and quiet actions</h3><div class="row"><span class="pill filled">Warp</span><span class="pill">Fly</span><span class="pill">Today</span></div><p class="note">Filled pink with void text is the way on (Warp, Stop here, Resume). Quiet tint with ink text is the other choice (Fly, Cancel).</p></div>
-<div class="panel"><h3>Place switch</h3><div class="row"><span class="switch"><span class="pill">‹ Galaxy</span><span class="pill filled">Sun</span></span></div><p class="note">Filled is where you are and does nothing. Plain is one step back. Long names truncate in the middle.</p></div>
-<div class="panel"><h3>Toggle button</h3><div class="row"><span class="pill filled">True scale</span><span class="pill">True scale</span></div><p class="note">On, then off.</p></div>
+<div class="panel"><h3>Place switch</h3><div class="row"><span class="switch"><span class="pill">‹ Galaxy</span><span class="pill filled">Sun</span></span></div><div class="row"><span class="switch"><span class="pill">‹ Galaxy</span><span class="pill">Sun</span><span class="pill filled">Jupiter</span></span></div><p class="note">The full path. Filled is where you are and does nothing. Plain goes back. Long names truncate with an ellipsis at the end.</p></div>
+<div class="panel"><h3>View tools</h3><div class="row" style="color:var(--pink)"><span class="pill" style="background:none" aria-label="Reset view">⌖</span><span class="pill" style="background:none" aria-label="Background stars">✦</span></div><p class="note">Pink icons at the top right of the time bar or zoom bar: Reset view, then Background stars (<code>sparkles</code> on, <code>circle.slash</code> off).</p></div>
 <div class="panel"><h3>Tap to open</h3><div class="row"><span class="pill over outline">Tap to open ›</span></div><p class="note">The one outlined pill: an action drawn on the sky under the circled star.</p></div>
-<div class="panel"><h3>Over the sky</h3><div class="row"><span class="pill over" aria-label="Search">⌕</span><span class="pill over" aria-label="About">i</span><span class="pill over">Sun · 8 planets</span></div><p class="note"><code>Theme.surface</code> at 85%: circles for Search and About, a capsule rail (44 wide, 52 per item) for the menu, capsules for tags, radius 18 panels for bars.</p></div>
+<div class="panel"><h3>Menu rail</h3><div class="row"><span class="menu" aria-label="Menu in free roam"><div><span class="cap">⌃</span><span>⌕</span><span class="on">🚀︎</span><span>⌂</span><span>♡</span><span class="cap">⌄</span></div></span></div><p class="note">44 wide, ink icons, a 1.5 pink → purple → turquoise border. Search, Navigate (free roam only), Home, Saved, Recent, Preferences, About. The open panel’s item has a purple 45% fill. The top arrow folds the menu. Only whole 52-point rows show; when some are hidden a bottom arrow steps down one, and at the end returns to the top.</p></div>
+<div class="panel"><h3>Zoom control</h3><div class="row"><span class="pill over" aria-label="Zoom in">+</span><span class="pill over" aria-label="Zoom out">−</span></div><p class="note">A capsule under the menu in every view: + and − with a spring-loaded thumb between. The scroll wheel zooms too.</p></div>
+<div class="panel"><h3>Over the sky</h3><div class="row"><span class="pill over">Sun · 8 planets</span></div><p class="note"><code>Theme.surface</code> at 85%: capsules for tags and controls, radius 18 panels for bars. When a raised drawer leaves no room for the menu, a round Search button stands in.</p></div>
 <div class="panel"><h3>Save heart</h3><div class="row"><span class="pill over" style="color:var(--dim)" aria-label="Not saved">♡</span><span class="pill over" style="color:var(--pink)" aria-label="Saved">♥</span></div><p class="note">Dim outline, then pink fill, with a light haptic. Sits immediately left of the name.</p></div>
-<div class="panel"><h3>Sliders</h3><p class="note">Pink tint. Zoom (− / +), time speed (turtle / hare), and the Navigate lever with a center zero and notch labels. All logarithmic.</p></div>
-<div class="panel"><h3>Sheets and drawer</h3><p class="note">Background <code>Theme.surface</code>, clear list rows, plain list style, inline title with Done. The facts drawer has closed (30), short (150, or 110 landscape), medium and large heights; bars ride above it at its width.</p></div>
+<div class="panel"><h3>Sliders</h3><p class="note">Pink tint. Zoom bar (− / +), time speed (turtle / hare) with the rate in pink above the date, and the Navigate lever with a center zero and notch labels. All logarithmic.</p></div>
+<div class="panel"><h3>Sheets and drawer</h3><p class="note">Background <code>Theme.surface</code>, clear list rows, plain list style, inline title with Done. The facts drawer has closed (30), short (150, or 110 landscape), medium and large heights; bars ride above it at its width. On a wide, regular window (Mac, iPad sideways) there is no drawer: facts and bars stand in a 360-wide column on the left, and the facts fold.</p></div>
 <div class="panel"><h3>Sky marks</h3><p class="note">Picked orbit pink, others <code>Theme.orbit</code>; a dashed orbit means the planet’s position is a guess. The Sun has a pink ring and “Sun (you)”. Labels on busy sky get a void 85% backing.</p></div>
 </div>
 </section>
@@ -193,7 +200,7 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
     .padding(14)
     .background(Theme.surface.opacity(0.85),
                 in: RoundedRectangle(cornerRadius: 18))</pre></div>
-<div class="panel"><h3>Where to start</h3><ul><li><code>Theme.swift</code> colors</li><li><code>SkyView.swift</code> controls, <code>pill</code>, <code>PlaceSwitch</code></li><li><code>Sheets.swift</code>, <code>Preferences.swift</code> sheets</li><li><code>Heart.swift</code> save heart</li><li><code>Renderer.swift</code> sky drawing</li></ul></div>
+<div class="panel"><h3>Where to start</h3><ul><li><code>Theme.swift</code> colors</li><li><code>SkyView.swift</code> controls, <code>pill</code>, <code>PlaceSwitch</code>, <code>MenuBar</code>, <code>ZoomRail</code>, <code>ViewTools</code></li><li><code>Sheets.swift</code>, <code>Preferences.swift</code> sheets</li><li><code>Heart.swift</code> save heart</li><li><code>Renderer.swift</code> sky drawing</li></ul></div>
 </div>
 </section>
 </main>

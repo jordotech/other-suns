@@ -203,19 +203,19 @@ public let moonScaleNote = "Moon distances are enlarged around the planet (a log
 
 /// A few plain sentences about a moon, for the facts sheet.
 public func moonFacts(_ moon: Moon) -> [String] {
-    var lines = ["Orbits \(moon.parent) every \(moonPeriodText(moon.periodDays)), "
+    var lines = ["It circles \(moon.parent) every \(moonPeriodText(moon.periodDays)), "
         + "about \(grouped(moon.aKm)) km out."]
     if moon.isRetrograde {
-        lines.append("It orbits backwards, against \(moon.parent)'s spin.")
+        lines.append("It goes around backwards, against \(moon.parent)'s spin.")
     }
     if let radius = moon.radiusKm {
-        lines.append("Radius about \(grouped(radius)) km.")
+        lines.append("Its radius is about \(grouped(radius)) km.")
     }
     switch (moon.discoverer, moon.yearDiscovered) {
-    case let (discoverer?, year?): lines.append("Found in \(year) by \(discoverer).")
-    case let (discoverer?, nil): lines.append("Found by \(discoverer).")
+    case let (discoverer?, year?): lines.append("\(discoverer) found it in \(year).")
+    case let (discoverer?, nil): lines.append("\(discoverer) found it.")
     case let (nil, year?): lines.append("Found in \(year).")
-    case (nil, nil) where moon.parent == "Earth": lines.append("Known since antiquity.")
+    case (nil, nil) where moon.parent == "Earth": lines.append("People have known it since antiquity.")
     case (nil, nil): break
     }
     return lines + [moonScaleNote]
@@ -234,5 +234,5 @@ private func moonPeriodText(_ days: Double) -> String {
         return "\(days.formatted(.number.precision(.significantDigits(1...3)).locale(Locale(identifier: "en_US")))) days"
     }
     let years = days / 365.25
-    return "\(years.formatted(.number.precision(.significantDigits(1...3)).locale(Locale(identifier: "en_US")))) years"
+    return "\(years.formatted(.number.precision(.significantDigits(1...3)).locale(Locale(identifier: "en_US")))) Earth years"
 }

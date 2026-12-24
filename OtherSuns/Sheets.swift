@@ -8,6 +8,8 @@ struct FactsSheet: View {
     let sky: Sky
     /// Opens the drawer further; nil once it is open.
     var expand: (() -> Void)?
+    /// Docked beside the sky, the card folds down to its title; nil in the drawer.
+    var folded: Binding<Bool>?
     private let year = Calendar.current.component(.year, from: .now)
 
     var body: some View {
@@ -44,7 +46,18 @@ struct FactsSheet: View {
                                 .frame(minHeight: 44)
                         }
                         .foregroundStyle(Theme.pink)
+                        if let folded {
+                            Button { folded.wrappedValue.toggle() } label: {
+                                Image(systemName: folded.wrappedValue ? "chevron.down" : "chevron.up")
+                                    .font(.footnote.weight(.bold))
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .foregroundStyle(Theme.pink)
+                            .accessibilityLabel(folded.wrappedValue ? "Show more" : "Show less")
+                        }
                     }
+                    if folded?.wrappedValue != true {
                     if let moon {
                         lines(moonFacts(moon))
                         if let planet {
@@ -65,9 +78,19 @@ struct FactsSheet: View {
                         Text(star.name).font(.headline).foregroundStyle(Theme.pink).padding(.top, 8)
                     }
                     lines(Facts.of(star, year: year))
+                    }
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 20)
+                .padding(.top, folded?.wrappedValue == true ? 14 : 20)
+            }
+            // A short drawer fades its last line out rather than slicing it in half.
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: expand == nil ? 0 : 28)
+                }
+                .ignoresSafeArea()
             }
             // A hint that there is more above: the drawer can be pulled up, or tapped open here.
             .overlay(alignment: .bottomTrailing) {
