@@ -40,7 +40,7 @@ import Testing
 }
 
 @Test func theSunIsHome() {
-    #expect(Facts.of(Star.sun, year: 2026).first == "Home. Its light reaches Earth in about eight minutes.")
+    #expect(Facts.of(Star.sun, year: 2026).first == "This is home. Sunlight takes about eight minutes to reach Earth.")
 }
 
 @Test func aPlanetReadsAsYearDistanceSizeWarmthAndDiscovery() {
@@ -49,10 +49,10 @@ import Testing
     let trappist = Star(name: "TRAPPIST-1", distance: 12.43, ra: 0, dec: 0, teff: 2566, radius: 0.12, mass: 0.09, spectral: nil, planets: [e])
     #expect(Facts.of(e, around: trappist) == [
         "A year there lasts 6.1 days.",
-        "34 times closer to its star than Earth is to the Sun.",
-        "About the size of Earth.",
-        "Warmed by its star to roughly −20 °C.",
-        "It orbits where water could be liquid.",
+        "It circles 34 times closer to its star than Earth does to the Sun.",
+        "It's about the same size as Earth.",
+        "Its star warms it to roughly −20 °C.",
+        "Water could stay liquid at that distance.",
         "Found in 2017, as it dimmed its star's light.",
     ])
 }
@@ -62,9 +62,9 @@ import Testing
     let wasp = Star(name: "WASP-12", distance: 427, ra: 0, dec: 0, teff: 6265, radius: 1.69, mass: 1.3, spectral: nil, planets: [b])
     #expect(Facts.of(b, around: wasp) == [
         "A year there lasts 26 hours.",
-        "43 times closer to its star than Earth is to the Sun.",
-        "22 times as wide as Earth.",
-        "Warmed by its star to roughly 2,330 °C.",
+        "It circles 43 times closer to its star than Earth does to the Sun.",
+        "It's 22 times as wide as Earth.",
+        "Its star warms it to roughly 2,330 °C.",
         "Found in 2008, by the wobble it gives its star.",
         "Where it is along its orbit is a guess.",
         "The shape of its orbit is unknown, so it is drawn as a circle.",
@@ -72,13 +72,12 @@ import Testing
 }
 
 @Test func earthIsMeasuredInDaysAndOuterPlanetsInYears() {
-    #expect(Facts.of(Star.sun.planets[4], around: Star.sun).first == "A year there lasts 12 years.")
+    #expect(Facts.of(Star.sun.planets[4], around: Star.sun).first == "A year there lasts 12 Earth years.")
     #expect(Facts.of(Star.sun.planets[2], around: Star.sun) == [
         "A year there lasts 365 days.",
-        "About as far from its star as Earth is from the Sun.",
-        "About the size of Earth.",
-        "Warmed by its star to roughly −20 °C.",
-        "It orbits where water could be liquid.",
+        "This is home.",
+        "The Sun warms it to roughly −20 °C.",
+        "Water could stay liquid at that distance.",
     ])
 }
 
@@ -120,4 +119,26 @@ import Testing
     #expect(!host([timed, untimed]).positionsKnown)
     #expect(Facts.of(host([untimed]), year: 2026).last == "Where the planets are on any date is a guess.")
     #expect(Facts.of(host([timed, untimed]), year: 2026).last == "Where some planets are on any date is a guess.")
+}
+
+@Test func comparisonsFollowTheHomeWorld() {
+    let mars = HomeWorld(name: "Mars", star: "Sun", year: 687, radius: 0.532, axis: 1.524)
+    let jupiter = Facts.of(Star.sun.planets[4], around: Star.sun, home: mars)
+    #expect(jupiter[0] == "A year there lasts 6.3 Mars years.")
+    #expect(jupiter[1] == "It circles 3.4 times as far from the Sun as Mars does.")
+    #expect(jupiter[2] == "It's 21 times as wide as Mars.")
+}
+
+@Test func backgroundStarsHideAroundAViewedObjectButNotInFreeRoam() {
+    let trappist = star("TRAPPIST-1")
+    let galaxy = Galaxy(Catalog(stars: [.sun, trappist]))
+    var snap = Snapshot(place: .system("TRAPPIST-1", planet: nil, camera: overview(.real)), arrived: 1,
+                        jd: 2461389, tilt: 0, zoom: 1)
+    #expect(galaxy.shown(.sun, snap))
+    snap.background = false
+    #expect(!galaxy.shown(.sun, snap))
+    #expect(galaxy.shown(trappist, snap))
+    var roam = Snapshot(place: .roam(Camera.overview.pose), arrived: 1, jd: 2461389, tilt: 0, zoom: 1)
+    roam.background = false
+    #expect(galaxy.shown(.sun, roam))
 }

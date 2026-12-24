@@ -165,7 +165,7 @@ struct Renderer {
         // Along its direction on screen as far as the edge of the clear area.
         let x = earth.x / side, y = -earth.y / side
         // The right side keeps further in, clear of the menu rail.
-        let reach = min(abs(x) > 1e-6 ? (viewport.width / 2 - (x > 0 ? 118 : 62)) / abs(x) : .infinity,
+        let reach = min(abs(x) > 1e-6 ? ((viewport.width - viewport.left) / 2 - (x > 0 ? 118 : 62)) / abs(x) : .infinity,
                         y < -1e-6 ? (center.y - top) / -y : y > 1e-6 ? (bottom - center.y) / y : .infinity)
         let arrows = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"]
         let arrow = arrows[(Int((atan2(y, x) / (.pi / 4)).rounded()) + 8) % 8]
@@ -283,7 +283,7 @@ struct Renderer {
             + view.marks.map { LabelDot(center: $0.at, radius: $0.radius) }
         // The sky between the chrome row and the facts sheet.
         let top = viewport.top + 56
-        let bounds = LabelRect(x: 4, y: top, width: viewport.width - 8,
+        let bounds = LabelRect(x: viewport.left + 4, y: top, width: viewport.width - viewport.left - 8,
                                height: max(0, viewport.height - viewport.bottom - 4 - top))
         let selected = named.firstIndex { $0.moon.code == snap.selectedMoon }.map { $0 + 1 }
         let placed = placeLabels(requests, selected: selected, dots: dots, bounds: bounds, previous: previous)

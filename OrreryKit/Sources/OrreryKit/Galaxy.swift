@@ -59,6 +59,8 @@ public struct Snapshot: Sendable {
     public let tint: Bool
     /// The star a trip is heading for, which shows even when the filter would hide it.
     public let destination: Star.ID?
+    /// Whether the stars around the one being viewed show. Free roam always shows them.
+    public var background = true
     /// The picked moon's JPL code, in the planet view with its parent centred (#46).
     public let selectedMoon: Int?
     /// How far the open system has slid from the middle of the screen by looking around.
@@ -79,14 +81,16 @@ public struct Snapshot: Sendable {
 /// The screen in points: its size, the safe area at the top, and how much the sheet covers at the bottom.
 public struct Viewport: Sendable, Equatable {
     public let width, height, top, bottom: Double
+    /// Taken by panels docked down the left side of a wide window.
+    public let left: Double
 
-    public init(width: Double, height: Double, top: Double, bottom: Double) {
-        self.width = width; self.height = height; self.top = top; self.bottom = bottom
+    public init(width: Double, height: Double, top: Double, bottom: Double, left: Double = 0) {
+        self.width = width; self.height = height; self.top = top; self.bottom = bottom; self.left = left
     }
 
     /// A system is centred in the sky left visible between the top and the sheet.
-    public var systemCenter: SIMD2<Double> { SIMD2(width / 2, (top + height - bottom) / 2) }
-    public var systemRadius: Double { min(width, height - top - bottom) * 0.37 }
+    public var systemCenter: SIMD2<Double> { SIMD2((left + width) / 2, (top + height - bottom) / 2) }
+    public var systemRadius: Double { min(width - left, height - top - bottom) * 0.37 }
 }
 
 /// The "Tap to open" target under a circled star: one box holding the star's name and the pill below it, computed
@@ -285,12 +289,14 @@ public struct Galaxy: Sendable {
     /// Whether a star is drawn and can be tapped under the sky options: the filter, except the Sun always shows, so
     /// home cannot be lost, and neither a trip's destination nor the star being viewed is hidden under the viewer.
     func shown(_ star: Star, _ snap: Snapshot) -> Bool {
-        if star.id == "Sun" || star.id == snap.destination { return true }
+        let kept = star.id == "Sun" || star.id == snap.destination
         switch snap.place {
-        case .locked(let id, _), .system(let id, _, _): if star.id == id { return true }
+        case .locked(let id, _), .system(let id, _, _):
+            if star.id == id { return true }
+            if !snap.background { return false }
         case .roam: break
         }
-        return snap.show.shows(star)
+        return kept || snap.show.shows(star)
     }
 
     /// Calls `body` with each shown star's index and screen position (x, y, depth) that lands on or near the screen.
