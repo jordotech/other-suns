@@ -1,6 +1,6 @@
 # Release checklist: Other Suns for iOS
 
-Other Suns ships to TestFlight from this Mac with the same recipes as The Daily Blank. Internal testing only for now: there is no external group, so there is no `promote` or `release-external`.
+Other Suns ships to TestFlight from this Mac with the same recipes as The Daily Blank.
 
 ## Before the first upload
 
@@ -36,6 +36,8 @@ python3 scripts/test-local-testflight.py
 - `just release` uploads clean main. A new `feat:` commit since the last recorded upload bumps the minor version; `fix:` or `perf:` bumps the patch. The build number is one above the highest that App Store Connect has for that version, and at least the floor plus one.
 - After Apple accepts an upload from main, the recipe commits `chore: record TestFlight build N` with a `TestFlight-Source` trailer to `project.yml` and pushes it to main. Main is not protected, so the push needs no pull request. If recording fails, reconcile the version and build before you ship again: the upload already happened.
 - The recipe then waits for Apple to process the build and writes the **What to Test** notes from `feat:`, `fix:` and `perf:` commit subjects. Name commits for testers, and use `chore:` or `docs:` for anything they cannot see.
+- `just release-external` runs `just release`, then sends that exact build to the external TestFlight group. That group is `anyone` in App Store Connect, the one with the public link. Apple may hold the build for Beta App Review before testers get it.
+- `just promote` sends the latest recorded build on main without uploading again; `just promote VERSION BUILD` picks another upload. Add `check` to either to see Apple's status without changing anything.
 - To run the steps one at a time: `just archive BUILD VERSION`, `just export`, `just upload-testflight`.
 
 With no recorded upload yet, the planner reads the last ten commits. Today those include `feat:` commits, so the first `just release` would ship 0.2.0 (2). To ship 0.1.0 (2) and record it, run `just testflight` on main instead.

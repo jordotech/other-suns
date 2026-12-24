@@ -118,8 +118,10 @@ elif name == 'swift':
     assert 'MARKETING_VERSION=1.1.0' in archives()[-1], 'Do not bump twice for the same features.'
     commit('fix: preserve the image on reopening')
     git('push')
-    ship('release')
+    ship('release-external')
     assert 'MARKETING_VERSION=1.1.1' in archives()[-1]
+    promoted = json.loads(events.read_text().splitlines()[-1])
+    assert promoted[-4:] == ['com.jordotech.othersuns', '1.1.1', '102', '--promote-external'], promoted
     git('switch', '-c', 'feature-uat')
     commit('feat: an unfinished experiment')
     git('push', '-u', 'origin', 'feature-uat')

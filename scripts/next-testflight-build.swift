@@ -161,11 +161,11 @@ struct AppStoreConnect {
         ])
         while let next = groupPage {
             let groups: Response<BetaGroup> = try await get(next)
-            matchingGroups += groups.data.filter { $0.attributes.name == "external" && !$0.attributes.isInternalGroup }
+            matchingGroups += groups.data.filter { $0.attributes.name == "anyone" && !$0.attributes.isInternalGroup }
             groupPage = groups.links?.next
         }
         guard matchingGroups.count == 1, let group = matchingGroups.first else {
-            throw Failure("Expected one external TestFlight group named “external”.")
+            throw Failure("Expected one external TestFlight group named “anyone”.")
         }
 
         let membershipPath = "/v1/betaGroups/\(group.id)/relationships/builds"
