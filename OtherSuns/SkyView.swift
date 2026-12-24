@@ -26,6 +26,8 @@ struct SkyView: View {
     /// A window wider than it is tall (Mac, iPad sideways), where the panels can stand down the left side.
     @State private var wideWindow = false
     @State private var factsFolded = false
+    /// Where the bars at the foot of the sky start, which the menu stops short of.
+    @State private var barsTop = Double.infinity
     private static let dockWidth = 360.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSize
@@ -119,6 +121,7 @@ struct SkyView: View {
                             bars(viewport)
                             ScrollView { bars(viewport) }.defaultScrollAnchor(.bottom)
                         }
+                        .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { barsTop = $0 }
                         .padding(.bottom, lift)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     }
@@ -143,8 +146,11 @@ struct SkyView: View {
                                 if lifted {
                                     RoundButton(symbol: "magnifyingglass", label: "Search") { sky.overlay = .search }
                                 } else {
-                                    menu(roaming, height: viewport.height)
-                                    ZoomRail(sky: sky, length: horizontalSize == .compact ? 60 : 160)
+                                    let rail = horizontalSize == .compact ? 60.0 : 160
+                                    // What is left above the bars, less the chevron, the zoom control and the gaps.
+                                    let foot = docked ? viewport.height : min(barsTop, viewport.height)
+                                    menu(roaming, room: foot - viewport.top - 44 - (rail + 72) - 20)
+                                    ZoomRail(sky: sky, length: rail)
                                 }
                             }
                             .padding(.top, 4)
@@ -155,7 +161,7 @@ struct SkyView: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 // Flat along the top of a sideways phone.
                 if verticalSize == .compact {
-                    menu(roaming, height: viewport.height)
+                    menu(roaming, room: viewport.width)
                         .padding(.top, 4)
                         .padding(.trailing, 16)
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -204,10 +210,11 @@ struct SkyView: View {
         }
     }
 
-    /// Short screens show a few rows and scroll, with half a row showing that there is more; tall ones show all.
-    private func menu(_ roaming: Bool, height: Double) -> some View {
-        MenuBar(sky: sky, navigating: roaming ? $navigating : nil,
-                visible: verticalSize == .compact ? 7 : height < 700 ? 2.5 : height < 1000 ? 4.5 : 7)
+    /// Every row where there is room; otherwise as many as fit, the last one half showing that there is more.
+    private func menu(_ roaming: Bool, room: Double) -> some View {
+        let rows = room / 52
+        return MenuBar(sky: sky, navigating: roaming ? $navigating : nil,
+                       visible: rows >= (roaming ? 7 : 6) ? 7 : max(2.5, (rows - 0.5).rounded(.down) + 0.5))
     }
 
     /// Without a drawer on screen there is nothing to match, and the panel spans the screen.
@@ -1003,6 +1010,7 @@ private struct ZoomBar: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(Text(ruler.from).foregroundStyle(Theme.dim))\n\(Text(ruler.length).font(.headline))")
+                                .fixedSize(horizontal: false, vertical: true) // or the length is cut to "…"
                                 .accessibilityIdentifier("ruler")
                             if !ruler.note.isEmpty { Text(ruler.note).font(.caption).foregroundStyle(Theme.dim) }
                         }
