@@ -395,10 +395,17 @@ public struct Galaxy: Sendable {
             let alpha = flybyAlpha(radius: radius, inner: radius * narrowest / reach, side: side)
             if alpha > 0 { found.append((p.z, catalog.stars[i], SIMD2(p.x, p.y), radius, alpha)) }
         }
-        // The orbit plane lies level in the galaxy, so it turns and tilts with the eye, as in the locked view.
+        // The orbit plane lies level in the galaxy, so it is seen from the direction the star is in, not the one the eye
+        // faces: turning in place moves a system across the screen without tilting or spinning it.
         return found.sorted { $0.depth < $1.depth }.prefix(2).map { near in
+            let at = near.star.place(.real)!, to = at - pose.position, away = (to * to).sum().squareRoot()
+            let yaw = atan2(to.x, to.z), pitch = asin(to.y / away)
+            // The screen turns by however the eye shows the level line across the sight, its own roll included.
+            let across = at + SIMD3(cos(yaw), 0, -sin(yaw)) * away * 1e-6
+            let side = pose.project(across, width: vp.width, height: vp.height, near: Pose.near)
+            let roll = side.map { atan2(near.center.y - $0.y, $0.x - near.center.x) } ?? pose.roll
             let warp = Warp(star: near.star, center: near.center, radius: near.radius,
-                            squash: -sin(pose.pitch), lift: cos(pose.pitch), spin: pose.yaw, power: 1, roll: pose.roll)
+                            squash: -sin(pitch), lift: cos(pitch), spin: yaw, power: 1, roll: roll)
             let label = FocusLayout.label(center: near.center, radius: near.radius, squash: warp.squash,
                                           name: near.star.name, viewport: vp)
             return FocusLayout(star: near.star, center: near.center, radius: near.radius, alpha: near.alpha,

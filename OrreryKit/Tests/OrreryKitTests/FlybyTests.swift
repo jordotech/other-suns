@@ -55,6 +55,22 @@ func eyeNear(_ star: Star, radius: Double) -> Pose {
     #expect(layout.alpha == 1 && layout.radius > 2 * phone.width)
 }
 
+// Turning in place moves a system across the screen; it must not tilt or spin it.
+@Test(arguments: [(0.0, 0.35, 0.0), (0.3, 0, 0), (-0.25, -0.3, 0), (0.2, 0.35, 0.5)])
+func turningAwayFromAStarKeepsItsOrbitsAsTheyLie(_ yaw: Double, _ pitch: Double, _ roll: Double) throws {
+    // Level with the orbit plane, so the orbits are edge on however the eye is turned.
+    var eye = eyeNear(.sun, radius: 20)
+    eye.yaw = yaw; eye.pitch = pitch; eye.roll = roll
+    let layout = try #require(small.flybys(snap(.roam(eye)), phone).first { $0.star.id == "Sun" })
+    #expect(abs(layout.warp.squash) < 1e-9)
+    // Points round the widest orbit land where the eye really sees them.
+    let sun = Star.sun.place(.real)!, reach = Star.sun.reach!
+    for p in [SIMD3(reach, 0, 0), SIMD3(0, reach, 0), SIMD3(0, 0, reach)] {
+        let real = try #require(eye.project(sun + SIMD3(p.x, p.z, p.y) * Scale.au, width: phone.width, height: phone.height, near: Pose.near))
+        #expect(gap(layout.warp(p), SIMD2(real.x, real.y)) < 3) // the flat drawing leaves out a little perspective
+    }
+}
+
 @Test func theSunShowsItsOrbitsOnAClosePassToo() throws {
     let layouts = small.flybys(snap(.roam(eyeNear(.sun, radius: 19))), phone)
     #expect(layouts.map(\.star.id) == ["Sun"] && close(layouts[0].alpha, 0.5))
