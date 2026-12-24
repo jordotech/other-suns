@@ -21,14 +21,17 @@ import Testing
 /// An eye `top` from home, which is not the destination, so the two distances read apart.
 let homeForReadout: SIMD3<Double> = [0, 0, -top]
 
-@Test func floatingIdleShowsNoReadout() {
-    #expect(TravelReadout(.idle, eye: farOff, home: homeForReadout) == nil)
-    #expect(TravelReadout(.stopped(nil, remembered: 0), eye: farOff, home: homeForReadout) == nil)
+@Test func floatingIdleReadsTheDistanceFromHome() {
+    for trip in [Trip.idle, .stopped(nil, remembered: 0)] {
+        let readout = TravelReadout(trip, eye: farOff, home: homeForReadout)
+        #expect(readout.target == nil && readout.speed == 0 && readout.eta == nil)
+        #expect(close(readout.distance, top, 1e-12))
+    }
 }
 
-@Test func cruisingEitherWayReadsTheDistanceFromHomeWithNoETA() throws {
+@Test func cruisingEitherWayReadsTheDistanceFromHomeWithNoETA() {
     for speed in [lightYear, -lightYear] {
-        let readout = try #require(TravelReadout(.cruising(speed: speed), eye: farOff, home: homeForReadout))
+        let readout = TravelReadout(.cruising(speed: speed), eye: farOff, home: homeForReadout)
         #expect(readout.target == nil)
         #expect(close(readout.distance, top, 1e-12))
         #expect(readout.speed == speed)
@@ -36,8 +39,8 @@ let homeForReadout: SIMD3<Double> = [0, 0, -top]
     }
 }
 
-@Test func aDestinationChosenWithTheLeverAtZeroShowsWithNoETA() throws {
-    let readout = try #require(TravelReadout(Trip.idle.heading(to: toSun), eye: farOff, home: homeForReadout))
+@Test func aDestinationChosenWithTheLeverAtZeroShowsWithNoETA() {
+    let readout = TravelReadout(Trip.idle.heading(to: toSun), eye: farOff, home: homeForReadout)
     #expect(readout.target == "Sun")
     #expect(readout.distance == toSun.left(from: farOff))
     #expect(readout.speed == 0)
@@ -46,7 +49,7 @@ let homeForReadout: SIMD3<Double> = [0, 0, -top]
 
 @Test func travelingTheETAIsWhenTheTripArrivesSlowdownIncluded() throws {
     let trip = Trip.traveling(toSun, speed: lightYear)
-    let readout = try #require(TravelReadout(trip, eye: farOff, home: homeForReadout))
+    let readout = TravelReadout(trip, eye: farOff, home: homeForReadout)
     #expect(readout.target == "Sun")
     #expect(readout.distance == toSun.left(from: farOff))
     #expect(readout.speed == lightYear)
@@ -58,35 +61,32 @@ let homeForReadout: SIMD3<Double> = [0, 0, -top]
 
 @Test func haltingOrStoppedOnATripShowsTheTargetWithNoETA() throws {
     let halting = Trip.traveling(toSun, speed: lightYear).stopHere(at: farOff).advance(farOff, by: Trip.halt / 2)
-    let slowing = try #require(TravelReadout(halting.trip, eye: halting.pose, home: homeForReadout))
+    let slowing = TravelReadout(halting.trip, eye: halting.pose, home: homeForReadout)
     #expect(slowing.target == "Sun")
     #expect(slowing.speed > 0)
     #expect(slowing.eta == nil) // the trip's next change is the halt, not the arrival
-    let stopped = try #require(TravelReadout(.stopped(toSun, remembered: lightYear), eye: farOff, home: homeForReadout))
+    let stopped = TravelReadout(.stopped(toSun, remembered: lightYear), eye: farOff, home: homeForReadout)
     #expect(stopped.target == "Sun")
     #expect(stopped.distance == toSun.left(from: farOff))
     #expect(stopped.speed == 0)
     #expect(stopped.eta == nil)
 }
 
-@Test func aHaltWithNoDestinationShowsUntilItStops() throws {
+@Test func aHaltWithNoDestinationReadsFromHome() {
     let halting = Trip.cruising(speed: lightYear).stopHere(at: farOff)
-    let slowing = try #require(TravelReadout(halting, eye: farOff, home: homeForReadout))
+    let slowing = TravelReadout(halting, eye: farOff, home: homeForReadout)
     #expect(slowing.target == nil)
     #expect(slowing.speed == lightYear)
     #expect(slowing.eta == nil)
     let halted = halting.advance(farOff, by: Trip.halt)
-    #expect(TravelReadout(halted.trip, eye: halted.pose, home: homeForReadout) == nil)
+    #expect(TravelReadout(halted.trip, eye: halted.pose, home: homeForReadout).speed == 0)
 }
 
-@Test func theCenterCrossSettingDecidesTheMarkAndTheCockpitSwapsItWhileTraveling() {
-    #expect(CenterMark(cross: true, cockpit: false, traveling: true) == .cross)
-    #expect(CenterMark(cross: false, cockpit: false, traveling: true) == .none)
-    #expect(CenterMark(cross: true, cockpit: true, traveling: true) == .flightPath)
-    #expect(CenterMark(cross: false, cockpit: true, traveling: true) == .none)
-    // Floating idle the cockpit is not drawn, so the cross is as it would be without it.
-    #expect(CenterMark(cross: true, cockpit: true, traveling: false) == .cross)
-    #expect(CenterMark(cross: false, cockpit: true, traveling: false) == .none)
+@Test func theCenterCrossSettingDecidesTheMarkAndTheCockpitSwapsIt() {
+    #expect(CenterMark(cross: true, cockpit: false) == .cross)
+    #expect(CenterMark(cross: false, cockpit: false) == .none)
+    #expect(CenterMark(cross: true, cockpit: true) == .flightPath)
+    #expect(CenterMark(cross: false, cockpit: true) == .none)
 }
 
 @Test func theTapesSwitchBetweenAUAndLightYearsWhereTheRulerDoes() {

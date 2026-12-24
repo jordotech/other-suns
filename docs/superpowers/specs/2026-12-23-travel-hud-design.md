@@ -3,15 +3,15 @@
 Status: approved, being built.
 
 ## Intent
-While traveling in free roam, show target, distance and ETA without taking new screen space. An optional fighter-jet HUD is there for fun.
+An optional fighter-jet HUD for free roam, off by default. With it off, setting off puts nothing new on screen.
 
-## Default (corner readout)
+## Corner readout (HUD on)
 - Top left, plain text, no background, takes no touches:
   - `TGT <destination or none>`, truncated with an ellipsis
   - `RNG <distance left, or from home with no target>`, using the existing `countdownText`
   - `ETA <time>`
-- Shown in free roam while moving, or while stopped partway through a trip. Hidden when floating idle.
-- While it shows, the Navigate panel drops its distance line. The `destination` and `from-home` identifiers stay on whichever view shows the distance.
+- Shown all through free roam while the Cockpit HUD is on, floating idle included. Never with it off.
+- While it shows, the Navigate panel drops its distance line; with the HUD off the panel keeps it. The `destination` and `from-home` identifiers stay on whichever view shows the distance.
 - ETA comes from `Trip.untilChange` while traveling forward with a destination, so it includes the final slowdown. Otherwise `—`.
 - ETA format: `100y 3d 12h`, `3d 12h`, `3h 00m`, `3m 20s`, `14s`.
 
@@ -31,8 +31,8 @@ While traveling in free roam, show target, distance and ETA without taking new s
 |---|---|---|
 | off | on | today's cross |
 | off | off | nothing |
-| on, traveling | on | HUD circle-and-wings replaces the cross |
-| on, traveling | off | nothing |
+| on | on | HUD circle-and-wings replaces the cross |
+| on | off | nothing |
 
 - The lock brackets follow the target, not the center, so they show either way.
 - The star tag stays as it is. The mock's `SUN · LOCK` label is dropped, since the tag already names the star.

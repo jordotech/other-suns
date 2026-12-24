@@ -1,16 +1,14 @@
 import OrreryKit
 import SwiftUI
 
-// The travel HUD (docs/superpowers/specs/2026-12-23-travel-hud-design.md): free roam's corner readout, and the cockpit
-// HUD drawn round it when that setting is on. Both show only while `Sky.readout` does.
+// The travel HUD (docs/superpowers/specs/2026-12-23-travel-hud-design.md): the corner readout, and the cockpit HUD drawn
+// round it. Both show all through free roam while that setting is on, and not at all while it is off.
 
 /// Where to, how far and how soon, in plain text at the top left of free roam. It takes no touches and no room of its
 /// own. The range line carries the identifiers and the words the Navigate panel's distance line had, so VoiceOver hears
 /// "41 light years to TRAPPIST-1" rather than the abbreviations.
 struct TravelReadoutView: View {
     let sky: Sky
-    /// The cockpit HUD is on: turquoise labels, with a rule down their left.
-    let cockpit: Bool
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
@@ -38,8 +36,8 @@ struct TravelReadoutView: View {
                 .monospacedDigit() // the countdowns' digits hold their width
                 .lineLimit(1)
                 .foregroundStyle(Theme.ink)
-                .padding(.leading, cockpit ? 8 : 0)
-                .overlay(alignment: .leading) { if cockpit { Rectangle().fill(Theme.turquoise).frame(width: 1.5) } }
+                .padding(.leading, 8)
+                .overlay(alignment: .leading) { Rectangle().fill(Theme.turquoise).frame(width: 1.5) }
                 .padding(.horizontal, 16)
             }
         }
@@ -47,7 +45,7 @@ struct TravelReadoutView: View {
     }
 
     private func label(_ text: String) -> some View {
-        Text(text).foregroundStyle(cockpit ? Theme.turquoise : Theme.dim).accessibilityHidden(true)
+        Text(text).foregroundStyle(Theme.turquoise).accessibilityHidden(true)
     }
 
     /// "3 minutes, 20 seconds": VoiceOver would read "3m" as metres.
