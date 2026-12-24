@@ -13,6 +13,8 @@ struct PreferencesSheet: View {
     @AppStorage("realism") private var realism = false
     /// The cross at the middle of free roam, for pointing at a star to name it and travel to it. SkyView reads it.
     @AppStorage("cross") private var cross = true
+    /// The travel HUD's tapes, ladder and brackets round the corner readout while free roam travels. SkyView reads it.
+    @AppStorage("cockpit") private var cockpit = false
 
     var body: some View {
         NavigationStack {
@@ -49,6 +51,16 @@ struct PreferencesSheet: View {
                         .tint(Theme.pink)
                         .listRowBackground(Color.clear)
                     Text("A small cross at the middle of free roam, to point at a star. The star it points at is named either way.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.dim)
+                        .listRowBackground(Color.clear)
+                }
+                .foregroundStyle(Theme.ink)
+                Section {
+                    Toggle("Cockpit HUD", isOn: $cockpit)
+                        .tint(Theme.pink)
+                        .listRowBackground(Color.clear)
+                    Text("While you travel in free roam: heading, pitch, speed and range tapes, and brackets on where you are headed. With the center cross on, a flight path marker takes its place.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.dim)
                         .listRowBackground(Color.clear)

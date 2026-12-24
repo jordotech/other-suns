@@ -73,6 +73,12 @@ struct OtherSunsApp: App {
         if raw.contains("-roam") { sky.roam(at: now + Sky.Flight.duration) }
         // -sheet search, -sheet about, -sheet saved or -sheet preferences opens that sheet over the sky.
         if let sheet = Sky.Sheet(rawValue: args.string(forKey: "sheet") ?? ""), sheet != .facts { sky.overlay = sheet }
+        // -head NAME chooses that star as free roam's destination and turns to it, leaving the lever be; with -lever the
+        // trip sets off. For screenshots of a trip under way.
+        if let name = args.string(forKey: "head"), galaxy.star(name) != nil {
+            sky.head(to: SavedLocation(view: .system(name: name, tilt: 0, zoom: 1), scale: .real, name: name,
+                                       created: Date(timeIntervalSinceReferenceDate: now)), at: now)
+        }
         // -lever 0.5 sets the speed lever in free roam, from -1, full backwards, through 0 at the center, to 1, so
         // the eye moves the way it faces or backs up. Read raw, as -pose is: UserDefaults drops a minus value.
         if let lever = raw.firstIndex(of: "-lever").flatMap({ raw.dropFirst($0 + 1).first }).flatMap(Double.init) {

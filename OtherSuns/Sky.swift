@@ -137,6 +137,13 @@ final class Sky {
         return roamed(pose, at: t).trip
     }
 
+    /// What the travel HUD shows at time t: nil outside free roam, and while floating idle in it.
+    func readout(at t: TimeInterval) -> TravelReadout? {
+        guard case .roam(let pose) = place else { return nil }
+        let now = roamed(pose, at: t)
+        return TravelReadout(now.trip, eye: now.pose, home: homePlace)
+    }
+
     // MARK: Intents
 
     /// The object a view is on; going to another one starts in orbit again.
