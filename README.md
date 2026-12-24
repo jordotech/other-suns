@@ -37,7 +37,7 @@ Or open `OtherSuns.xcodeproj` and run the **OtherSuns** scheme.
 
 ### Move around
 
-The app starts in free roam, outside the star cloud and looking at the Sun. Free roam is always true scale.
+The app opens on the solar system, with its planets moving. Tap **Galaxy**, then **Roam**, for free roam. Free roam is always true scale.
 
 - Drag with one finger to look around. The sky moves with your finger.
 - Spread two fingers to move the way you face, and pinch to move back. Each step is a share of the distance to the nearest star, so you slow down beside a star and speed up in the empty space between them.
@@ -70,7 +70,7 @@ Launch arguments skip the taps, so a screenshot can show any state:
 | `-star TRAPPIST-1` | That star's system. |
 | `-planet "TRAPPIST-1 e"` | With `-star`, that planet selected. |
 | `-focus TRAPPIST-1` | Flying to that star, then the locked view of it. |
-| `-dist 250` | Free roam starting that far from the Sun, or with `-focus`, the locked view at that distance. The default is 70. |
+| `-dist 250` | Free roam starting that far from the Sun, or with `-focus`, the locked view at that distance. |
 | `-scale compressed` | With `-focus` or `-star`, compressed scale once the flight is over. The default is true scale (`-scale real`). |
 | `-roam` | With `-focus`, free roam beside that star once the flight is over. |
 | `-pose -10,0,0,0,0` | Free roam with the eye at x, y, z parsecs from the Sun, facing yaw and pitch degrees. |

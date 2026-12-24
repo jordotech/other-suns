@@ -4,9 +4,11 @@ import XCTest
 final class OtherSunsUITests: XCTestCase {
     private let flight: TimeInterval = 3 // a flight takes two seconds
 
+    /// With no position given, starts in free roam 70 from the Sun; the app by itself opens the solar system.
     private func launch(_ arguments: String...) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = arguments
+        let placed = ["-star", "-focus", "-pose", "-dist"].contains(where: arguments.contains)
+        app.launchArguments = placed ? arguments : arguments + ["-dist", "70"]
         app.launch()
         return app
     }
@@ -294,7 +296,21 @@ final class OtherSunsUITests: XCTestCase {
     func testTheSolarSystemOpensWithItsPlanetNames() {
         // The labels are canvas text, exposed as the star map's accessibility value; this checks the
         // system view still opens and names its planets, without depending on the label colors (#37).
-        let app = launch("-star", "Sun")
+        assertShowsTheSolarSystem(launch("-star", "Sun"))
+    }
+
+    func testALaunchWithNoPositionShowsTheSolarSystem() {
+        let app = XCUIApplication() // not launch(), which adds a free roam start
+        app.launchArguments = ["-forget"]
+        app.launch()
+        assertShowsTheSolarSystem(app)
+        XCTAssertTrue(app.buttons["Pause"].exists) // the planets are moving
+        app.buttons["Recent locations"].tap() // nobody went anywhere yet
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Warp Sun"].exists)
+    }
+
+    private func assertShowsTheSolarSystem(_ app: XCUIApplication) {
         XCTAssertTrue(app.staticTexts["Sun"].waitForExistence(timeout: 5))
         let map = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Star map'")).firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 5))
@@ -316,7 +332,7 @@ final class OtherSunsUITests: XCTestCase {
         return readout.label.dropFirst("-pose ".count).split(separator: ",").compactMap { Double($0) }
     }
 
-    func testFreeRoamIsWhereItStartsAndHasNoZoomSlider() {
+    func testFreeRoamHasNoZoomSlider() {
         let app = launch()
         XCTAssertTrue(app.buttons["Search"].waitForExistence(timeout: 5))
         for control in zoomBar(app) + [app.buttons["Roam"], app.buttons["viewing"]] { XCTAssertFalse(control.exists) }

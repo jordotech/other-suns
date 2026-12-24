@@ -64,6 +64,8 @@ struct OtherSunsApp: App {
             sky.open(name, planet: args.string(forKey: "planet"), at: now)
         } else if let name = args.string(forKey: "focus"), galaxy.star(name) != nil {
             sky.fly(to: name, at: now)
+        } else if !["-star", "-focus", "-pose", "-dist", "-lever", "-bench"].contains(where: raw.contains) {
+            sky.start(at: now) // free roam's own starting view is nearly empty
         }
         if dist > 0 { sky.zoom(to: dist, at: now) }
         if let scale = Scale(rawValue: args.string(forKey: "scale") ?? "") { sky.setScale(scale, at: now + Sky.Flight.duration) }

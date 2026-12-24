@@ -38,9 +38,10 @@ final class Sky {
             if case .roam = place {} else { trip = .idle; facing = nil } // a trip is free roam's alone
             // Every drag and zoom writes the place too, so only a change of object is kept.
             if let visit = SavedLocation(visit: place, in: galaxy, created: .now),
-               visit.object != recents.all.first?.object { recents.visit(visit) }
+               remembering, visit.object != recents.all.first?.object { recents.visit(visit) }
         }
     }
+    private var remembering = true
     /// Search, About, the saved locations or Preferences, over whatever else is showing.
     var overlay: Sheet?
     /// The moon picked in the planet view (#46); its facts head the sheet.
@@ -283,6 +284,13 @@ final class Sky {
         flight = Flight(start: t, from: camera.target, goal: goal, fromDist: camera.dist, toDist: arrival(at: id, camera.scale) ?? camera.dist)
         place = .locked(id, camera)
         pace(for: id, at: t)
+    }
+
+    /// Where a plain start lands. The viewer did not go there, so it is left out of the recent locations.
+    func start(at t: TimeInterval) {
+        remembering = false
+        open(Self.home, at: t)
+        remembering = true
     }
 
     func open(_ id: Star.ID, planet: Planet.ID? = nil, at t: TimeInterval) {
