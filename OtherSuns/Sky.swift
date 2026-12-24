@@ -263,6 +263,7 @@ final class Sky {
             selectedMoon = nil
             planetView = planet
             planetZoom = 1
+            clock.set(speed: Clock.defaultSpeed, at: t)
             if case .system(let id, _, let camera) = place { place = .system(id, planet: planet, camera: camera) }
         case .select(let planet):
             selectedMoon = nil
@@ -283,7 +284,7 @@ final class Sky {
         guard let goal = galaxy.place(of: id, camera.scale) else { return }
         flight = Flight(start: t, from: camera.target, goal: goal, fromDist: camera.dist, toDist: arrival(at: id, camera.scale) ?? camera.dist)
         place = .locked(id, camera)
-        pace(for: id, at: t)
+        clock.set(speed: Clock.defaultSpeed, at: t)
     }
 
     /// Where a plain start lands. The viewer did not go there, so it is left out of the recent locations.
@@ -300,7 +301,7 @@ final class Sky {
         selectedMoon = nil
         planetView = nil
         flight = nil
-        if case .locked(id, _) = place {} else { pace(for: id, at: t) }
+        if case .locked(id, _) = place {} else { clock.set(speed: Clock.defaultSpeed, at: t) }
         place = .system(id, planet: planet, camera: galaxyCamera(toward: id))
         tilt = 0
         spin = 0
@@ -563,11 +564,5 @@ final class Sky {
             flight = nil
             if let landing = f.landing { land(landing) }
         }
-    }
-
-    /// A speed that takes the innermost planet round in about four seconds.
-    private func pace(for id: Star.ID, at t: TimeInterval) {
-        guard let fastest = galaxy.star(id)?.orbits.map(\.orbit.period).min() else { return }
-        clock.set(speed: log10(fastest / 4), at: t)
     }
 }
