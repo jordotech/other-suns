@@ -443,6 +443,24 @@ public struct Galaxy: Sendable {
         return dots
     }
 
+    /// The major moons as small dots round the Sun's planet dots, wherever its orbits are drawn: the system view,
+    /// circling the Sun and flying past it. Only the fitted moons, whose positions are accurate. Directions are
+    /// true, distances a few points on a log scale. None while the orbits, or a planet's distance from the Sun, are
+    /// too small for them to read.
+    public func moonDots(_ star: Star, _ warp: Warp, _ marks: [PlanetMark], at jd: Double) -> [MoonMark] {
+        guard star.name == "Sun", warp.radius >= 60 else { return [] }
+        let fitted = moons.filter { MoonFit.byCode[$0.code] != nil }
+        return marks.flatMap { mark in
+            let outer = mark.radius + 12
+            let out = mark.at - warp.center
+            guard hypot(out.x, out.y) > outer + 6 else { return [MoonMark]() } // they would sit on the Sun
+            return OrreryKit.moonMarks(fitted, star: star.name, parent: mark.planet.name, center: mark.at,
+                                       maxRadius: outer, squash: warp.squash, lift: warp.lift, spin: warp.spin,
+                                       roll: warp.roll, dotScale: 0.75, inner: (mark.radius + 4) / outer,
+                                       paths: false, selectedCode: nil, at: jd)
+        }
+    }
+
     /// Whether tapping this planet in its star's system opens its own view: only a
     /// planet with known moons, which today means the Sun's planets but Mercury and
     /// Venus. Every exoplanet is just selected, as before.

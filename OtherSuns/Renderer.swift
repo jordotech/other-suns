@@ -209,10 +209,15 @@ struct Renderer {
         let depths = marks.map(\.depth)
         let picked = marks.firstIndex { $0.planet.id == selected }
         let opacities = planetLabelOpacities(rects: labels.map(\.rect), depths: depths, selected: picked)
+        let moons = galaxy.moonDots(star, warp, marks, at: snap.jd)
         // Back to front, so the nearest label is painted last and sits on top of the dimmed ones.
         for index in planetLabelOrder(depths: depths, selected: picked).reversed() {
             let mark = marks[index]
+            // A planet's moons on its far side go under its dot, the near ones over it.
+            let own = moons.filter { $0.moon.parent == mark.planet.name }
+            for moon in own where moon.depth < 0 { dot(&ctx, at: point(moon.at), diameter: moon.radius * 2, color: Theme.ink) }
             dot(&ctx, at: point(mark.at), diameter: mark.radius * 2, color: Color(hex: mark.color))
+            for moon in own where moon.depth >= 0 { dot(&ctx, at: point(moon.at), diameter: moon.radius * 2, color: Theme.ink) }
             var labelCtx = ctx
             labelCtx.opacity *= opacities[index]
             labelCtx.draw(labels[index].resolved, at: labels[index].at, anchor: labels[index].anchor)

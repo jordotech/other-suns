@@ -156,14 +156,15 @@ public struct MoonMark: Sendable {
 /// for the big swarms, while smaller systems draw every orbit.
 public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2<Double>,
                       maxRadius: Double, squash: Double, lift: Double, spin: Double = 0, roll: Double = 0,
-                      dotScale: Double = 1, selectedCode: Int?, at jd: Double) -> [MoonMark] {
+                      dotScale: Double = 1, inner: Double = 0.18, paths: Bool = true,
+                      selectedCode: Int?, at jd: Double) -> [MoonMark] {
     let moons = systemMoons(all, star: star, parent: parent)
     guard let innermost = moons.first?.aKm, let outermost = moons.last?.aKm else { return [] }
     let labelled = Set(moons.sorted { ($0.radiusKm ?? 0) > ($1.radiusKm ?? 0) }.prefix(8).map(\.code))
     let displayRadius = { (km: Double) -> Double in
         guard outermost > innermost else { return maxRadius * 0.7 }
         let share = (log(max(km, 1)) - log(innermost)) / (log(outermost) - log(innermost))
-        return maxRadius * (0.18 + 0.82 * min(1, max(0, share)))
+        return maxRadius * (inner + (1 - inner) * min(1, max(0, share)))
     }
     let c = cos(spin), n = sin(spin)
     let place = { (km: SIMD3<Double>) -> SIMD2<Double> in
@@ -183,7 +184,7 @@ public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2
         let distance = (position * position).sum().squareRoot()
         let unit = distance > 0 ? position / distance : .zero
         let selected = moon.code == selectedCode
-        return MoonMark(moon: moon, at: place(position), path: moon.orbitPathKm(at: jd).map(place),
+        return MoonMark(moon: moon, at: place(position), path: paths ? moon.orbitPathKm(at: jd).map(place) : [],
                         depth: viewerLength == 0 ? 0 : (unit * viewer).sum() / viewerLength,
                         radius: (moon.radiusKm.map { min(4.5, max(2, 1.2 * ($0 / 100).squareRoot())) } ?? 1.5) * dotScale,
                         labelled: labelled.contains(moon.code) || selected,
