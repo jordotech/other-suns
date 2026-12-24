@@ -1,10 +1,32 @@
 import OrreryKit
+import SentrySwift
 import SwiftUI
 
 @main
 struct OtherSunsApp: App {
     @State private var sky: Sky?
     private let meter = UserDefaults.standard.object(forKey: "bench") == nil ? nil : FrameMeter(seconds: UserDefaults.standard.double(forKey: "bench"))
+
+    init() { Self.startSentry() }
+
+    /// Crashes, errors and app hangs, with no personal data. UI tests and development all run in the simulator, so
+    /// nothing is sent from there unless `-sentry` asks for it.
+    private static func startSentry() {
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.arguments.contains("-sentry") else { return }
+        #endif
+        SentrySDK.start { options in
+            // The DSN identifies the project and only grants event ingestion.
+            options.dsn = "https://0d14fc8ae65a589490bedad7aea4c383@o133994.ingest.us.sentry.io/4512654111014912"
+            #if DEBUG
+            options.environment = "development"
+            #else
+            options.environment = "production"
+            #endif
+            options.sendDefaultPii = false
+            options.maxBreadcrumbs = 0
+        }
+    }
 
     var body: some Scene {
         WindowGroup {

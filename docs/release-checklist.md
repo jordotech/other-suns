@@ -15,8 +15,8 @@ Other Suns ships to TestFlight from this Mac with the same recipes as The Daily 
 - Bundle ID `com.jordotech.othersuns`, display name **Other Suns**, automatic signing with team `WJQ29B32ZT`, in `project.yml`.
 - `MARKETING_VERSION` 0.1.0 and the build-number floor `CURRENT_PROJECT_VERSION` 1, at the top of `project.yml`, where `just release` rewrites them.
 - A 1024×1024 opaque app icon. It is a **placeholder** that `tools/make-icon.py` draws; replace it before the App Store.
-- `ITSAppUsesNonExemptEncryption` is NO. The app makes no network calls.
-- `OtherSuns/PrivacyInfo.xcprivacy` declares the one required-reason API: UserDefaults, which reads launch arguments.
+- `ITSAppUsesNonExemptEncryption` is NO. The app's only network calls are Sentry's reports, over HTTPS, which is exempt.
+- `OtherSuns/PrivacyInfo.xcprivacy` declares UserDefaults, which reads launch arguments, and what Sentry collects: crash, performance and diagnostic data.
 - iPhone runs in portrait and landscape, iPad in all four orientations.
 
 ## Check before an upload
@@ -42,4 +42,4 @@ With no recorded upload yet, the planner reads the last ten commits. Today those
 
 ## Before App Review, not TestFlight
 
-- A real app icon, a privacy policy URL, the App Privacy answers (no data collected), the age rating, a category, and screenshots for iPhone and iPad.
+- A real app icon, a privacy policy URL, the App Privacy answers (crash, performance and other diagnostic data, not linked to the user, for app functionality: Sentry), the age rating, a category, and screenshots for iPhone and iPad.

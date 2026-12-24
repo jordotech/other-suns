@@ -154,6 +154,9 @@ _testflight version_mode:
     unset jwt
     print "Shipping $marketing ($build) from $branch to TestFlight from this Mac."
     just archive "$build" "$marketing"
+    # Symbols make Sentry's stack traces readable. A failed upload must not block the release.
+    sentry debug-files upload jordotech-inc/other-suns-ios build/OtherSuns.xcarchive/dSYMs ||
+      print -u2 'dSYM upload to Sentry failed: run that command again once signed in (sentry auth login).'
     just export
     just upload-testflight
     if [[ "$branch" == main ]]; then
