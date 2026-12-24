@@ -68,7 +68,7 @@ private func pvSystem(_ planet: Planet.ID? = nil, jd: Double = 2461389.123, spin
     // and the moons come from the planet view alone.
     #expect(pvGalaxy.system(s, phone) == nil)
     #expect(pvGalaxy.moonMarks(s, phone).count == 115)
-    // In the plain system view the moons are no longer drawn around the dot.
+    // The plain system view has no tappable moons; its small dots are `moonDots`.
     let plain = pvSystem("Jupiter")
     #expect(pvGalaxy.moonMarks(plain, phone).isEmpty)
     #expect(pvGalaxy.planetView(plain, phone) == nil)

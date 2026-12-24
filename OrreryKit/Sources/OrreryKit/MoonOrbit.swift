@@ -1,9 +1,43 @@
 import Foundation
 
 // Where a moon is at the system clock's date, and where its dot lands on screen (#46).
-// Positions come from the mean elements in moons.csv: mean anomaly advanced from the
-// epoch by elapsed / periodDays, Kepler solved by Orbit's solver, then rotated by
-// node, inclination and periapsis into ecliptic coordinates, the system view's plane.
+// The major moons use orbits fitted to JPL Horizons (MoonFits.swift). The rest use the
+// mean elements in moons.csv: mean anomaly advanced from the epoch by elapsed /
+// periodDays, then rotated by node, inclination and periapsis. Both give ecliptic
+// coordinates, the system view's plane.
+
+/// A precessing ellipse fitted to a moon's real positions over 2000-2050. Angles are radians,
+/// times are days from 2025-01-01, lengths km. The model is `position` in tools/fit-moons.py.
+struct MoonFit: Sendable {
+    let a, l0, n, q, e, peri0, periRate, i, node0, nodeRate: Double
+    /// The plane the node turns in, in ecliptic axes; z is the axis it precesses about.
+    let x, y, z: SIMD3<Double>
+    /// Periodic terms in mean longitude: period in days, sine and cosine amplitudes.
+    let wobbles: [(period: Double, sin: Double, cos: Double)]
+
+    static func days(_ jd: Double) -> Double { jd - 2460676.5 }
+
+    func anomaly(at jd: Double) -> Double {
+        let t = Self.days(jd)
+        var longitude = l0 + n * t + q * (t / 1e4) * (t / 1e4)
+        for w in wobbles {
+            let phase = 2 * .pi * t / w.period
+            longitude += w.sin * sin(phase) + w.cos * cos(phase)
+        }
+        return longitude - (peri0 + periRate * t)
+    }
+
+    /// The point at an eccentric anomaly on the ellipse as it lies at `jd`.
+    func point(eccentricAnomaly anomaly: Double, at jd: Double) -> SIMD3<Double> {
+        let t = Self.days(jd)
+        let node = node0 + nodeRate * t, periapsis = peri0 + periRate * t - node
+        let px = a * (cos(anomaly) - e), py = a * (1 - e * e).squareRoot() * sin(anomaly)
+        let u = atan2(py, px) + periapsis, r = (px * px + py * py).squareRoot()
+        let along = x * cos(node) + y * sin(node)
+        let across = (y * cos(node) - x * sin(node)) * cos(i) + z * sin(i)
+        return (along * cos(u) + across * sin(u)) * r
+    }
+}
 
 extension Moon {
     /// The epoch string ("2000-01-01.5") as a Julian date. The fraction is the part
@@ -28,13 +62,20 @@ extension Moon {
     /// moon (inclination over 90 degrees, Triton) moves the other way on its own:
     /// the sign is in the inclination, the period stays positive.
     public func positionKm(at jd: Double) -> SIMD3<Double> {
+        if let fit = MoonFit.byCode[code] {
+            return fit.point(eccentricAnomaly: Orbit.eccentricAnomaly(mean: fit.anomaly(at: jd), e: fit.e), at: jd)
+        }
         let mean = meanAnomalyDeg * .pi / 180 + 2 * .pi * (jd - epochJD) / periodDays
         return pointKm(eccentricAnomaly: Orbit.eccentricAnomaly(mean: mean, e: e))
     }
 
-    /// The orbit's outline, for drawing: points round the ellipse by eccentric anomaly.
-    public func orbitPathKm(segments: Int = 72) -> [SIMD3<Double>] {
-        (0...segments).map { pointKm(eccentricAnomaly: Double($0) / Double(segments) * 2 * .pi) }
+    /// The orbit's outline at a date, for drawing: points round the ellipse by eccentric anomaly.
+    public func orbitPathKm(at jd: Double, segments: Int = 72) -> [SIMD3<Double>] {
+        let fit = MoonFit.byCode[code]
+        return (0...segments).map {
+            let anomaly = Double($0) / Double(segments) * 2 * .pi
+            return fit?.point(eccentricAnomaly: anomaly, at: jd) ?? pointKm(eccentricAnomaly: anomaly)
+        }
     }
 
     private func pointKm(eccentricAnomaly anomaly: Double) -> SIMD3<Double> {
@@ -63,6 +104,7 @@ extension Moon {
 
     /// The parent-equator frame in ecliptic axes: z along the spin pole, x along where
     /// the equator crosses the ecliptic.
+    /// Only for moons with no MoonFit.
     /// shortcut: Laplace-plane moons are drawn in the parent's equatorial plane and the
     /// node is measured from the equator/ecliptic crossing, because moons.csv carries
     /// no Laplace-plane orientation (JPL's RA/Dec/Tilt columns were not kept); upgrade
@@ -114,14 +156,15 @@ public struct MoonMark: Sendable {
 /// for the big swarms, while smaller systems draw every orbit.
 public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2<Double>,
                       maxRadius: Double, squash: Double, lift: Double, spin: Double = 0, roll: Double = 0,
-                      dotScale: Double = 1, selectedCode: Int?, at jd: Double) -> [MoonMark] {
+                      dotScale: Double = 1, inner: Double = 0.18, paths: Bool = true,
+                      selectedCode: Int?, at jd: Double) -> [MoonMark] {
     let moons = systemMoons(all, star: star, parent: parent)
     guard let innermost = moons.first?.aKm, let outermost = moons.last?.aKm else { return [] }
     let labelled = Set(moons.sorted { ($0.radiusKm ?? 0) > ($1.radiusKm ?? 0) }.prefix(8).map(\.code))
     let displayRadius = { (km: Double) -> Double in
         guard outermost > innermost else { return maxRadius * 0.7 }
         let share = (log(max(km, 1)) - log(innermost)) / (log(outermost) - log(innermost))
-        return maxRadius * (0.18 + 0.82 * min(1, max(0, share)))
+        return maxRadius * (inner + (1 - inner) * min(1, max(0, share)))
     }
     let c = cos(spin), n = sin(spin)
     let place = { (km: SIMD3<Double>) -> SIMD2<Double> in
@@ -141,7 +184,7 @@ public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2
         let distance = (position * position).sum().squareRoot()
         let unit = distance > 0 ? position / distance : .zero
         let selected = moon.code == selectedCode
-        return MoonMark(moon: moon, at: place(position), path: moon.orbitPathKm().map(place),
+        return MoonMark(moon: moon, at: place(position), path: paths ? moon.orbitPathKm(at: jd).map(place) : [],
                         depth: viewerLength == 0 ? 0 : (unit * viewer).sum() / viewerLength,
                         radius: (moon.radiusKm.map { min(4.5, max(2, 1.2 * ($0 / 100).squareRoot())) } ?? 1.5) * dotScale,
                         labelled: labelled.contains(moon.code) || selected,
