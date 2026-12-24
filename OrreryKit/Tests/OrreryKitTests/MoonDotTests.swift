@@ -14,7 +14,7 @@ private func warp(_ star: Star, radius: Double) -> Warp {
 @Test func theMajorMoonsSitBesideTheirPlanetInTheirTrueDirection() throws {
     let view = warp(.sun, radius: 180), marks = view.marks(for: .sun, at: jd)
     let dots = dotGalaxy.moonDots(.sun, view, marks, at: jd)
-    #expect(Set(dots.map(\.moon.code)) == Set(MoonFit.byCode.keys))
+    #expect(Set(dots.map(\.moon.code)) == MoonFit.dotted)
     for dot in dots {
         let planet = try #require(marks.first { $0.planet.name == dot.moon.parent })
         let off = dot.at - planet.at, true3 = dot.moon.positionKm(at: jd)

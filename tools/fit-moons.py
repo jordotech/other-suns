@@ -13,7 +13,18 @@ HALF_WIDTHS = [30, 200, 1000, 4000, 9131]      # days; each fit starts from the 
 # Periods, in days, of the known wobbles in mean longitude: lunar evection, variation and
 # annual equation; the Galileans' Laplace libration; Saturn's Mimas-Tethys and Enceladus-Dione pairs.
 WOBBLES = {301: [31.812, 14.765, 365.26], 501: [437.6], 502: [437.6], 503: [437.6],
-           601: [25772.0], 603: [25772.0], 602: [4050.0], 604: [4050.0]}
+           601: [25772.0], 603: [25772.0], 602: [4050.0], 604: [4050.0],
+           # Hyperion's libration with Titan; Janus and Epimetheus swapping orbits; Helene's libration with Dione;
+           # Atlas, Prometheus and Pandora's resonances; the Sun's pull on Himalia and Phoebe over half a year.
+           607: [640.0, 610.0, 674.0, 6850.0, 21.28, 22.0, 32.0, 63.6], 610: [2922.0, 974.0, 584.4], 612: [768.0],
+           615: [15479.0, 1919.0, 7823.0, 4656.0, 1689.0, 1287.0],
+           616: [17000.0, 7800.0, 5374.0, 4129.0, 3342.0], 617: [17000.0, 7800.0, 5374.0, 4129.0, 3342.0], 506: [248.0, 282.0, 253.0, 2166.0], 609: [5378.0, 10759.0]}
+# Oblateness (J2, radius in km) of the planets, for a first guess at how fast an inner moon's node turns.
+OBLATE = {'Jupiter': (0.014696, 71492), 'Saturn': (0.016291, 60268), 'Neptune': (0.003411, 24764)}
+INNER = {505, 514, 515, 516, 610, 611, 612, 615, 616, 617, 618, 803, 804, 805, 806, 807, 808}
+# Eccentric or far-out moons, and Epimetheus with its swaps: short arcs mislead, so start from the table's period.
+FROM_TABLE = {506, 802}
+SWAPPING = {611}
 ACCELERATING = {401}                           # Phobos is spiralling in
 # Spin poles (right ascension, declination, J2000): the first guess at the axis each orbit precesses about.
 POLES = {'Mars': (317.68, 52.89), 'Jupiter': (268.06, 64.50), 'Saturn': (40.589, 83.537),
@@ -59,7 +70,7 @@ def position(p, x, y, z, periods, t):
     a, L0, n, q, k0, h0, apsis, i, node0, node_rate = p[:10]
     wobble = sum(p[10+2*j]*math.sin(2*math.pi*t/P) + p[11+2*j]*math.cos(2*math.pi*t/P) for j, P in enumerate(periods))
     L = L0 + n*t + q*(t/1e4)**2 + wobble
-    e = math.hypot(k0, h0)
+    e = min(0.95, math.hypot(k0, h0))             # a trial step must not leave the ellipse
     peri = math.atan2(h0, k0) + apsis*t
     node = node0 + node_rate*t
     M = L - peri
@@ -118,6 +129,34 @@ def fit(p, residuals, steps, iterations=40):
     return p, math.sqrt(cost/(len(r)/3))
 
 
+def swapping(code, parent, x, y):
+    """Epimetheus trades orbits with Janus every four years, swinging far in longitude: a near-triangle wave, too
+    big for the fit to find from nothing. Finds its period and a first L0, n and odd harmonics by linear least squares."""
+    samples = vectors(code, parent, start=EPOCH - 9131, stop=EPOCH + 9131, step=5.0)
+    times, angles = [jd - EPOCH for jd, _ in samples], [math.atan2(dot(r, y), dot(r, x)) for _, r in samples]
+    swept = [0.0]
+    # Five days is over seven orbits, so unwrap against the rate measured over an hour.
+    hour = vectors(code, parent, tlist=[EPOCH, EPOCH + 1/24])
+    rate = math.acos(dot(unit(hour[0][1]), unit(hour[1][1])))*24
+    for k in range(1, len(angles)):
+        step = angles[k] - angles[k-1]
+        expected = rate*(times[k] - times[k-1])
+        swept.append(swept[-1] + step + 2*math.pi*round((expected - step)/(2*math.pi)))
+    values = [angles[0] + v for v in swept]
+    best = None
+    for tenth in range(28000, 30500, 25):
+        periods = [tenth/10/k for k in (1, 3, 5, 7)]
+        rows_ = [[1.0, t/9131] + [g(2*math.pi*t/P) for P in periods for g in (math.sin, math.cos)] for t in times]
+        cols = list(zip(*rows_))
+        c = solve([[dot(u, v) for v in cols] for u in cols], [dot(u, values) for u in cols])
+        cost = sum((dot(row, c) - v)**2 for row, v in zip(rows_, values))
+        if best is None or cost < best[0]:
+            best = cost, periods, c
+    _, periods, c = best
+    # Three smaller terms the wave leaves behind; the fit finds their amplitudes from nothing.
+    return periods + [325.0, 265.0, 3649.0], c[0], c[1]/9131, c[2:] + [0.0]*6
+
+
 def fit_moon(row):
     code, parent, period = int(row['code']), row['parent'], float(row['period_days'])
     periods = WOBBLES.get(code, [])
@@ -136,13 +175,29 @@ def fit_moon(row):
     node = math.atan2(dot(normal, x), -dot(normal, y))
     N = tuple(math.cos(node)*x[d] + math.sin(node)*y[d] for d in range(3))
     L0 = math.atan2(dot(first, cross(normal, N)), dot(first, N)) + node - n*t0
-    node_rate = -math.radians(NODE_DEG_PER_YEAR.get(code, 0.0))/365.25
+    turn = NODE_DEG_PER_YEAR.get(code, 0.0)
+    if code in INNER:
+        j2, radius = OBLATE[parent]
+        turn = 1.5*(360*365.25/period)*j2*(radius/float(row['a_km']))**2
+    node_rate = -math.radians(turn)/365.25
     apsis = 2*math.pi/3232 if code == 301 else -node_rate
     # The Moon precesses about the ecliptic pole, so that one is not fitted.
     tilts = [] if parent == 'Earth' else [0.0, 0.0]
     size = 10 + 2*len(periods)
-    p = [a, L0, n, 0.0, 0.01, 0.0, apsis, i, node - node_rate*t0, node_rate] + [0.0]*(2*len(periods)) + tilts
-    for half in HALF_WIDTHS:
+    halves, starts = HALF_WIDTHS, [(0.01, 0.0)]
+    if code in FROM_TABLE:
+        n = 2*math.pi/period
+        L0 = math.atan2(dot(first, cross(normal, N)), dot(first, N)) + node - n*t0
+        halves = HALF_WIDTHS[1:] if period > 100 else HALF_WIDTHS
+        e0 = float(row['e'])
+        starts = [(e0*math.cos(k*math.pi/4), e0*math.sin(k*math.pi/4)) for k in range(8)]
+    p = [a, L0, n, 0.0, *starts[0], apsis, i, node - node_rate*t0, node_rate] + [0.0]*(2*len(periods)) + tilts
+    if code in SWAPPING:
+        periods, p[1], p[2], waves = swapping(code, parent, x, y)
+        size = 10 + len(waves)
+        p = p[:10] + waves + tilts
+        halves, starts = HALF_WIDTHS[-1:], [(0.01, 0.0)]
+    for half in halves:
         samples = vectors(code, parent, start=EPOCH - half, stop=EPOCH + half, step=2*half/397)
 
         def residuals(q):
@@ -158,7 +213,9 @@ def fit_moon(row):
             return out
 
         steps = [a*1e-6, 1e-6, 1e-7/half, 1e-6, 1e-6, 1e-6, 1e-6/half, 1e-6, 1e-4, 1e-6/half] + [1e-6]*(2*len(periods) + len(tilts))
-        p, rms = fit(p, residuals, steps)
+        # The first span picks the best of the starting periapsides.
+        tries = [p[:4] + list(s) + p[6:] for s in starts] if half == halves[0] else [p]
+        p, rms = min((fit(t, residuals, steps) for t in tries), key=lambda result: result[1])
     degrees = math.degrees(rms)
     print(f"{row['name']:10s} rms {degrees:.2f} deg", flush=True)
     return code, row['name'], p[:size], *(axes(z0, *p[size:]) if tilts else (x, y, z)), periods

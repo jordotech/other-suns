@@ -449,7 +449,7 @@ public struct Galaxy: Sendable {
     /// too small for them to read.
     public func moonDots(_ star: Star, _ warp: Warp, _ marks: [PlanetMark], at jd: Double) -> [MoonMark] {
         guard star.name == "Sun", warp.radius >= 60 else { return [] }
-        let fitted = moons.filter { MoonFit.byCode[$0.code] != nil }
+        let fitted = moons.filter { MoonFit.dotted.contains($0.code) }
         return marks.flatMap { mark in
             let outer = mark.radius + 12
             let out = mark.at - warp.center
