@@ -110,6 +110,56 @@ release:
     fi
     just _testflight auto
 
+[doc('From clean main, run just release, then send that exact build to the external TestFlight group.')]
+release-external:
+    just release
+    just promote
+
+[doc('Send the recorded build on main, or VERSION BUILD, to the external TestFlight group. Pass check to look without changing anything.')]
+[positional-arguments]
+promote version="" build="" mode="publish":
+    #!/usr/bin/env zsh
+    set -euo pipefail
+    if [[ -z ${APP_STORE_CONNECT_API_KEY:-} || -z ${ISSUER_ID:-} ]]; then
+      print -u2 'Set APP_STORE_CONNECT_API_KEY and ISSUER_ID in .env first.'
+      exit 1
+    fi
+    version=$1
+    build=$2
+    mode=$3
+    if [[ "$version" == check && -z "$build" ]]; then
+      version=""
+      mode=check
+    fi
+    case "$mode" in
+      check) option=--check-external ;;
+      publish) option=--promote-external ;;
+      *) print -u2 'Usage: just promote [check] or just promote VERSION BUILD [check]'; exit 1 ;;
+    esac
+    if [[ -z "$version" && -z "$build" ]]; then
+      git fetch origin main
+      record=$(git log -1 --first-parent --format=%H \
+        --grep='^chore: record TestFlight build [0-9][0-9]*$' FETCH_HEAD)
+      if [[ -z "$record" ]]; then
+        print -u2 'No TestFlight upload is recorded on main. Run just release-external or pass VERSION BUILD.'
+        exit 1
+      fi
+      recorded=$(git show "$record:project.yml" | grep -E '^    (MARKETING_VERSION|CURRENT_PROJECT_VERSION):')
+      current=$(git show FETCH_HEAD:project.yml | grep -E '^    (MARKETING_VERSION|CURRENT_PROJECT_VERSION):')
+      if [[ "$recorded" != "$current" ]]; then
+        print -u2 'The upload record does not match the version and build on main. Pass VERSION BUILD.'
+        exit 1
+      fi
+      version=$(sed -nE 's/^    MARKETING_VERSION: "([0-9.]+)"$/\1/p' <<< "$recorded")
+      build=$(sed -nE 's/^    CURRENT_PROJECT_VERSION: "([0-9]+)"$/\1/p' <<< "$recorded")
+    fi
+    if [[ -z "$version" || "$build" != <1-> ]]; then
+      print -u2 'Provide a marketing version and a positive build number, or omit both.'
+      exit 1
+    fi
+    jwt=$(xcrun altool --generate-jwt --apiKey "$APP_STORE_CONNECT_API_KEY" --apiIssuer "$ISSUER_ID" 2>&1 | tail -1)
+    printf '%s\n' "$jwt" | swift scripts/next-testflight-build.swift --token-stdin com.jordotech.othersuns "$version" "$build" "$option"
+
 [private]
 _testflight version_mode:
     #!/usr/bin/env zsh
