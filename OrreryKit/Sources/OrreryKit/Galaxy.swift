@@ -488,8 +488,8 @@ public struct Galaxy: Sendable {
                                 color: planetColor(temp: planet.temp), marks: marks)
     }
 
-    /// The moons as drawn: the open planet view's, and none anywhere else. Moons
-    /// are no longer drawn around a picked planet's dot in the system view.
+    /// The planet view's moons, the ones that can be tapped; empty outside it. The
+    /// small dots drawn elsewhere come from `moonDots`.
     public func moonMarks(_ snap: Snapshot, _ vp: Viewport) -> [MoonMark] {
         planetView(snap, vp)?.marks ?? []
     }
