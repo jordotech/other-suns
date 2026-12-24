@@ -210,11 +210,11 @@ struct SkyView: View {
         }
     }
 
-    /// Every row where there is room; otherwise as many as fit, the last one half showing that there is more.
+    /// Every row where there is room; otherwise as many whole rows as fit above the "more" arrow.
     private func menu(_ roaming: Bool, room: Double) -> some View {
-        let rows = room / 52
+        let count = roaming ? 7 : 6
         return MenuBar(sky: sky, navigating: roaming ? $navigating : nil,
-                       visible: rows >= (roaming ? 7 : 6) ? 7 : max(2.5, (rows - 0.5).rounded(.down) + 0.5))
+                       visible: room >= Double(count) * 52 ? count : max(2, Int((room - 44) / 52)))
     }
 
     /// Without a drawer on screen there is nothing to match, and the panel spans the screen.
@@ -504,37 +504,59 @@ private struct MenuBar: View {
     let sky: Sky
     /// Whether the Navigate panel is open; nil outside free roam, where there is no Navigate.
     let navigating: Binding<Bool>?
-    /// How many rows show before it scrolls.
-    let visible: Double
+    /// How many whole rows show before it scrolls.
+    let visible: Int
     @AppStorage("menuOpen") private var open = true
+    /// The first row showing.
+    @State private var top: String?
 
     var body: some View {
         // Flat along the top on a sideways phone, where a column would run into the full-width panels.
         let flat = verticalSize == .compact
         let row = flat ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-        let shown = min(visible, navigating == nil ? 6 : 7)
+        let ids = ["Search"] + (navigating == nil ? [] : ["Navigate"]) + ["Home", "Saved locations", "Recent locations", "Preferences", "About"]
+        let shown = min(visible, ids.count)
+        let first = top.flatMap(ids.firstIndex) ?? 0
+        let atEnd = first >= ids.count - shown
         let shape = RoundedRectangle(cornerRadius: 22)
         row {
-            Button { open.toggle() } label: {
-                Image(systemName: flat ? (open ? "chevron.right" : "chevron.left") : (open ? "chevron.up" : "chevron.down"))
-                    .font(.body.weight(.semibold))
-                    .frame(width: Self.width, height: flat ? Self.height : Self.width)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(open ? "Hide menu" : "Show menu")
+            cap(flat ? (open ? "chevron.right" : "chevron.left") : (open ? "chevron.up" : "chevron.down"),
+                open ? "Hide menu" : "Show menu", flat: flat) { open.toggle() }
             if open {
                 ScrollView(flat ? .horizontal : .vertical) {
-                    row { items }
+                    row { items }.scrollTargetLayout()
                 }
+                .scrollTargetBehavior(.viewAligned) // rests on whole rows, so none is ever cut off
+                .scrollPosition(id: $top, anchor: flat ? .leading : .top)
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
-                .frame(width: flat ? shown * Self.width : Self.width, height: flat ? Self.height : shown * Self.height)
+                .frame(width: flat ? Double(shown) * Self.width : Self.width, height: flat ? Self.height : Double(shown) * Self.height)
                 .accessibilityIdentifier("menu")
+                if shown < ids.count {
+                    // One row further, and from the last one back to the first.
+                    cap(atEnd ? (flat ? "chevron.left.2" : "chevron.up.2") : (flat ? "chevron.right.2" : "chevron.down"),
+                        atEnd ? "Back to the first menu item" : "More menu items", flat: flat) {
+                        withAnimation { top = ids[atEnd ? 0 : first + 1] }
+                    }
+                }
             }
         }
         .foregroundStyle(Theme.ink)
         .background(Theme.surface.opacity(0.85), in: shape)
         .clipShape(shape)
+        .overlay(shape.strokeBorder(LinearGradient(colors: [Theme.pink, Theme.purple, Theme.turquoise],
+                                                   startPoint: flat ? .leading : .top,
+                                                   endPoint: flat ? .trailing : .bottom), lineWidth: 1.5))
+    }
+
+    private func cap(_ symbol: String, _ label: String, flat: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.body.weight(.semibold))
+                .frame(width: Self.width, height: flat ? Self.height : Self.width)
+                .background { Rectangle().fill(Theme.button) }
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
     }
 
     @ViewBuilder private var items: some View {
@@ -543,9 +565,10 @@ private struct MenuBar: View {
             Button { navigating.wrappedValue.toggle() } label: {
                 RocketIcon(size: 22).frame(width: Self.width, height: Self.height).contentShape(Rectangle())
             }
-            .foregroundStyle(navigating.wrappedValue ? Theme.pink : Theme.ink)
+            .background { Rectangle().fill(navigating.wrappedValue ? Theme.purple.opacity(0.45) : .clear) }
             .accessibilityLabel("Navigate")
             .accessibilityAddTraits(navigating.wrappedValue ? .isSelected : [])
+            .id("Navigate")
         }
         item("house", "Home") { sky.visit(Sky.home, at: Date.timeIntervalSinceReferenceDate) }
         item("heart", "Saved locations") { sky.overlay = .saved }
@@ -561,6 +584,7 @@ private struct MenuBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
+        .id(label)
     }
 }
 
