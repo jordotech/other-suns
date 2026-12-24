@@ -20,9 +20,11 @@ struct SkyView: View {
     @AppStorage("show") private var show = StarsToShow.all
     @AppStorage("tint") private var tint = false
     @AppStorage("cross") private var cross = true
+    @AppStorage("cockpit") private var cockpit = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSize
     @Environment(\.horizontalSizeClass) private var horizontalSize
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var lastTwist: Angle?
     @State private var lastDrag = CGSize.zero
     @State private var moved = 0.0
@@ -34,6 +36,8 @@ struct SkyView: View {
     @State private var detent = PresentationDetent.height(150)
     /// The Navigate panel is open. Free roam only, and open again each time free roam is entered.
     @State private var navigating = true
+    /// The foot of the readouts at the top left, in window points, which the cockpit's heading tape keeps below.
+    @State private var readoutBottom = 0.0
     /// Planet-view label sides from the last frame, so moon names do not jump
     /// sides or flicker while the clock runs.
     @State private var labelMemory = LabelHistoryMemory()
@@ -64,8 +68,14 @@ struct SkyView: View {
                     let wide = geo.size.width > geo.size.height
                     // In landscape the menu rail reaches the cross's height, so the tag keeps out of the rail's column.
                     let rail = wide ? geo.safeAreaInsets.trailing + 16 + MenuBar.width + 8 : 0
+                    // Under the cross, so the star tag reads over the tapes. The largest text sizes leave the tapes and
+                    // ladder no room clear of the controls.
+                    if roaming && cockpit {
+                        CockpitHUD(sky: sky, viewport: viewport, tapes: !textSize.isAccessibilitySize,
+                                   below: readoutBottom)
+                    }
                     if roaming {
-                        CenterCross(sky: sky, viewport: viewport, drawn: cross, realism: realism,
+                        CenterCross(sky: sky, viewport: viewport, cross: cross, cockpit: cockpit, realism: realism,
                                     above: navigating && wide && geo.size.height < 500, trailing: rail)
                     }
                     if case .locked = sky.place { OpenButton(sky: sky, viewport: viewport) }
@@ -90,7 +100,11 @@ struct SkyView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Chrome(sky: sky)
                         HStack(alignment: .top, spacing: 0) {
-                            if Self.debug { PoseReadout(sky: sky) }
+                            VStack(alignment: .leading, spacing: 4) {
+                                if Self.debug { PoseReadout(sky: sky) }
+                                if roaming { TravelReadoutView(sky: sky, cockpit: cockpit) }
+                            }
+                            .onGeometryChange(for: Double.self) { $0.frame(in: .global).maxY } action: { readoutBottom = $0 }
                             Spacer(minLength: 0)
                             // An expanded drawer lifts the full-width panel into the menu's column on a phone.
                             let lifted = sky.sheet == .facts && horizontalSize == .compact && (detent == .medium || detent == .large)
@@ -113,6 +127,12 @@ struct SkyView: View {
         .onChange(of: reduceMotion, initial: true) { sky.reduceMotion = reduceMotion }
         .onChange(of: show, initial: true) { sky.show = show }
         .onChange(of: tint, initial: true) { sky.tint = tint }
+        .onChange(of: roaming && cockpit, initial: true) { _, upright in
+            Orientations.upright = upright // then ask again which way up the screen may be, so it turns at once
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                for window in scene.windows { window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            }
+        }
         .onChange(of: roaming) { navigating = roaming } // entering free roam opens Navigate; leaving closes it
         .sheet(item: Binding(get: { sky.sheet }, set: { if $0 == nil { sky.overlay = nil } })) { sheet in
             switch sheet {
@@ -309,11 +329,14 @@ private struct LockedStarName: View {
 
 /// Free roam's center cross, where the eye looks, and under it the one star `Galaxy.tagged` names: the star the cross
 /// points at, or else one within a light year, with its distance counting down as the eye nears it. The tag stays put
-/// under the cross, so nothing pops up or moves. With the cross off in Preferences, the tag still shows.
+/// under the cross, so nothing pops up or moves. With the cross off in Preferences, the tag still shows. While the
+/// cockpit HUD shows, its flight path marker takes the cross's place (`CenterMark`).
 private struct CenterCross: View {
     let sky: Sky
     let viewport: Viewport
-    let drawn: Bool
+    /// The Center cross and Cockpit HUD settings.
+    let cross: Bool
+    let cockpit: Bool
     let realism: Bool
     /// The tag goes over the cross rather than under it: sideways, the open Navigate panel is where it would be.
     var above = false
@@ -324,19 +347,34 @@ private struct CenterCross: View {
         TimelineView(.animation) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let tag = sky.galaxy.tagged(sky.snapshot(at: t), realism: realism)
+            let mark = CenterMark(cross: cross, cockpit: cockpit, traveling: sky.readout(at: t) != nil)
             ZStack(alignment: .top) {
-                if drawn {
-                    // Four arms around an open middle about as wide as `Galaxy.aim`, so the star pointed at shows.
+                if mark != .none {
                     Path { path in
-                        for (x, y) in [(1.0, 0.0), (-1, 0), (0, 1), (0, -1)] {
-                            path.move(to: CGPoint(x: 11 + x * 5, y: 11 + y * 5))
-                            path.addLine(to: CGPoint(x: 11 + x * 11, y: 11 + y * 11))
+                        let c = 26.0
+                        if mark == .cross {
+                            // Four arms around an open middle about as wide as `Galaxy.aim`, so the star pointed at shows.
+                            for (x, y) in [(1.0, 0.0), (-1, 0), (0, 1), (0, -1)] {
+                                path.move(to: CGPoint(x: c + x * 5, y: c + y * 5))
+                                path.addLine(to: CGPoint(x: c + x * 11, y: c + y * 11))
+                            }
+                        } else {
+                            // The flight path marker: a ring with wings and a fin, as the mock draws it.
+                            path.addEllipse(in: CGRect(x: c - 9, y: c - 9, width: 18, height: 18))
+                            for (from, to) in [((c - 9, c), (c - 26, c)), ((c + 9, c), (c + 26, c)), ((c, c - 9), (c, c - 19))] {
+                                path.move(to: CGPoint(x: from.0, y: from.1))
+                                path.addLine(to: CGPoint(x: to.0, y: to.1))
+                            }
                         }
                     }
-                    .stroke(Theme.ink.opacity(0.6), lineWidth: 1.5)
-                    .frame(width: 22, height: 22)
+                    .stroke(mark == .cross ? Theme.ink.opacity(0.6) : Theme.turquoise, lineWidth: 1.5)
+                    .frame(width: 52, height: 52)
                     .position(x: viewport.width / 2, y: viewport.height / 2)
-                    .accessibilityHidden(true)
+                    // Decorative, so VoiceOver skips it; `-debug` shows it to the UI tests.
+                    .accessibilityElement()
+                    .accessibilityLabel(mark == .cross ? "cross" : "flight path")
+                    .accessibilityIdentifier("center-mark")
+                    .accessibilityHidden(!SkyView.debug)
                 }
                 if let tag {
                     Text(starTagText(tag.star, parsecs: tag.distance * Scale.parsecs, speed: abs(sky.trip(at: t).speed) * Scale.parsecs))
@@ -643,6 +681,7 @@ private struct NavigatePanel: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Compact in landscape on a phone, where the panel must stay short.
     @Environment(\.verticalSizeClass) private var heightClass
+    @AppStorage("cockpit") private var cockpit = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -655,7 +694,7 @@ private struct NavigatePanel: View {
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 TripBar(sky: sky, navigating: $navigating, short: true).layoutPriority(1) // the readout shrinks first
             }
-            lever
+            lever.overlay(alignment: .bottomTrailing) { hudSwitch } // the empty corner beside the lever's scale
         }
         .font(.subheadline)
         .foregroundStyle(Theme.ink)
@@ -667,6 +706,26 @@ private struct NavigatePanel: View {
         .frame(maxWidth: 560)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity)
+    }
+
+    /// The cockpit HUD, on or off.
+    private var hudSwitch: some View {
+        Button { cockpit.toggle() } label: {
+            Text("HUD")
+                .font(.caption.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(cockpit ? Theme.void : Theme.dim)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(cockpit ? Theme.turquoise : .clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(cockpit ? Theme.turquoise : Theme.dim.opacity(0.4)))
+                .frame(width: 72, height: heightClass == .compact ? 24 : 44) // the two arrows' width, the scale's height
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Cockpit HUD")
+        .accessibilityAddTraits(cockpit ? .isSelected : [])
+        .accessibilityIdentifier("cockpit-hud")
     }
 
     /// The lever, -1 to 1 with the center zero ticked. Read from the trip at each frame, so during a halt the thumb
@@ -757,25 +816,20 @@ private struct NavigatePanel: View {
 
     private func set(_ position: Double) { sky.setLever(position, at: Date.timeIntervalSinceReferenceDate) }
 
-    /// The lever's speed in words, and under it how far to where you are headed, or else how far from home.
+    /// The lever's speed in words, and under it, floating idle, how far from home. Once the eye moves or a trip is set,
+    /// the travel readout in the corner says how far instead (TravelReadoutView).
     private var readout: some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
-            let eye = sky.snapshot(at: t).place.eye?.pose
-            let speed = sky.trip(at: t).speed
-            let there = sky.trip.destination
-            // Far from the stars nothing on screen seems to move, even at full speed; the distance always does.
-            let away = eye.map { pose in
-                let off = pose.position - sky.homePlace
-                return there?.left(from: pose) ?? (off * off).sum().squareRoot()
-            } ?? 0
-            let distance = countdownText(parsecs: away * Scale.parsecs, speed: speed * Scale.parsecs)
             VStack(alignment: .leading, spacing: 2) {
-                Text(speedText(speed)).font(.headline)
+                Text(speedText(sky.trip(at: t).speed)).font(.headline)
                     .accessibilityIdentifier("trip")
-                Text(there.map { "\(distance) to \($0.saved.name)" } ?? "\(distance) from home")
-                    .font(.footnote).foregroundStyle(Theme.dim)
-                    .accessibilityIdentifier(there == nil ? "from-home" : "destination")
+                if sky.readout(at: t) == nil, let eye = sky.snapshot(at: t).place.eye?.pose {
+                    let off = eye.position - sky.homePlace
+                    Text("\(countdownText(parsecs: (off * off).sum().squareRoot() * Scale.parsecs, speed: 0)) from home")
+                        .font(.footnote).foregroundStyle(Theme.dim)
+                        .accessibilityIdentifier("from-home")
+                }
             }
             .monospacedDigit() // the countdown's digits hold their width as it counts
             .lineLimit(1).minimumScaleFactor(0.6)

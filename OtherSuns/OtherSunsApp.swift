@@ -2,8 +2,21 @@ import OrreryKit
 import SentrySwift
 import SwiftUI
 
+/// The cockpit HUD is drawn for an upright phone, so a phone stays upright in free roam while it is on. An iPad has room
+/// either way, and iOS would not hold a multitasking one still anyway.
+final class Orientations: NSObject, UIApplicationDelegate {
+    /// Free roam with the cockpit HUD on. SkyView writes it.
+    static var upright = false
+
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        if UIDevice.current.userInterfaceIdiom != .phone { return .all }
+        return Self.upright ? .portrait : .allButUpsideDown
+    }
+}
+
 @main
 struct OtherSunsApp: App {
+    @UIApplicationDelegateAdaptor private var orientations: Orientations
     @State private var sky: Sky?
     private let meter = UserDefaults.standard.object(forKey: "bench") == nil ? nil : FrameMeter(seconds: UserDefaults.standard.double(forKey: "bench"))
 
@@ -73,6 +86,12 @@ struct OtherSunsApp: App {
         if raw.contains("-roam") { sky.roam(at: now + Sky.Flight.duration) }
         // -sheet search, -sheet about, -sheet saved or -sheet preferences opens that sheet over the sky.
         if let sheet = Sky.Sheet(rawValue: args.string(forKey: "sheet") ?? ""), sheet != .facts { sky.overlay = sheet }
+        // -head NAME chooses that star as free roam's destination and turns to it, leaving the lever be; with -lever the
+        // trip sets off. For screenshots of a trip under way.
+        if let name = args.string(forKey: "head"), galaxy.star(name) != nil {
+            sky.head(to: SavedLocation(view: .system(name: name, tilt: 0, zoom: 1), scale: .real, name: name,
+                                       created: Date(timeIntervalSinceReferenceDate: now)), at: now)
+        }
         // -lever 0.5 sets the speed lever in free roam, from -1, full backwards, through 0 at the center, to 1, so
         // the eye moves the way it faces or backs up. Read raw, as -pose is: UserDefaults drops a minus value.
         if let lever = raw.firstIndex(of: "-lever").flatMap({ raw.dropFirst($0 + 1).first }).flatMap(Double.init) {
