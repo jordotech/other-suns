@@ -201,8 +201,10 @@ struct SkyView: View {
 
     /// Two fingers twisting roll the view (#61). The first few degrees are ignored, so a pinch stays level.
     private var twist: some Gesture {
-        RotateGesture(minimumAngleDelta: .degrees(8))
+        // Not minimumAngleDelta: a pinch that never turned that far left every gesture on the sky dead.
+        RotateGesture(minimumAngleDelta: .zero)
             .onChanged { value in
+                if lastTwist == nil, abs(value.rotation.degrees) < 8 { return }
                 pinching = true
                 moved = .infinity
                 if let last = lastTwist { sky.twist((value.rotation - last).radians, at: Date.timeIntervalSinceReferenceDate) }

@@ -889,6 +889,25 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(realism.waitForNonExistence(timeout: 5))
     }
 
+    /// A pinch that turned too little to be a twist used to leave every later drag and pinch dead.
+    func testTheSkyStillTurnsAndZoomsAfterAPinchThatNeverTwists() {
+        for galaxy in ["Andromeda", "M32", "M110"] {
+            let app = launch("-focus", galaxy, "-forget", "-debug")
+            sleep(UInt32(flight))
+            let ruler = app.staticTexts["ruler"], start = ruler.label
+            // The readout is wide, in open sky and lets touches through, so both fingers land on the sky and stay level.
+            // XCUITest's outward pinch starts with the fingers together, which reads as a twist.
+            app.staticTexts["pose"].pinch(withScale: 0.7, velocity: -1)
+            let pinched = ruler.label, before = pose(app)
+            XCTAssertNotEqual(pinched, start, galaxy)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3))
+                .press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45)))
+            XCTAssertGreaterThan(abs(pose(app)[4] - before[4]), 10, galaxy) // pitch, which drift leaves alone
+            app.pinch(withScale: 2, velocity: 2)
+            XCTAssertNotEqual(ruler.label, pinched, galaxy)
+        }
+    }
+
     func testASpreadWalksForwardAndAPinchWalksBack() {
         let app = launch("-debug", "-pose", "0,0,-20,0,0") // 20 parsecs from the Sun, facing it
         XCTAssertEqual(pose(app), [0, 0, -20, 0, 0])
