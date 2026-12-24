@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import OrreryKit
 
-// Moon positions from the mean elements in moons.csv (#46). `moons` is the parsed
+// Moon positions (#46); the major moons' accuracy is in MoonAccuracyTests.swift. `moons` is the parsed
 // CSV from MoonTests.swift. Expected values are worked from the elements by hand
 // (distance a(1 - e cos E), period return, angular-momentum sign), not copied
 // from the implementation's output.
@@ -24,7 +24,7 @@ private func sweepZ(_ m: Moon, at jd: Double) -> Double {
 @Test func positionAtEpochMatchesElements() {
     // At epoch the mean anomaly is the table's, so the distance from the parent
     // is a(1 - e cos E) with E solving Kepler's equation for that anomaly.
-    for name in ["Moon", "Io", "Titan", "Triton", "Nereid", "Titania"] {
+    for name in ["Amalthea", "Himalia", "Phoebe", "Nereid", "Puck"] {
         let m = moon(name)
         let eAnomaly = Orbit.eccentricAnomaly(mean: m.meanAnomalyDeg * .pi / 180, e: m.e)
         let expected = m.aKm * (1 - m.e * cos(eAnomaly))
@@ -33,7 +33,7 @@ private func sweepZ(_ m: Moon, at jd: Double) -> Double {
 }
 
 @Test func onePeriodLaterIsBackWhereItStarted() {
-    for name in ["Moon", "Phobos", "Io", "Titan", "Triton", "Sycorax"] {
+    for name in ["Amalthea", "Himalia", "Phoebe", "Nereid", "Sycorax"] {
         let m = moon(name)
         let start = m.positionKm(at: m.epochJD)
         let again = m.positionKm(at: m.epochJD + m.periodDays)
