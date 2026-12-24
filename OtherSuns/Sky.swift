@@ -141,11 +141,11 @@ final class Sky {
         return roamed(pose, at: t).trip
     }
 
-    /// What the travel HUD shows at time t: nil outside free roam.
-    func readout(at t: TimeInterval) -> TravelReadout? {
+    /// What the travel HUD shows at time t: nil outside free roam, and while floating idle in it unless `idle`.
+    func readout(at t: TimeInterval, idle: Bool = false) -> TravelReadout? {
         guard case .roam(let pose) = place else { return nil }
         let now = roamed(pose, at: t)
-        return TravelReadout(now.trip, eye: now.pose, home: homePlace)
+        return TravelReadout(now.trip, eye: now.pose, home: homePlace, idle: idle)
     }
 
     // MARK: Intents

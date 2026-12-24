@@ -133,7 +133,7 @@ struct SkyView: View {
                             Chrome(sky: sky)
                             VStack(alignment: .leading, spacing: 4) {
                                 if Self.debug { PoseReadout(sky: sky) }
-                                if roaming && cockpit { TravelReadoutView(sky: sky) }
+                                if roaming { TravelReadoutView(sky: sky, cockpit: cockpit) }
                             }
                             .onGeometryChange(for: Double.self) { $0.frame(in: .global).maxY } action: { readoutBottom = $0 }
                         }
@@ -916,19 +916,19 @@ private struct NavigatePanel: View {
 
     private func set(_ position: Double) { sky.setLever(position, at: Date.timeIntervalSinceReferenceDate) }
 
-    /// The lever's speed in words, and under it how far to where you are headed, or else how far from home. With the
-    /// cockpit HUD on, the corner readout says how far instead (TravelReadoutView).
+    /// The lever's speed in words, and under it, floating idle, how far from home. Once the eye moves or a trip is set,
+    /// the travel readout in the corner says how far instead (TravelReadoutView).
     private var readout: some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             VStack(alignment: .leading, spacing: 2) {
                 Text(speedText(sky.trip(at: t).speed)).font(.headline)
                     .accessibilityIdentifier("trip")
-                if !cockpit, let readout = sky.readout(at: t) {
-                    let range = countdownText(parsecs: readout.distance * Scale.parsecs, speed: readout.speed * Scale.parsecs)
-                    Text(readout.target.map { "\(range) to \($0)" } ?? "\(range) from home")
+                if sky.readout(at: t) == nil, let eye = sky.snapshot(at: t).place.eye?.pose {
+                    let off = eye.position - sky.homePlace
+                    Text("\(countdownText(parsecs: (off * off).sum().squareRoot() * Scale.parsecs, speed: 0)) from home")
                         .font(.footnote).foregroundStyle(Theme.dim)
-                        .accessibilityIdentifier(readout.target == nil ? "from-home" : "destination")
+                        .accessibilityIdentifier("from-home")
                 }
             }
             .monospacedDigit() // the countdown's digits hold their width as it counts

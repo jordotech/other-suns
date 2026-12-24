@@ -3,22 +3,22 @@
 Status: approved, being built.
 
 ## Intent
-An optional fighter-jet HUD for free roam, off by default. With it off, setting off puts nothing new on screen.
+While traveling in free roam, show target, distance and ETA without taking new screen space. An optional fighter-jet HUD is there for fun.
 
-## Corner readout (HUD on)
+## Default (corner readout)
 - Top left, plain text, no background, takes no touches:
   - `TGT <destination or none>`, truncated with an ellipsis
   - `RNG <distance left, or from home with no target>`, using the existing `countdownText`
   - `ETA <time>`
-- Shown all through free roam while the Cockpit HUD is on, floating idle included. Never with it off.
-- While it shows, the Navigate panel drops its distance line; with the HUD off the panel keeps it. The `destination` and `from-home` identifiers stay on whichever view shows the distance.
+- Shown in free roam while moving, or while stopped partway through a trip. Hidden when floating idle.
+- While it shows, the Navigate panel drops its distance line. The `destination` and `from-home` identifiers stay on whichever view shows the distance.
 - ETA comes from `Trip.untilChange` while traveling forward with a destination, so it includes the final slowdown. Otherwise `—`.
 - ETA format: `100y 3d 12h`, `3d 12h`, `3h 00m`, `3m 20s`, `14s`.
 
 ## Cockpit HUD (setting)
 - A "HUD" button in the Navigate panel, beside the lever's scale, off by default. No Preferences switch.
 - Keeps the corner readout and adds a heading tape, pitch ladder (rolls with the view), speed tape, range tape and target lock brackets, in `Theme.turquoise` and `Theme.pink`.
-- Visible at the same times as the corner readout.
+- Visible all through free roam while on, floating idle included. The corner readout still hides when idle.
 - While it is on, an iPhone stays in portrait in free roam. Other views and iPad still rotate.
 - Lock brackets sit on the destination's position on screen. Hidden with no destination or when it is off screen.
 - Heading and pitch come from the camera. Heading is the app's own 0 to 359, not an astronomical bearing.

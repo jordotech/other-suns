@@ -954,7 +954,7 @@ final class OtherSunsUITests: XCTestCase {
             }
         }
         setCross("1")
-        // The HUD shows floating idle too, with no destination.
+        // The HUD shows floating idle too, with no travel readout.
         app.terminate()
         app = launch("-forget", "-debug")
         XCTAssertTrue(hud().waitForExistence(timeout: 5))

@@ -1,9 +1,10 @@
 import Foundation
 
-// The travel HUD (docs/superpowers/specs/2026-12-23-travel-hud-design.md): with the Cockpit HUD setting on, free roam shows a
-// corner readout of target, range and ETA, and tapes and brackets drawn round it.
+// The travel HUD (docs/superpowers/specs/2026-12-23-travel-hud-design.md): while free roam travels, a corner readout
+// of target, range and ETA. With the Cockpit HUD setting, tapes and brackets are drawn all through free roam.
 
-/// What the travel readout says, from the trip and the eye. The corner readout and the cockpit HUD both draw from it. Lengths in galaxy units at true scale.
+/// What the travel readout says, from the trip and the eye: nil while floating idle, with no destination and the eye
+/// still, unless `idle` asks for it anyway, as the cockpit HUD does. The corner readout and the HUD both draw from it. Lengths in galaxy units at true scale.
 public struct TravelReadout: Equatable, Sendable {
     /// The destination's name; nil with none.
     public let target: String?
@@ -15,8 +16,9 @@ public struct TravelReadout: Equatable, Sendable {
     /// the trip's next change is the halt itself, not the arrival.
     public let eta: Double?
 
-    public init(_ trip: Trip, eye: Pose, home: SIMD3<Double>) {
+    public init?(_ trip: Trip, eye: Pose, home: SIMD3<Double>, idle: Bool = false) {
         let there = trip.destination
+        guard idle || there != nil || trip.speed != 0 else { return nil }
         let off = eye.position - home
         target = there?.saved.name
         distance = there?.left(from: eye) ?? (off * off).sum().squareRoot()
