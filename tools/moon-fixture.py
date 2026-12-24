@@ -8,8 +8,9 @@ from horizons import vectors, MAJOR
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rows = {int(r['code']): r for r in csv.DictReader(l for l in open(f'{root}/Orrery/moons.csv') if not l.startswith('#'))}
-# Dates the fit does not sample: 2003, 2011, 2019, 2026-12-23, 2034, 2047.
-dates = [2452700.3, 2455700.7, 2458600.1, 2461397.5, 2464100.9, 2468800.2]
+# Dates the fit does not sample: 2003, 2011, 2019, 2026-12-23, 2034, 2047,
+# and the worst found for the loosely fitted moons: 2000, 2010, 2025, 2042.
+dates = [2451600.37, 2452700.3, 2455223.17, 2455700.7, 2458600.1, 2460959.27, 2461397.5, 2464100.9, 2467299.17, 2468800.2]
 lines = []
 for code in MAJOR:
     r = rows[code]
@@ -37,8 +38,9 @@ private let horizons: [(code: Int, jd: Double, km: SIMD3<Double>)] = [
     }
     #expect(worst.count == 41)
     for (code, degrees) in worst.sorted(by: { $0.key < $1.key }) {
-        // Nereid's very stretched year-long orbit is only fitted to 4 degrees.
-        #expect(degrees < (code == 802 ? 4 : 2), "moon \\(code) is \\(degrees) degrees off")
+        // Looser for Nereid's very stretched orbit and for Epimetheus, Atlas, Prometheus and Pandora, which
+        // pull each other about chaotically.
+        #expect(degrees < ([611, 615, 616, 617, 802].contains(code) ? 4 : 2), "moon \\(code) is \\(degrees) degrees off")
     }
 }
 ''')

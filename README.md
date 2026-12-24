@@ -136,7 +136,7 @@ The archive has no entry for the Sun, so `orbit.js` holds the eight Solar System
 python3 -I tools/build-moons.py Orrery/moons.csv
 ```
 
-The 41 moons with a listed radius around the drawn planets are placed from orbits fitted to JPL Horizons for 2000-2050, not from the table. `MoonAccuracyTests` holds them within 2° (Nereid 4°) of Horizons. To refit:
+The 41 moons with a listed radius around the drawn planets are placed from orbits fitted to JPL Horizons for 2000-2050, not from the table. `MoonAccuracyTests` holds them within 2° (4° for Nereid, Epimetheus, Atlas, Prometheus and Pandora) of Horizons. To refit:
 
 ```bash
 python3 -I tools/fit-moons.py OrreryKit/Sources/OrreryKit/MoonFits.swift
