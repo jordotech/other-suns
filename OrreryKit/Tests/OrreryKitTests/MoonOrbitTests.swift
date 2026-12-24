@@ -24,7 +24,7 @@ private func sweepZ(_ m: Moon, at jd: Double) -> Double {
 @Test func positionAtEpochMatchesElements() {
     // At epoch the mean anomaly is the table's, so the distance from the parent
     // is a(1 - e cos E) with E solving Kepler's equation for that anomaly.
-    for name in ["Amalthea", "Himalia", "Phoebe", "Nereid", "Puck"] {
+    for name in ["Elara", "Carme", "Ananke", "Sycorax", "Puck"] {
         let m = moon(name)
         let eAnomaly = Orbit.eccentricAnomaly(mean: m.meanAnomalyDeg * .pi / 180, e: m.e)
         let expected = m.aKm * (1 - m.e * cos(eAnomaly))
@@ -33,7 +33,7 @@ private func sweepZ(_ m: Moon, at jd: Double) -> Double {
 }
 
 @Test func onePeriodLaterIsBackWhereItStarted() {
-    for name in ["Amalthea", "Himalia", "Phoebe", "Nereid", "Sycorax"] {
+    for name in ["Elara", "Carme", "Ananke", "Puck", "Sycorax"] {
         let m = moon(name)
         let start = m.positionKm(at: m.epochJD)
         let again = m.positionKm(at: m.epochJD + m.periodDays)
