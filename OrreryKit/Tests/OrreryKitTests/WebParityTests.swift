@@ -125,6 +125,8 @@ func orbitMatchesTheWeb(_ expected: Web.Planet) throws {
     #expect(close(o.omega, want.omega) && close(o.periastronTime, want.periastronTime))
     #expect(close(o.tilt, want.tilt) && close(o.node, want.node))
     #expect(o.phaseKnown == want.phaseKnown)
+    // The Sun's planets drift here and not on the web; EphemerisTests holds them to JPL.
+    if expected.star == "Sun" { return }
     // Absolute AU: a phase or angle slip would move a planet far more than this.
     #expect(gap(o.position(at: web.jd), vector(expected.position!)) < 1e-6)
     #expect(gap(o.position(at: web.later), vector(expected.later!)) < 1e-6)

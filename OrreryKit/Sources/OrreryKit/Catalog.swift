@@ -9,14 +9,24 @@ public struct Planet: Sendable, Identifiable {
     public let method: String?
     /// Tilt and node, in degrees, from Earth's orbital plane. Only the Solar System has them.
     public let tilt, node: Double?
+    /// How its orbit changes over the centuries. Only the Solar System has it.
+    let drift: SolarElements?
     public var id: String { name }
 
     public init(name: String, period: Double? = nil, axis: Double? = nil, ecc: Double? = nil, argPeri: Double? = nil,
                 periastronTime: Double? = nil, transitTime: Double? = nil, radius: Double? = nil, temp: Double? = nil,
                 year: Int? = nil, method: String? = nil, tilt: Double? = nil, node: Double? = nil) {
+        self.init(name: name, period: period, axis: axis, ecc: ecc, argPeri: argPeri, periastronTime: periastronTime,
+                  transitTime: transitTime, radius: radius, temp: temp, year: year, method: method, tilt: tilt, node: node, drift: nil)
+    }
+
+    init(name: String, period: Double? = nil, axis: Double? = nil, ecc: Double? = nil, argPeri: Double? = nil,
+         periastronTime: Double? = nil, transitTime: Double? = nil, radius: Double? = nil, temp: Double? = nil,
+         year: Int? = nil, method: String? = nil, tilt: Double? = nil, node: Double? = nil, drift: SolarElements?) {
         self.name = name; self.period = period; self.axis = axis; self.ecc = ecc; self.argPeri = argPeri
         self.periastronTime = periastronTime; self.transitTime = transitTime; self.radius = radius; self.temp = temp
         self.year = year; self.method = method; self.tilt = tilt; self.node = node
+        self.drift = drift
     }
 
     /// "Kepler-90 i" is labelled "i"; a name without a planet letter stays whole.
@@ -101,6 +111,7 @@ public struct Star: Sendable, Identifiable {
     }
 
     /// The Solar System, from JPL's approximate elements at J2000 (the archive lists only other stars' planets).
+    /// These match the web's; `drift` is what says where a planet is.
     public static let sun: Star = {
         // name, year in days, orbit in AU, eccentricity, mean longitude, longitude of perihelion, size in Earths, K, tilt, node
         let solar: [(String, Double, Double, Double, Double, Double, Double, Double, Double, Double)] = [
@@ -116,7 +127,8 @@ public struct Star: Sendable, Identifiable {
         let planets = solar.map { name, period, axis, ecc, longitude, perihelion, radius, temp, tilt, node in
             let anomaly = ((longitude - perihelion).truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
             return Planet(name: name, period: period, axis: axis, ecc: ecc, argPeri: perihelion,
-                          periastronTime: 2451545 - anomaly / 360 * period, radius: radius, temp: temp, tilt: tilt, node: node)
+                          periastronTime: 2451545 - anomaly / 360 * period, radius: radius, temp: temp, tilt: tilt, node: node,
+                          drift: SolarElements.planets[name])
         }
         return Star(name: "Sun", distance: 0, ra: 0, dec: 0, teff: 5772, radius: 1, mass: 1, spectral: nil, planets: planets)
     }()

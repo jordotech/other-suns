@@ -45,7 +45,8 @@ private func sweepZ(_ m: Moon, at jd: Double) -> Double {
     let m = moon("Moon")
     for step in 0..<200 {
         let d = vecLength(m.positionKm(at: m.epochJD + Double(step) / 200 * 365.25))
-        #expect(d >= m.aKm * (1 - m.e) - 1 && d <= m.aKm * (1 + m.e) + 1, "step \(step): \(d)")
+        // The Sun's pull stretches the orbit past its plain ellipse; these are the extremes on record.
+        #expect((356_300...406_800).contains(d), "step \(step): \(d)")
     }
 }
 

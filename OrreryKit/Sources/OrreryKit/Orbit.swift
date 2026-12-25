@@ -10,6 +10,8 @@ public struct Orbit: Sendable, Equatable {
     /// False when the planet's place along its orbit is made up.
     public let phaseKnown: Bool
     public let tilt, node: Double
+    /// How the orbit itself changes, for the Sun's planets.
+    let drift: SolarElements?
 
     /// nil when neither the period nor the orbit size is known.
     public init?(_ p: Planet, starMass: Double?) {
@@ -35,6 +37,19 @@ public struct Orbit: Sendable, Equatable {
         }
         self.period = period!; self.axis = axis!; self.e = e; self.omega = omega; self.periastronTime = t!
         self.phaseKnown = phaseKnown; self.tilt = (p.tilt ?? 0) * rad; self.node = (p.node ?? 0) * rad
+        drift = p.drift
+    }
+
+    /// The orbit as it lies at a date.
+    public func drifted(to jd: Double) -> Orbit { drift.map { Orbit($0, at: jd) } ?? self }
+
+    private init(_ s: SolarElements, at jd: Double) {
+        let t = (jd - 2451545) / 36525, h = SolarElements.held(t)
+        period = s.period; axis = s.axis + s.axisRate * h; e = s.e + s.eRate * h
+        omega = (s.perihelion + s.perihelionRate * h) * rad
+        tilt = (s.tilt + s.tiltRate * h) * rad; node = (s.node + s.nodeRate * h) * rad
+        periastronTime = jd - s.anomaly(t) / 360 * s.period
+        phaseKnown = true; drift = nil
     }
 
     public static func eccentricAnomaly(mean: Double, e: Double) -> Double {
@@ -64,7 +79,8 @@ public struct Orbit: Sendable, Equatable {
     }
 
     public func position(at jd: Double) -> SIMD3<Double> {
-        point(at: Self.eccentricAnomaly(mean: tau * (jd - periastronTime).truncatingRemainder(dividingBy: period) / period, e: e))
+        if drift != nil { return drifted(to: jd).position(at: jd) }
+        return point(at: Self.eccentricAnomaly(mean: tau * (jd - periastronTime).truncatingRemainder(dividingBy: period) / period, e: e))
     }
 }
 

@@ -198,7 +198,7 @@ public struct SystemAngles: Equatable, Sendable {
     }
 
     /// The angles that put the three axes at these places.
-    private init(columns x: SIMD3<Double>, _ y: SIMD3<Double>, _ z: SIMD3<Double>) {
+    init(columns x: SIMD3<Double>, _ y: SIMD3<Double>, _ z: SIMD3<Double>) {
         let flat = hypot(x.z, y.z)
         guard flat > 1e-9 else { // face-on or back-on: spin and roll are one turn, kept as spin
             self.init(tilt: z.z > 0 ? 0 : .pi, spin: atan2(z.z > 0 ? x.y : -x.y, x.x))
@@ -354,9 +354,10 @@ public struct Galaxy: Sendable {
         let radius = real ? (star.reach ?? 1) * Scale.au * side * 0.95 / camera.dist : side * 1.8 / camera.dist
         let alpha = max(0, min(1, real ? (radius - 4) / 30 : (40 - camera.dist) / 25, snap.arrived))
         let center = SIMD2(p.x, p.y)
-        // The orbit plane lies level in the galaxy, so it turns and tilts with the camera, over and under.
-        let warp = Warp(star: star, center: center, radius: radius, squash: -sin(camera.pitch),
-                        lift: cos(camera.pitch), spin: camera.yaw, power: real ? 1 : 0.45, roll: camera.pose.roll)
+        // The orbit plane lies still in the galaxy, so it turns and tilts with the camera, over and under.
+        let seen = OrbitAxes(of: star).seen(from: Heading(yaw: camera.yaw, pitch: camera.pitch, roll: camera.pose.roll))
+        let warp = Warp(star: star, center: center, radius: radius, squash: cos(seen.tilt),
+                        lift: sin(seen.tilt), spin: seen.spin, power: real ? 1 : 0.45, roll: seen.roll)
         let label = FocusLayout.label(center: center, radius: radius, squash: warp.squash, name: star.name, viewport: vp)
         return FocusLayout(star: star, center: center, radius: radius, alpha: alpha, warp: warp,
                            marks: alpha > 0 ? warp.marks(for: star, at: snap.jd) : [],
@@ -395,7 +396,7 @@ public struct Galaxy: Sendable {
             let alpha = flybyAlpha(radius: radius, inner: radius * narrowest / reach, side: side)
             if alpha > 0 { found.append((p.z, catalog.stars[i], SIMD2(p.x, p.y), radius, alpha)) }
         }
-        // The orbit plane lies level in the galaxy, so it is seen from the direction the star is in, not the one the eye
+        // The orbit plane lies still in the galaxy, so it is seen from the direction the star is in, not the one the eye
         // faces: turning in place moves a system across the screen without tilting or spinning it.
         return found.sorted { $0.depth < $1.depth }.prefix(2).map { near in
             let at = near.star.place(.real)!, to = at - pose.position, away = (to * to).sum().squareRoot()
@@ -404,8 +405,9 @@ public struct Galaxy: Sendable {
             let across = at + SIMD3(cos(yaw), 0, -sin(yaw)) * away * 1e-6
             let side = pose.project(across, width: vp.width, height: vp.height, near: Pose.near)
             let roll = side.map { atan2(near.center.y - $0.y, $0.x - near.center.x) } ?? pose.roll
+            let seen = OrbitAxes(of: near.star).seen(from: Heading(yaw: yaw, pitch: pitch, roll: roll))
             let warp = Warp(star: near.star, center: near.center, radius: near.radius,
-                            squash: -sin(pitch), lift: cos(pitch), spin: yaw, power: 1, roll: roll)
+                            squash: cos(seen.tilt), lift: sin(seen.tilt), spin: seen.spin, power: 1, roll: seen.roll)
             let label = FocusLayout.label(center: near.center, radius: near.radius, squash: warp.squash,
                                           name: near.star.name, viewport: vp)
             return FocusLayout(star: near.star, center: near.center, radius: near.radius, alpha: near.alpha,
@@ -435,8 +437,8 @@ public struct Galaxy: Sendable {
         let distance = (here * here).sum().squareRoot()
         let right, up, out: SIMD3<Double>
         if distance < 1e-9 {
-            let e = 23.4393 * .pi / 180
-            (right, up, out) = ([1, 0, 0], [0, sin(e), cos(e)], [0, cos(e), -sin(e)])
+            let ecliptic = OrbitAxes(of: .sun)
+            (right, up, out) = (ecliptic.x, ecliptic.y, ecliptic.z)
         } else {
             let away = here / distance
             let north = SIMD3(0, 1, 0) - away * away.y
@@ -587,7 +589,7 @@ public struct Galaxy: Sendable {
                     let p = mark.moon.positionKm(at: snap.jd), r = (p * p).sum().squareRoot()
                     km = max(0, km * km + r * r - 2 * km * r * mark.depth).squareRoot()
                 }
-                units = km / 149_597_870.7 * Scale.au
+                units = km / OrbitAxes.kmPerAU * Scale.au
             } else {
                 guard let system = system(snap, vp), !system.marks.isEmpty else { return nil }
                 let perPoint = system.warp.reach / system.warp.radius
