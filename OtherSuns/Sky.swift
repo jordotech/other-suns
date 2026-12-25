@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OrreryKit
+import SentrySwift
 
 /// The app's one view model. It owns where the viewer is with its camera, the speed lever and its trip, the system view's
 /// tilt and zoom, the clock, the saved locations, and which extra sheet is up. Motion is a function of time: a frame reads
@@ -34,6 +35,10 @@ final class Sky {
     /// Where the viewer is, with the camera as it was last written down; `snapshot(at:)` adds drift, flight and trip.
     private(set) var place: Place {
         didSet {
+            if case .roam(let pose) = place, !pose.isFinite {
+                let last: Pose = if case .roam(let was) = oldValue { was } else { Camera.overview.pose }
+                place = .roam(replacing(pose, with: last, from: "write"))
+            }
             if Self.looked(place) != Self.looked(oldValue) { orbit() }
             if case .roam = place {} else { trip = .idle; facing = nil } // a trip is free roam's alone
             // Every drag and zoom writes the place too, so only a change of object is kept.
@@ -92,12 +97,13 @@ final class Sky {
     /// What a pinch started from: the locked camera's distance or the system's zoom. In free roam, the magnification of
     /// its last step instead, since each step depends on where the eye has got to.
     private var pinchFrom: Double?
+    @ObservationIgnored private var reportedBadPose = false
 
     init(galaxy: Galaxy, favorites: Favorites, recents: Favorites, from pose: Pose = Camera.overview.pose, now t: TimeInterval) {
         self.galaxy = galaxy
         self.favorites = favorites
         self.recents = recents
-        place = .roam(pose)
+        place = .roam(pose.isFinite ? pose : Camera.overview.pose) // didSet does not run here
         clock = Clock(jd: julianDate(at: t), since: t)
         idleSince = t
     }
@@ -557,7 +563,21 @@ final class Sky {
             now.pose.yaw = angles.x
             now.pose.pitch = angles.y
         }
+        // A speed that is not a number would trap the tapes too.
+        if !now.pose.isFinite || !now.trip.speed.isFinite { return (replacing(now.pose, with: pose, from: "trip"), .idle) }
         return now
+    }
+
+    /// The last good pose, in place of one that is not all numbers. The first of each launch is reported, with the
+    /// call stack, since what makes one is still unknown (Sentry OTHER-SUNS-IOS-3).
+    private func replacing(_ bad: Pose, with good: Pose, from source: String) -> Pose {
+        if !reportedBadPose {
+            reportedBadPose = true
+            SentrySDK.capture(message: "Free roam pose is not a number") { scope in
+                scope.setExtra(value: "\(source): \(bad) trip \(self.trip) pinch \(String(describing: self.pinchFrom))", key: "pose")
+            }
+        }
+        return good
     }
 
     /// Starts turning the free roam eye to face a point, the short way round.

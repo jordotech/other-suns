@@ -982,6 +982,14 @@ final class OtherSunsUITests: XCTestCase {
         }
     }
 
+    /// A heading that is not a number once crashed the cockpit's heading tape (Sentry OTHER-SUNS-IOS-3).
+    func testAHeadingThatIsNotANumberDoesNotCrashTheCockpit() {
+        let app = launch("-forget", "-cockpit", "YES", "-pose", "0,0,0,nan,0")
+        sleep(2) // long enough to draw the cockpit
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(app.buttons["cockpit-hud"].exists)
+    }
+
     /// A pinch that turned too little to be a twist used to leave every later drag and pinch dead.
     func testTheSkyStillTurnsAndZoomsAfterAPinchThatNeverTwists() {
         for galaxy in ["Andromeda", "M32", "M110"] {

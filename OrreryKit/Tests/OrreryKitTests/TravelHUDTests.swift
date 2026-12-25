@@ -21,6 +21,16 @@ import Testing
 /// An eye `top` from home, which is not the destination, so the two distances read apart.
 let homeForReadout: SIMD3<Double> = [0, 0, -top]
 
+@Test func aPoseWithAnyPartNotANumberIsNotFinite() {
+    var pose = farOff
+    #expect(pose.isFinite)
+    pose.yaw = .nan
+    #expect(!pose.isFinite)
+    pose = farOff
+    pose.position.z = .infinity
+    #expect(!pose.isFinite)
+}
+
 @Test func floatingIdleShowsNoReadout() {
     #expect(TravelReadout(.idle, eye: farOff, home: homeForReadout) == nil)
     #expect(TravelReadout(.stopped(nil, remembered: 0), eye: farOff, home: homeForReadout) == nil)
