@@ -91,11 +91,15 @@ struct OtherSunsApp: App {
             sky.fly(to: name, at: now)
         } else if !["-star", "-focus", "-pose", "-dist", "-lever", "-bench"].contains(where: raw.contains) {
             sky.start(at: now) // free roam's own starting view is nearly empty
+            // -welcome shows the first launch again; -forget alone never does, so UI tests start in the system.
+            if raw.contains("-welcome") || (!raw.contains("-forget") && isNew(sky)) { sky.greet(at: now) }
         }
         if dist > 0 { sky.zoom(to: dist, at: now) }
         if let scale = Scale(rawValue: args.string(forKey: "scale") ?? "") { sky.setScale(scale, at: now + Sky.Flight.duration) }
         // -roam leaves the locked view for free roam once the flight is over: free roam beside that star.
         if raw.contains("-roam") { sky.roam(at: now + Sky.Flight.duration) }
+        // -guide 1 to -guide 5 opens the guide at that card.
+        if args.object(forKey: "guide") != nil { sky.openGuide(at: now); sky.turnGuide(to: args.integer(forKey: "guide") - 1, at: now) }
         // -sheet search, -sheet about, -sheet saved or -sheet preferences opens that sheet over the sky.
         if let sheet = Sky.Sheet(rawValue: args.string(forKey: "sheet") ?? ""), sheet != .facts { sky.overlay = sheet }
         // -head NAME chooses that star as free roam's destination and turns to it, leaving the lever be; with -lever the
@@ -123,6 +127,13 @@ struct OtherSunsApp: App {
             }
         }
         return sky
+    }
+
+    /// Nobody has chosen a sky, saved or visited anything, or changed a setting on this device.
+    private static func isNew(_ sky: Sky) -> Bool {
+        let settings = ["look", "show", "tint", "realism", "cross", "trueScale", "cockpit", "backgroundStars", "menuOpen", "confetti", "twinkle", "flare"]
+        return settings.allSatisfy { UserDefaults.standard.object(forKey: $0) == nil }
+            && [sky.favorites, sky.pins, sky.recents].allSatisfy(\.all.isEmpty)
     }
 
     /// For `-bench` with `-lever`: how far the eye goes each second, along its path, against what the lever says.

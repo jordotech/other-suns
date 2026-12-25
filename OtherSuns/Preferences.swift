@@ -11,9 +11,8 @@ struct PreferencesSheet: View {
     /// Realism (#20): real star brightness and size at true scale. Off by default, which keeps the classic dots.
     /// SkyView reads the same key and hands it to the renderer every frame.
     @AppStorage("realism") private var realism = false
-    @AppStorage("confetti") private var confetti = false
-    @AppStorage("twinkle") private var twinkle = false
-    @AppStorage("flare") private var flare = false
+    /// The calm sky or the party one, first chosen on the first launch.
+    @AppStorage("look") private var look = Look.calm
     /// The cross at the middle of free roam, for pointing at a star to name it and travel to it. SkyView reads it.
     @AppStorage("cross") private var cross = true
     /// Distances as they are, rather than squeezed so more fits on screen. SkyView reads it.
@@ -22,12 +21,19 @@ struct PreferencesSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Party (trying it out)") {
-                    Toggle("Confetti stars", isOn: $confetti).tint(Theme.pink).listRowBackground(Color.clear)
-                    Toggle("Twinkle", isOn: $twinkle).tint(Theme.pink).listRowBackground(Color.clear)
-                    Toggle("Light flares", isOn: $flare).tint(Theme.pink).listRowBackground(Color.clear)
+                Section("Your sky") {
+                    Picker("Your sky", selection: $look) {
+                        ForEach(Look.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .listRowBackground(Color.clear)
+                    .onChange(of: look) { if look == .party { tint = false } } // which would paint over the confetti
+                    Text(look.blurb.replacing("\n", with: " "))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.dim)
+                        .listRowBackground(Color.clear)
                 }
-                .foregroundStyle(Theme.ink)
                 Section("Stars to show") {
                     Picker("Stars to show", selection: $show) {
                         ForEach(StarsToShow.allCases, id: \.self) { option in

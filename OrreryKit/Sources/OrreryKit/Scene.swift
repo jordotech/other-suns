@@ -13,6 +13,11 @@ public struct PlanetMark: Sendable {
     public let color: UInt32
     /// Its place along the orbit is made up, so the line is dashed.
     public let dashed: Bool
+
+    /// One of the giants, which the party look makes most of.
+    var isBig: Bool { radius > 5 }
+    /// How big its dot is drawn, in points: the party look swells them.
+    public func drawn(party: Bool) -> Double { party ? radius * (isBig ? 1.7 : 1.2) : radius }
 }
 
 extension Warp {

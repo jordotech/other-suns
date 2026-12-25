@@ -76,3 +76,59 @@ func length(_ v: SIMD3<Double>) -> Double { (v * v).sum().squareRoot() }
     // The Sun is always ringed and named on screen, so it can always be pointed at.
     #expect(small.tagged(roaming(Pose(position: between, yaw: 0, pitch: 0).facing(.zero)), realism: true)?.star.name == "Sun")
 }
+
+func roaming(_ pose: Pose, on jd: Double) -> Snapshot { Snapshot(place: .roam(pose), arrived: 1, jd: jd, tilt: 0, zoom: 1) }
+
+/// The opening, turned until Jupiter's dot is in the middle of the screen.
+private func atJupiter(_ sky: Galaxy, on jd: Double) throws -> (eye: Pose, dot: SIMD2<Double>) {
+    let start = try #require(sky.opening(at: jd))
+    var eye = try #require(sky.pose(start)), dot = SIMD2<Double>()
+    for _ in 0..<8 {
+        dot = try #require(sky.flybys(roaming(eye, on: jd), phone).first?.marks.first { $0.planet.name == "Jupiter" }).at
+        eye = eye.turned(dx: phone.width / 2 - dot.x, dy: phone.height / 2 - dot.y, side: phone.width)
+    }
+    return (eye, dot)
+}
+
+@Test func thePlanetUnderTheCrossIsNamedAndNotAStarBehindIt() throws {
+    let sky = Galaxy(catalog), jd = 2461400.0, start = try #require(sky.opening(at: jd)), opening = try #require(sky.pose(start))
+    let (eye, _) = try atJupiter(sky, on: jd)
+    #expect(sky.tagged(roaming(eye, on: jd)) != nil) // there is a star to be mistaken for
+    let tag = try #require(sky.taggedPlanet(roaming(eye, on: jd), phone))
+    #expect(tag.planet.name == "Jupiter")
+    // Ten AU from the Sun, with Jupiter 5.3 AU out and 50 degrees round from the eye.
+    #expect(abs(tag.distance / Scale.au - 7.9) < 0.2, "\(tag.distance / Scale.au)")
+    #expect(planetTagText(tag.planet, parsecs: 1, speed: 0) == "Jupiter · 3.3 light years away")
+    // On the Sun, or with Jupiter well off the cross, no planet is named.
+    #expect(sky.taggedPlanet(roaming(opening, on: jd), phone) == nil)
+    #expect(sky.taggedPlanet(roaming(turned(eye, degrees: 6), on: jd), phone) == nil)
+}
+
+@Test func tappingAPassedPlanetNeverPicksAStarBehindIt() throws {
+    let sky = Galaxy(catalog, moons: moons), jd = 2461400.0
+    let (eye, dot) = try atJupiter(sky, on: jd)
+    var there = roaming(eye, on: jd)
+    for party in [false, true] {
+        there.party = party
+        for off in [SIMD2(0.0, 0), [15, 0], [-10, -14]] { #expect(sky.tap(at: dot + off, there, phone) == .open("Sun", planet: "Jupiter")) }
+        let passed = try #require(sky.flybys(there, phone).first)
+        for moon in sky.moonDots(passed.star, passed.warp, passed.marks, at: jd, party: party) where moon.moon.parent == "Jupiter" {
+            #expect(sky.tap(at: moon.at, there, phone) == .open("Sun", planet: "Jupiter"))
+        }
+        #expect(sky.tap(at: passed.center, there, phone) == .fly("Sun"))
+    }
+    // Clear of the planets, the stars can still be tapped.
+    let below = stride(from: 20.0, to: 380, by: 20).map { sky.tap(at: [$0, dot.y + 200], there, phone) }
+    #expect(below.contains { if case .fly(let id) = $0 { id != "Sun" } else { false } })
+}
+
+/// Every four months for 12 years, a whole orbit of Jupiter's.
+@Test(arguments: stride(from: 2461400.0, to: 2461400 + 4400, by: 120).map { $0 }) func theOpeningAlwaysHasTheSunAndJupiterInView(_ jd: Double) throws {
+    let sky = Galaxy(catalog), start = try #require(sky.opening(at: jd)), eye = try #require(sky.pose(start))
+    let shown = try #require(sky.flybys(roaming(eye, on: jd), phone).first)
+    #expect(shown.star.name == "Sun" && shown.alpha == 1)
+    #expect(hypot(shown.center.x - phone.width / 2, shown.center.y - phone.height / 2) < 1)
+    let jupiter = try #require(shown.marks.first { $0.planet.name == "Jupiter" }).at
+    // Left of the Sun, on the screen, and clear of the menu above and the panel below.
+    #expect(jupiter.x > 24 && jupiter.x < phone.width / 2 - 60 && jupiter.y > 200 && jupiter.y < 520, "\(jd): \(jupiter)")
+}

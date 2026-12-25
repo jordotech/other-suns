@@ -1,28 +1,43 @@
 import OrreryKit
 import SwiftUI
 
-// SPIKE, throwaway: confetti colors, twinkling and light flares, to look at in the simulator.
+/// The two skies to choose from, in the first launch and in Preferences.
+enum Look: String, CaseIterable {
+    case calm, party
 
+    var label: String { self == .calm ? "Calm" : "Party" }
+    var blurb: String {
+        self == .calm ? "True star colors.\nNothing flashes." : "Confetti stars that twinkle,\nand a Sun that flares."
+    }
+}
+
+/// The party look: every star a color of confetti, twinkling, and flares on the bright ones. It says nothing true about a
+/// star, which is what the calm look is for. With Reduce Motion on, nothing twinkles or turns.
 struct Party {
-    var confetti = false, twinkle = false, flare = false
-    var t = 0.0
+    let still: Bool
+    let t: Double
 
-    static let palette: [UInt32] = [0xFF2E93, 0xFF93C6, 0xC4B5FD, 0x19E3D0, 0x8B5CF6]
+    init(still: Bool, t: Double) { self.still = still; self.t = still ? 0 : t }
 
-    /// The same star is always the same: its number, scrambled.
-    static func hash(_ i: Int) -> UInt64 {
-        var x = UInt64(bitPattern: Int64(i)) &+ 0x9E3779B97F4A7C15
+    private static let palette: [UInt32] = [0xFF2E93, 0xFF93C6, 0xC4B5FD, 0x19E3D0, 0x8B5CF6]
+    /// Stars breathe in a few groups, each at its own pace, so the dots still batch into a few dozen paths. Sixteen groups
+    /// took a frame from 17 to 26 ms.
+    private static let groups: UInt64 = 5
+
+    /// A star's color and the group it twinkles with: scrambled from its number, so always the same.
+    static func star(_ index: Int) -> (color: UInt32, group: Int) {
+        var x = UInt64(index) &+ 0x9E3779B97F4A7C15
         x = (x ^ (x >> 30)) &* 0xBF58476D1CE4E5B9
         x = (x ^ (x >> 27)) &* 0x94D049BB133111EB
-        return x ^ (x >> 31)
+        x ^= x >> 31
+        return (palette[Int(x % UInt64(palette.count))], Int((x >> 8) % groups))
     }
 
-    /// A few groups of stars, each breathing at its own pace, so the dots still batch into a few dozen paths.
-    static let groups = 5
+    /// How bright a group is now, up to 1.
     func shine(_ group: Int) -> Double {
-        guard twinkle else { return 1 }
-        let g = Double(group), wave = sin(t * (1.3 + 0.23 * g) + g * 2.4) * 0.6 + sin(t * (2.9 + 0.31 * g) + g) * 0.4
-        return 0.68 + 0.32 * wave
+        if still { return 1 }
+        let g = Double(group)
+        return 0.68 + 0.32 * (sin(t * (1.3 + 0.23 * g) + g * 2.4) * 0.6 + sin(t * (2.9 + 0.31 * g) + g) * 0.4)
     }
 }
 
@@ -43,8 +58,8 @@ extension GraphicsContext {
         light.fill(path, with: .radialGradient(Gradient(colors: [.white, color, color.opacity(0)]), center: p, startRadius: 0, endRadius: r))
     }
 
-    /// The light of a star seen up close: a bloom, slow rays, and a few lens ghosts through the middle of the screen.
-    func sunburst(at p: CGPoint, size: Double, color: Color, t: Double, middle: CGPoint) {
+    /// The light of a star seen up close: a bloom and slow rays.
+    func sunburst(at p: CGPoint, size: Double, color: Color, t: Double) {
         var light = self
         light.blendMode = .plusLighter
         let r = size * (1 + 0.04 * sin(t * 0.9))
@@ -60,13 +75,6 @@ extension GraphicsContext {
             ray.addLine(to: tip)
             ray.addLine(to: CGPoint(x: p.x + sin(a) * w, y: p.y - cos(a) * w))
             light.fill(ray, with: .radialGradient(Gradient(colors: [.white.opacity(0.8), color.opacity(0.3), .clear]), center: p, startRadius: 0, endRadius: long))
-        }
-        let dx = middle.x - p.x, dy = middle.y - p.y
-        guard hypot(dx, dy) > 30 else { return }
-        for (far, wide, tint) in [(0.6, 9.0, Theme.turquoise), (1.35, 20, Theme.pink), (1.8, 12, Theme.purple), (2.3, 32, Theme.turquoise)] {
-            let c = CGPoint(x: p.x + dx * far, y: p.y + dy * far)
-            light.fill(Path(ellipseIn: CGRect(x: c.x - wide, y: c.y - wide, width: 2 * wide, height: 2 * wide)),
-                       with: .radialGradient(Gradient(colors: [tint.opacity(0.05), tint.opacity(0.16)]), center: c, startRadius: 0, endRadius: wide))
         }
     }
 

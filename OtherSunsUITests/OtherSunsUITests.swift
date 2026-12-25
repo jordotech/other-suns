@@ -1169,4 +1169,90 @@ final class OtherSunsUITests: XCTestCase {
         app.pinch(withScale: 0.5, velocity: -1)
         XCTAssertLessThan(pose(app)[2], forward[2] - 1)
     }
+
+    // MARK: First launch
+
+    private func firstLaunch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-forget", "-welcome", "-debug"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Pick your sky"].waitForExistence(timeout: 20))
+        return app
+    }
+
+    func testAFirstLaunchPicksASkyThenTheGuideWalksThroughToFreeRoam() {
+        let app = firstLaunch()
+        XCTAssertFalse(app.buttons["Search"].exists, "nothing but the choice")
+        XCTAssertTrue(app.buttons["Party"].isSelected)
+        app.buttons["Calm"].tap()
+        XCTAssertTrue(app.buttons["Calm"].isSelected)
+        app.buttons["Use this sky"].tap()
+        let card = app.descendants(matching: .any)["guide-card"].firstMatch
+        for title in ["Look around", "Fly", "Go somewhere", "Speed up time", "Keep your favorites"] {
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            XCTAssertTrue(card.label.hasPrefix(title), "\(card.label)")
+            switch title {
+            case "Fly": XCTAssertTrue(app.descendants(matching: .any)["navigate-panel"].firstMatch.exists)
+            case "Speed up time": XCTAssertTrue(app.sliders["Speed of time"].waitForExistence(timeout: 3))
+            default: break
+            }
+            app.buttons[title == "Keep your favorites" ? "Explore" : "Next"].tap()
+        }
+        XCTAssertTrue(card.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["navigate-panel"].firstMatch.exists, "back in free roam")
+        XCTAssertFalse(app.staticTexts["No problem!"].exists)
+    }
+
+    func testSkippingTheGuideSaysWhereItIsUntilPutAway() {
+        let app = firstLaunch()
+        app.buttons["Use this sky"].tap()
+        app.buttons["Skip this"].tap()
+        let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No problem!'")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Guide"].isHittable, "the menu has scrolled to it")
+        app.buttons["Dismiss"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 3))
+    }
+
+    func testTheGuideFromTheMenuGoesBackToWhereYouWere() {
+        let app = launch("-focus", "TRAPPIST-1", "-debug")
+        XCTAssertTrue(app.buttons["viewing"].waitForExistence(timeout: 20))
+        sleep(3)
+        for _ in 0..<4 where !app.buttons["Guide"].isHittable { app.buttons["More menu items"].tap() }
+        app.buttons["Guide"].tap()
+        for _ in 0..<3 { app.buttons["Next"].tap() }
+        app.buttons["Skip this"].tap()
+        XCTAssertTrue(app.buttons["viewing"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["viewing"].label, "TRAPPIST-1")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No problem!'")).firstMatch.exists)
+    }
+
+    func testAFarStarIsAskedAboutBeforeGoing() {
+        let app = launch("-pose", "0,0,-3000,0,0") // thousands of light years out, the stars crowded in the middle
+        let ask = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Go to '")).firstMatch
+        XCTAssertTrue(app.descendants(matching: .any)["navigate-panel"].firstMatch.waitForExistence(timeout: 20))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+        XCTAssertTrue(ask.waitForExistence(timeout: 5))
+        app.buttons["Dismiss"].tap()
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["viewing"].exists, "stayed put")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+        XCTAssertTrue(ask.waitForExistence(timeout: 5))
+        app.buttons["Go"].tap()
+        XCTAssertTrue(app.buttons["viewing"].waitForExistence(timeout: 5))
+    }
+
+    func testTheFirstLaunchFitsASidewaysPhone() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = firstLaunch()
+        XCTAssertTrue(app.staticTexts["Pick your sky"].isHittable)
+        app.buttons["Use this sky"].tap()
+        for card in 0..<5 {
+            let on = app.buttons[card == 4 ? "Explore" : "Next"]
+            XCTAssertTrue(on.waitForExistence(timeout: 5) && on.isHittable, "card \(card + 1)")
+            XCTAssertTrue(app.frame.contains(on.frame))
+            on.tap()
+        }
+    }
 }

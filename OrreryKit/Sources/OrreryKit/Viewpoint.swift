@@ -88,6 +88,25 @@ extension Galaxy {
         return view.isSound ? view : nil
     }
 
+    /// Where a new person starts: 10 AU from the Sun and a little above the planets, with the Sun in the middle and Jupiter to
+    /// its left, wherever Jupiter is on the day. Time runs fast enough that its moons are seen to move.
+    public func opening(at jd: Double) -> Viewpoint? {
+        guard let km = offsetKm(of: .planet("Jupiter", star: "Sun"), at: dynamicalDate(jd)) else { return nil }
+        let up = OrbitAxes(of: .sun).z, flat = km - up * (km * up).sum(), ahead = flat / (flat * flat).sum().squareRoot()
+        let beside = SIMD3(up.y * ahead.z - up.z * ahead.y, up.z * ahead.x - up.x * ahead.z, up.x * ahead.y - up.y * ahead.x)
+        let round = Self.openingTurn, over = 16 * Double.pi / 180
+        let eye = ((ahead * cos(round) + beside * sin(round)) * cos(over) + up * sin(over)) * 10 * OrbitAxes.kmPerAU
+        let pose = Pose(position: eye * Scale.km, yaw: 0, pitch: 0).facing(.zero)
+        // Leaned over by the same amount each time, measured from the planets' plane, which Earth's equator is tilted to.
+        let (right, top, _) = Heading(yaw: pose.yaw, pitch: pose.pitch, roll: 0).axes
+        let roll = .pi / 2 + Self.openingLean - atan2((up * top).sum(), (up * right).sum())
+        return Viewpoint(version: Viewpoint.version, anchor: .init(star: "Sun"), offsetKm: eye, yaw: pose.yaw, pitch: pose.pitch,
+                         roll: roll, jd: jd, daysPerSecond: 0.3, playing: true)
+    }
+    /// How far round the Sun from Jupiter the eye starts. Minus is the way the planets go: the galaxy's axes are left-handed.
+    private static let openingTurn = -50 * Double.pi / 180
+    private static let openingLean = -30 * Double.pi / 180
+
     /// The eye a viewpoint puts you behind. nil when the catalog has lost what it is measured from, or it is past the
     /// edge of free roam.
     public func pose(_ view: Viewpoint) -> Pose? {

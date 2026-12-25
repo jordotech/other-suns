@@ -87,6 +87,11 @@ public func starTagText(_ star: Star, parsecs: Double, speed: Double) -> String 
         + "\(countdownText(parsecs: parsecs, speed: speed)) away"
 }
 
+/// The same for a planet the cross is on: "Jupiter · 6.2 AU away".
+public func planetTagText(_ planet: Planet, parsecs: Double, speed: Double) -> String {
+    "\(planet.name) · \(countdownText(parsecs: parsecs, speed: speed)) away"
+}
+
 /// The trip countdown's distance, with enough decimals that the last digit shown moves within a second at `speed`
 /// parsecs a second: one unit in the last place is at most a second of travel. Light years above a tenth of one, AU
 /// below, as `lengthText`. The number is capped at about twelve characters, commas and point included, which the

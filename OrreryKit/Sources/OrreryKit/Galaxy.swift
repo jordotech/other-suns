@@ -61,6 +61,8 @@ public struct Snapshot: Sendable {
     public let destination: Star.ID?
     /// Whether the stars around the one being viewed show. Free roam always shows them.
     public var background = true
+    /// The party look, whose giant planets and their moons are drawn bigger.
+    public var party = false
     /// The picked moon's JPL code, in the planet view with its parent centred (#46).
     public let selectedMoon: Int?
     /// How far the open system has slid from the middle of the screen by looking around.
@@ -465,16 +467,16 @@ public struct Galaxy: Sendable {
     /// circling the Sun and flying past it. Only the fitted moons, whose positions are accurate. Directions are
     /// true, distances a few points on a log scale. None while the orbits, or a planet's distance from the Sun, are
     /// too small for them to read.
-    public func moonDots(_ star: Star, _ warp: Warp, _ marks: [PlanetMark], at jd: Double, spread: Double = 12) -> [MoonMark] {
+    public func moonDots(_ star: Star, _ warp: Warp, _ marks: [PlanetMark], at jd: Double, party: Bool = false) -> [MoonMark] {
         guard star.name == "Sun", warp.radius >= 60 else { return [] }
         let fitted = moons.filter { MoonFit.dotted.contains($0.code) }
         return marks.flatMap { mark in
-            let outer = mark.radius + (mark.radius > 5 ? spread : 12)
+            let outer = mark.drawn(party: party) + (party && mark.isBig ? 33 : 12)
             let out = mark.at - warp.center
             guard hypot(out.x, out.y) > outer + 6 else { return [MoonMark]() } // they would sit on the Sun
             return OrreryKit.moonMarks(fitted, star: star.name, parent: mark.planet.name, center: mark.at,
                                        maxRadius: outer, squash: warp.squash, lift: warp.lift, spin: warp.spin,
-                                       roll: warp.roll, dotScale: spread > 12 ? 0.6 : 0.75, inner: (mark.radius * (spread > 12 ? 1.7 : 1) + 5) / outer,
+                                       roll: warp.roll, dotScale: party ? 0.6 : 0.75, inner: (mark.drawn(party: party) + 4) / outer,
                                        paths: false, selectedCode: nil, at: jd)
         }
     }
@@ -674,7 +676,20 @@ public struct Galaxy: Sendable {
             else { return .select(nil) }
             // A planet with moons opens its own view; one without is just picked.
             return opensPlanetView(star: id, planet: p) ? .openPlanet(p) : .select(p)
-        case .roam: break
+        case .roam:
+            // What you are passing is in front of every star, so its planets are tapped and never a star behind them.
+            for passed in flybys(snap, vp) where passed.alpha > Self.solid {
+                switch hit(passed.marks, star: passed.center, at: point, within: reach) {
+                case .planet(let planet)?: return .open(passed.star.id, planet: planet)
+                case .star?: return .fly(passed.star.id)
+                case nil: break
+                }
+                let moon = moonDots(passed.star, passed.warp, passed.marks, at: snap.jd, party: snap.party)
+                    .map { (parent: $0.moon.parent, gap: hypot($0.at.x - point.x, $0.at.y - point.y)) }.min { $0.gap < $1.gap }
+                if let moon, moon.gap <= reach, let mark = passed.marks.first(where: { $0.planet.name == moon.parent }) {
+                    return .open(passed.star.id, planet: mark.planet.id)
+                }
+            }
         case .locked(let id, let camera):
             circled = id
             if let layout {
@@ -756,6 +771,24 @@ extension Galaxy {
             if distance < Self.nearby, distance < close?.distance ?? .infinity { close = (i, distance) }
         }
         return (pointed.map { ($0.index, $0.distance) } ?? close).map { (catalog.stars[$0.0], $0.1) }
+    }
+
+    /// How far a passed star's planets must have faded in to be pointed at or tapped.
+    static let solid = 0.3
+
+    /// The planet under the center cross in free roam, and how far it is: one the eye is passing close enough to for its
+    /// dot to show. Its dot covers whatever star lies behind it, so it is named instead; but not when its own star is nearer the cross.
+    public func taggedPlanet(_ snap: Snapshot, _ vp: Viewport) -> (planet: Planet, distance: Double)? {
+        guard case .roam(let pose) = snap.place else { return nil }
+        let middle = SIMD2(vp.width, vp.height) / 2, aim = min(vp.width, vp.height) * 0.95 * tan(Self.aim)
+        let miss = { (at: SIMD2<Double>) in hypot(at.x - middle.x, at.y - middle.y) }
+        let under = flybys(snap, vp).filter { $0.alpha > Self.solid }.flatMap { passed in
+            passed.marks.filter { miss($0.at) <= max(aim, $0.radius * 2) && miss($0.at) < miss(passed.center) }.map { (passed.star, $0) }
+        }
+        guard let (star, mark) = under.min(by: { miss($0.1.at) < miss($1.1.at) }), let at = star.place(.real),
+              let km = offsetKm(of: .planet(mark.planet.id, star: star.id), at: snap.jd) else { return nil }
+        let off = pose.off(to: at) + km * Scale.km
+        return (mark.planet, (off * off).sum().squareRoot())
     }
 
     /// The star nearest a place in the galaxy at true scale, and how far it is.
