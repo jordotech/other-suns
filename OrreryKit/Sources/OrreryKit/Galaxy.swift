@@ -562,9 +562,10 @@ public struct Galaxy: Sendable {
         }
     }
 
-    /// How far you are from what you are looking at, such as "0.12 AU", for the control bar. In the locked view, from
-    /// the eye to the circled object; in a system, how far off the eye would be to see the orbits this big. nil where
-    /// no drawn distance is real: compressed, and the planet view's log-spaced moons. Free roam names it on the sky.
+    /// How far you are from the selected object, such as "0.12 AU", for the control bar: the circled one in the locked
+    /// view, the picked planet or moon, else the star or planet in the middle. Outside the locked view the eye is as
+    /// far off as it would be to see the orbits this big (in a planet view, the outer moon's, the inner ones being
+    /// log-spaced). nil at compressed scale, where no drawn distance is real. Free roam names it on the sky.
     public func awayText(_ snap: Snapshot, _ vp: Viewport) -> String? {
         guard snap.place.scale == .real else { return nil }
         let units: Double
@@ -573,9 +574,30 @@ public struct Galaxy: Sendable {
             guard let at = star(id)?.place(.real) else { return nil }
             let off = at - camera.pose.position
             units = (off * off).sum().squareRoot()
-        case .system:
-            guard let system = system(snap, vp), !system.marks.isEmpty else { return nil }
-            units = min(vp.width, vp.height) * 0.95 * system.warp.reach / system.warp.radius * Scale.au
+        case .system(_, let picked, _):
+            let focal = min(vp.width, vp.height) * 0.95
+            if let view = planetView(snap, vp) {
+                let orbits = view.marks.map(\.moon.aKm)
+                guard let outer = orbits.max(), let inner = orbits.min() else { return nil }
+                // Where `moonMarks` draws the outer orbit: a lone moon sits at 0.7 of the radius.
+                let drawn = view.radius * (outer > inner ? 1 : 0.7)
+                var km = focal * outer / drawn
+                if let mark = view.marks.first(where: { $0.moon.code == snap.selectedMoon }) {
+                    // `depth` is the cosine between the moon's direction and the eye's.
+                    let p = mark.moon.positionKm(at: snap.jd), r = (p * p).sum().squareRoot()
+                    km = max(0, km * km + r * r - 2 * km * r * mark.depth).squareRoot()
+                }
+                units = km / 149_597_870.7 * Scale.au
+            } else {
+                guard let system = system(snap, vp), !system.marks.isEmpty else { return nil }
+                let perPoint = system.warp.reach / system.warp.radius
+                var au = focal * perPoint
+                if let mark = system.marks.first(where: { $0.planet.id == picked }) {
+                    let across = mark.at - system.warp.center
+                    au = hypot((across * across).sum().squareRoot() * perPoint, au - mark.depth)
+                }
+                units = au * Scale.au
+            }
         case .roam:
             return nil
         }

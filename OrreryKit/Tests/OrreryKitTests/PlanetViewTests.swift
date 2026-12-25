@@ -242,3 +242,33 @@ private let axes: [SIMD3<Double>] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
     // Sky far from every line and dot still picks nothing.
     #expect(pvGalaxy.tap(at: [2, 2], s, phone) == .nothing)
 }
+
+@Test func thePlanetViewSaysHowFarOffTheEyeWouldBeToSeeItsOuterOrbit() throws {
+    let s = pvSystem("Earth", planetView: "Earth")
+    let view = try #require(pvGalaxy.planetView(s, phone))
+    // One moon: its orbit is drawn at 0.7 of the view's radius.
+    let au = try #require(view.marks.first).moon.aKm / 149_597_870.7
+    let parsecs = min(phone.width, phone.height) * 0.95 * au / (view.radius * 0.7) / 206265
+    #expect(pvGalaxy.awayText(s, phone) == lengthText(parsecs: parsecs))
+    #expect(pvGalaxy.awayText(pvSystem("Jupiter", planetView: "Jupiter"), phone) != nil)
+}
+
+@Test func thePickedMoonOrPlanetIsTheOneMeasuredTo() throws {
+    // A picked moon is farther off than the planet it circles, seen face on.
+    let whole = pvSystem("Earth", planetView: "Earth")
+    let moon = try #require(pvGalaxy.planetView(whole, phone)?.marks.first).moon
+    let picked = pvSystem("Earth", planetView: "Earth", selectedMoon: moon.code)
+    #expect(pvGalaxy.awayText(picked, phone) != pvGalaxy.awayText(whole, phone))
+    // Zoomed close on the Sun's system, a picked planet is farther than the star by its own distance off centre.
+    func zoomed(_ planet: Planet.ID?) -> Snapshot {
+        Snapshot(place: .system("Sun", planet: planet, camera: overview(.real)), arrived: 1, jd: 2461389.123,
+                 tilt: 0, zoom: 100)
+    }
+    let view = try #require(pvGalaxy.system(zoomed("Earth"), phone))
+    let earth = try #require(view.marks.first { $0.planet.name == "Earth" })
+    let perPoint = view.warp.reach / view.warp.radius
+    let across = hypot(earth.at.x - view.warp.center.x, earth.at.y - view.warp.center.y) * perPoint
+    let off = hypot(across, min(phone.width, phone.height) * 0.95 * perPoint - earth.depth)
+    #expect(pvGalaxy.awayText(zoomed("Earth"), phone) == lengthText(parsecs: off / 206265))
+    #expect(pvGalaxy.awayText(zoomed("Earth"), phone) != pvGalaxy.awayText(zoomed(nil), phone))
+}
