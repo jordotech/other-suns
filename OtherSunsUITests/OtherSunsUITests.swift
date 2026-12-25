@@ -364,7 +364,9 @@ final class OtherSunsUITests: XCTestCase {
         app.buttons["Home"].tap()
         XCTAssertTrue(app.buttons["Roam"].waitForExistence(timeout: 5))
         openSaved(app)
-        app.buttons["Rename Near TRAPPIST-1"].tap()
+        app.buttons["More for Near TRAPPIST-1"].tap()
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 5))
+        app.buttons["Rename"].tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText(" at dusk")
@@ -385,9 +387,59 @@ final class OtherSunsUITests: XCTestCase {
             XCTAssertEqual(a, b, accuracy: 0.001)
         }
         openSaved(app)
-        app.buttons["Remove Near TRAPPIST-1 at dusk"].tap()
+        app.buttons["More for Near TRAPPIST-1 at dusk"].tap()
+        app.buttons["Remove"].tap()
         app.alerts.buttons["Remove"].tap()
         XCTAssertTrue(warp.waitForNonExistence(timeout: 5))
+    }
+
+    /// Share, in a pin's menu, opens the system's share sheet.
+    func testAPinOpensTheShareSheet() {
+        let app = launch("-forget", "-viewpoint", #"{"anchor":{"star":"TRAPPIST-1"},"daysPerSecond":0.5,"jd":2461265.25,"offsetKm":[0,0,-3000000000],"pitch":0.25,"playing":false,"roll":0.5,"version":1,"yaw":-0.25}"#)
+        XCTAssertTrue(app.buttons["pin"].waitForExistence(timeout: 10))
+        app.buttons["pin"].tap()
+        openSaved(app)
+        app.buttons["More for Near TRAPPIST-1"].tap()
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["Share"].tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 10))
+    }
+
+    /// A friend's link opens their view, and keeps it only when Save is tapped. A damaged one says so and moves nothing.
+    func testAFriendsLinkOpensTheirViewAndSavesOnlyWhenAsked() throws {
+        let app = launch("-forget", "-debug", "-star", "Sun")
+        XCTAssertTrue(app.buttons["Saved locations"].waitForExistence(timeout: 10))
+        app.open(try XCTUnwrap(URL(string: "othersuns://open#broken")))
+        XCTAssertTrue(app.staticTexts["This link can’t be opened, It may be cut short, or need a newer Other Suns."].waitForExistence(timeout: 10))
+        app.buttons["Dismiss"].tap()
+        app.open(try XCTUnwrap(URL(string: "othersuns://open#eyJuYW1lIjoiQ2Fmw6kgYXQgZHVzayDwn4ySIiwidmlldyI6eyJhbmNob3IiOnsic3RhciI6IlRSQVBQSVNULTEifSwiZGF5c1BlclNlY29uZCI6MC41LCJqZCI6MjQ2MTI2NS4yNSwib2Zmc2V0S20iOlswLDAsLTMwMDAwMDAwMDBdLCJwaXRjaCI6MC4yNSwicGxheWluZyI6ZmFsc2UsInJvbGwiOjAuNSwidmVyc2lvbiI6MSwieWF3IjotMC4yNX19")))
+        let save = app.buttons["Save shared position"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["viewpoint"].label.contains(#""pitch":0.25,"#))
+        XCTAssertTrue(app.staticTexts["viewpoint"].label.contains(#""star":"TRAPPIST-1""#))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+        openSaved(app)
+        XCTAssertFalse(app.buttons["Warp Café at dusk 🌒"].waitForExistence(timeout: 2))
+        app.buttons["Done"].tap()
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        openSaved(app)
+        XCTAssertTrue(app.buttons["Warp Café at dusk 🌒"].waitForExistence(timeout: 5))
+    }
+
+    /// The link that starts the app waits for the catalogs, then opens.
+    func testAFriendsLinkStartsTheApp() throws {
+        let app = XCUIApplication()
+        app.terminate()
+        app.launchArguments = ["-forget", "-debug"]
+        app.open(try XCTUnwrap(URL(string: "othersuns://open#eyJuYW1lIjoiQ2Fmw6kgYXQgZHVzayDwn4ySIiwidmlldyI6eyJhbmNob3IiOnsic3RhciI6IlRSQVBQSVNULTEifSwiZGF5c1BlclNlY29uZCI6MC41LCJqZCI6MjQ2MTI2NS4yNSwib2Zmc2V0S20iOlswLDAsLTMwMDAwMDAwMDBdLCJwaXRjaCI6MC4yNSwicGxheWluZyI6ZmFsc2UsInJvbGwiOjAuNSwidmVyc2lvbiI6MSwieWF3IjotMC4yNX19")))
+        XCTAssertTrue(app.buttons["Save shared position"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["viewpoint"].label.contains(#""star":"TRAPPIST-1""#))
     }
 
     /// Fly goes to a pin through space and ends on the view that was kept.

@@ -264,3 +264,12 @@ test('Andromeda\'s satellites are catalog galaxies findable by each of their nam
   assert.deepEqual([m110.kind, m110.distance, m110.aliases],
     ['galaxy', 825000, ['M 110', 'Messier 110', 'NGC 205']]);
 });
+
+test('a pin shared from the app is read, and a damaged one is not', () => {
+  // The same link as in ViewpointTests.swift.
+  const link = 'eyJuYW1lIjoiQ2Fmw6kgYXQgZHVzayDwn4ySIiwidmlldyI6eyJhbmNob3IiOnsic3RhciI6IlRSQVBQSVNULTEifSwiZGF5c1BlclNlY29uZCI6MC41LCJqZCI6MjQ2MTI2NS4yNSwib2Zmc2V0S20iOlswLDAsLTMwMDAwMDAwMDBdLCJwaXRjaCI6MC4yNSwicGxheWluZyI6ZmFsc2UsInJvbGwiOjAuNSwidmVyc2lvbiI6MSwieWF3IjotMC4yNX19';
+  const pin = O.decodePin(link);
+  assert.deepEqual([pin.name, pin.star, pin.jd], ['Café at dusk 🌒', 'TRAPPIST-1', 2461265.25]);
+  assert.ok(Math.abs(pin.au - 20.05) < 0.01);
+  for (const bad of ['', link.slice(0, 90), 'e30', 'bnVsbA', link + '"><script>']) assert.equal(O.decodePin(bad), null);
+});

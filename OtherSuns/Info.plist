@@ -8,6 +8,18 @@
 		<key>UIColorName</key>
 		<string>Void</string>
 	</dict>
+	<!-- open.html on the web site hands a shared pin to the app through this address. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.jordotech.othersuns</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>othersuns</string>
+			</array>
+		</dict>
+	</array>
 	<!-- The app makes no network calls and uses no encryption, so TestFlight asks no export-compliance questions. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

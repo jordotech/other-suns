@@ -68,8 +68,8 @@ public struct SavedLocation: Codable, Equatable, Sendable {
     }
 
     /// A pin, named after the star it is measured from until the viewer names it.
-    public init(position view: Viewpoint, created: Date) {
-        self.init(view: .position(view), scale: .real, name: "Near \(view.anchor.star)", created: created)
+    public init(position view: Viewpoint, name: String = "", created: Date) {
+        self.init(view: .position(view), scale: .real, name: name.isEmpty ? "Near \(view.anchor.star)" : name, created: created)
     }
 
     func renamed(_ name: String) -> SavedLocation {
