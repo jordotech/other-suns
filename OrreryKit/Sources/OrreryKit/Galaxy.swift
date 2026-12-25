@@ -496,15 +496,17 @@ public struct Galaxy: Sendable {
         guard case .system(let id, let picked?, _) = snap.place, snap.planetView == picked,
               opensPlanetView(star: id, planet: picked),
               let star = star(id), let planet = star.planets.first(where: { $0.id == picked }) else { return nil }
-        let radius = vp.systemRadius * snap.zoom
+        let radius = vp.systemRadius * snap.zoom, inner = 0.18
+        // The system-view dot (Warp.marks) grown for the centre, within bounds, and shrunk with its moons' dots when
+        // zooming out brings the nearest orbit in.
+        let dot = max(3, min(11, 2.2 * (planet.radius ?? 1.5).squareRoot()))
+        let full = max(9, min(20, dot * 2.5)), planetRadius = min(full, planetShare * inner * radius)
         let marks = OrreryKit.moonMarks(moons, star: id, parent: picked, center: snap.center(vp),
                                         maxRadius: radius, squash: cos(snap.tilt), lift: sin(snap.tilt),
-                                        spin: snap.spin, roll: snap.roll, dotScale: 1.6,
+                                        spin: snap.spin, roll: snap.roll, dotScale: 1.6 * planetRadius / full, inner: inner,
                                         selectedCode: snap.selectedMoon, at: snap.jd)
-        // The system-view dot (Warp.marks) grown for the centre, within bounds.
-        let dot = max(3, min(11, 2.2 * (planet.radius ?? 1.5).squareRoot()))
         return PlanetViewLayout(star: star, planet: planet, center: snap.center(vp), radius: radius,
-                                planetRadius: max(9, min(20, dot * 2.5)),
+                                planetRadius: planetRadius,
                                 color: planetColor(temp: planet.temp), marks: marks)
     }
 
@@ -664,8 +666,11 @@ public struct Galaxy: Sendable {
             // no view of its own to open.
             if snap.planetView != nil {
                 guard let view = planetView(snap, vp) else { return .nothing }
-                // The centred planet wins over a moon dot behind it.
+                // The centred planet wins over a moon dot behind it, but not over one crossing its face.
                 if hypot(view.center.x - point.x, view.center.y - point.y) <= view.planetRadius + 4 {
+                    let gap = { (mark: MoonMark) in hypot(mark.at.x - point.x, mark.at.y - point.y) }
+                    let crossing = view.marks.filter { $0.depth >= 0 && gap($0) <= $0.radius + 4 }.min { gap($0) < gap($1) }
+                    if let crossing { return .selectMoon(crossing.moon.code) }
                     return snap.selectedMoon == nil ? .nothing : .selectMoon(nil)
                 }
                 if let moon = moon(at: point, in: view.marks, within: reach) { return .selectMoon(moon) }
