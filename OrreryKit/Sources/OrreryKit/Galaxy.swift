@@ -118,9 +118,9 @@ public struct FocusLayout: Sendable {
     public let marks: [PlanetMark]
     /// Where the star's name is drawn, by its top centre, below the orbits.
     public let nameAt: SIMD2<Double>
-    /// The name's two lines (the name, and how far it is), the gap under them, and the "Tap to open" pill, in points
-    /// (#57): the pill sits `openGap` below them, and the box holding both moves with it.
-    public static let openNameHeight = 34.0
+    /// The name's line, the gap under it, and the "Tap to open" pill, in points (#57): the pill sits
+    /// `openGap` below the name, and the box holding both moves with it.
+    public static let openNameHeight = 18.0
     public static let openGap = 16.0
     public static let openPillHeight = 44.0
 
@@ -562,13 +562,25 @@ public struct Galaxy: Sendable {
         }
     }
 
-    /// "0.12 AU away", under the circled object's name: how far the eye is from it. nil outside the locked view, and
-    /// squeezed, where no distance on screen is a real one.
-    public func awayText(_ snap: Snapshot) -> String? {
-        guard case .locked(let id, let camera) = snap.place, camera.scale == .real,
-              let at = star(id)?.place(.real) else { return nil }
-        let off = at - camera.pose.position
-        return "\(countdownText(parsecs: (off * off).sum().squareRoot() * Scale.parsecs, speed: 0)) away"
+    /// How far you are from what you are looking at, such as "0.12 AU", for the control bar. In the locked view, from
+    /// the eye to the circled object; in a system, how far off the eye would be to see the orbits this big. nil where
+    /// no drawn distance is real: compressed, and the planet view's log-spaced moons. Free roam names it on the sky.
+    public func awayText(_ snap: Snapshot, _ vp: Viewport) -> String? {
+        guard snap.place.scale == .real else { return nil }
+        let units: Double
+        switch snap.place {
+        case .locked(let id, let camera):
+            guard let at = star(id)?.place(.real) else { return nil }
+            let off = at - camera.pose.position
+            units = (off * off).sum().squareRoot()
+        case .system:
+            guard let system = system(snap, vp), !system.marks.isEmpty else { return nil }
+            units = min(vp.width, vp.height) * 0.95 * system.warp.reach / system.warp.radius * Scale.au
+        case .roam:
+            return nil
+        }
+        return countdownText(parsecs: units * Scale.parsecs, speed: 0)
+            .replacingOccurrences(of: " light years", with: " ly")
     }
 
     /// How strongly the flat heart left of a circled star's name on the sky shows, 0 to 1 (#55): it is for
