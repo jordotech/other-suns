@@ -465,16 +465,16 @@ public struct Galaxy: Sendable {
     /// circling the Sun and flying past it. Only the fitted moons, whose positions are accurate. Directions are
     /// true, distances a few points on a log scale. None while the orbits, or a planet's distance from the Sun, are
     /// too small for them to read.
-    public func moonDots(_ star: Star, _ warp: Warp, _ marks: [PlanetMark], at jd: Double) -> [MoonMark] {
+    public func moonDots(_ star: Star, _ warp: Warp, _ marks: [PlanetMark], at jd: Double, spread: Double = 12) -> [MoonMark] {
         guard star.name == "Sun", warp.radius >= 60 else { return [] }
         let fitted = moons.filter { MoonFit.dotted.contains($0.code) }
         return marks.flatMap { mark in
-            let outer = mark.radius + 12
+            let outer = mark.radius + (mark.radius > 5 ? spread : 12)
             let out = mark.at - warp.center
             guard hypot(out.x, out.y) > outer + 6 else { return [MoonMark]() } // they would sit on the Sun
             return OrreryKit.moonMarks(fitted, star: star.name, parent: mark.planet.name, center: mark.at,
                                        maxRadius: outer, squash: warp.squash, lift: warp.lift, spin: warp.spin,
-                                       roll: warp.roll, dotScale: 0.75, inner: (mark.radius + 4) / outer,
+                                       roll: warp.roll, dotScale: spread > 12 ? 0.6 : 0.75, inner: (mark.radius * (spread > 12 ? 1.7 : 1) + 5) / outer,
                                        paths: false, selectedCode: nil, at: jd)
         }
     }

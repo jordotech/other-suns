@@ -11,6 +11,9 @@ struct PreferencesSheet: View {
     /// Realism (#20): real star brightness and size at true scale. Off by default, which keeps the classic dots.
     /// SkyView reads the same key and hands it to the renderer every frame.
     @AppStorage("realism") private var realism = false
+    @AppStorage("confetti") private var confetti = false
+    @AppStorage("twinkle") private var twinkle = false
+    @AppStorage("flare") private var flare = false
     /// The cross at the middle of free roam, for pointing at a star to name it and travel to it. SkyView reads it.
     @AppStorage("cross") private var cross = true
     /// Distances as they are, rather than squeezed so more fits on screen. SkyView reads it.
@@ -19,6 +22,12 @@ struct PreferencesSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("Party (trying it out)") {
+                    Toggle("Confetti stars", isOn: $confetti).tint(Theme.pink).listRowBackground(Color.clear)
+                    Toggle("Twinkle", isOn: $twinkle).tint(Theme.pink).listRowBackground(Color.clear)
+                    Toggle("Light flares", isOn: $flare).tint(Theme.pink).listRowBackground(Color.clear)
+                }
+                .foregroundStyle(Theme.ink)
                 Section("Stars to show") {
                     Picker("Stars to show", selection: $show) {
                         ForEach(StarsToShow.allCases, id: \.self) { option in

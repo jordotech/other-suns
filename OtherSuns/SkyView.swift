@@ -14,6 +14,9 @@ struct SkyView: View {
     @Bindable var sky: Sky
     /// The Realism preference (#20), set in Preferences.swift; read here so toggling it redraws the sky at once.
     @AppStorage("realism") private var realism = false
+    @AppStorage("confetti") private var confetti = false
+    @AppStorage("twinkle") private var twinkle = false
+    @AppStorage("flare") private var flare = false
     var meter: FrameMeter?
     /// The sky options, set in Preferences.swift and kept on the device; read here so changing them redraws the sky
     /// at once, and handed to Sky for the snapshots the renderer and the tap handler read.
@@ -61,7 +64,7 @@ struct SkyView: View {
                     let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate)
                     Canvas { ctx, _ in
                         let start = CACurrentMediaTime()
-                        let drawn = Renderer(galaxy: sky.galaxy, snap: snap, viewport: viewport, realism: realism, labelMemory: labelMemory).draw(&ctx)
+                        let drawn = Renderer(galaxy: sky.galaxy, snap: snap, viewport: viewport, realism: realism, party: Party(confetti: confetti, twinkle: twinkle && !reduceMotion, flare: flare, t: timeline.date.timeIntervalSinceReferenceDate), labelMemory: labelMemory).draw(&ctx)
                         meter?.record(work: CACurrentMediaTime() - start, drawn: drawn)
                     }
                 }
