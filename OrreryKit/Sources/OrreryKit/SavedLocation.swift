@@ -210,6 +210,43 @@ public struct SavedLocation: Codable, Equatable, Sendable {
     }
 }
 
+extension Galaxy {
+    /// What Search lists: the stars, planets and moons whose name holds the query, each as warping to it shows it.
+    /// An exact name comes first, then names that start with the query; stars before planets before moons.
+    public func search(_ query: String, scale: Scale = .real, limit: Int = 50, created: Date = .now) -> [SavedLocation] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return [] }
+        var ranked: [[SavedLocation.Object]] = [[], [], []]
+        func add(_ names: [String], _ object: @autoclosure () -> SavedLocation.Object) {
+            let names = names.map { $0.lowercased() }
+            guard names.contains(where: { $0.contains(q) }) else { return }
+            ranked[names.contains(q) ? 0 : names.contains { $0.hasPrefix(q) } ? 1 : 2].append(object())
+        }
+        for star in catalog.stars { add([star.name] + (Catalog.alsoKnownAs[star.name] ?? []), .star(star.id)) }
+        for star in catalog.stars { for planet in star.planets { add([planet.name], .planet(planet.id, star: star.id)) } }
+        for moon in moons { add([moon.name], .moon(name: moon.name, code: moon.code, planet: moon.parent, star: "Sun")) }
+        return ranked.joined().prefix(limit).compactMap { arriving(at: $0, scale: scale, created: created) }
+    }
+
+    /// An object nobody has saved, as warping to it shows it. A star with no measured distance has only its system.
+    public func arriving(at object: SavedLocation.Object, scale: Scale = .real, created: Date = .now) -> SavedLocation? {
+        let view: SavedLocation.View, start = Camera.overview
+        var name = object.name
+        switch object {
+        case .star(let id) where place(of: id, scale) == nil: view = .system(name: id, tilt: 0, zoom: 1)
+        case .star(let id):
+            view = .star(name: id, yaw: start.yaw, pitch: start.pitch, dist: star(id).flatMap(scale.arrival(at:)) ?? start.dist)
+        case .planet(let id, let star): view = .planet(name: id, star: star, tilt: 0, zoom: 1)
+        case .moon(let moon, let code, let planet, let star):
+            view = .moon(name: moon, code: code, planet: planet, star: star, tilt: 0, zoom: 1)
+            name = "\(moon), moon of \(planet)"
+        case .position: return nil
+        }
+        let save = SavedLocation(view: view, scale: scale, name: name, created: created)
+        return save.place(in: self) == nil ? nil : save
+    }
+}
+
 /// The saved locations, newest first, kept in a JSON file on this device.
 public struct Favorites: Sendable {
     /// nil keeps them in memory only.

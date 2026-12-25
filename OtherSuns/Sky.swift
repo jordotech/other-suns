@@ -497,9 +497,11 @@ final class Sky {
     var trying: Look?
     /// The guide is up, or the choice before it: the sky is live, and everything else waits.
     var guiding: Bool { welcome != nil && welcome != .note }
+    /// The control the guide's card is about.
+    var lit: Guide.Control? { if case .guide(let card) = welcome { Guide.cards[card].about } else { nil } }
     /// Puts everything back as it was when the guide opened.
     private var leaveGuide: (() -> Void)?
-    private var firstGuide = false
+    private(set) var firstGuide = false
 
     /// A new person's first sight: the opening view, and the choice of sky over it.
     func greet(at t: TimeInterval) {
@@ -525,15 +527,28 @@ final class Sky {
         turnGuide(to: 0, at: t)
     }
 
-    /// Shows a card over the view it is about: free roam, or home's system for the clock.
+    /// Shows a card over the view it is about: free roam, home's system for the clock and what is beside it, or home itself for its heart.
     func turnGuide(to card: Int, at t: TimeInterval) {
         guard Guide.cards.indices.contains(card) else { return closeGuide(skipped: false) }
         welcome = .guide(card)
-        if Guide.cards[card].inSystem {
+        let about = Guide.cards[card].about
+        if [.time, .tools, .saved].contains(about) {
             if case .system(Self.home, _, _) = place, planetView == nil {} else { start(at: t) }
+            if about == .saved {
+                remembering = false
+                back(at: t)
+                remembering = true
+            }
         } else if case .roam = place {} else if let view = galaxy.opening(at: clock.jd(at: t)) {
             go(to: view, at: t)
         }
+    }
+
+    /// The card before, or from a first launch's first card the choice of sky, on the one chosen.
+    func turnGuideBack(from card: Int, at t: TimeInterval) {
+        if card > 0 { return turnGuide(to: card - 1, at: t) }
+        trying = party ? .party : .calm
+        greet(at: t)
     }
 
     func closeGuide(skipped: Bool) {
@@ -770,6 +785,7 @@ final class Sky {
     private func untilChange(at t: TimeInterval) -> Double? {
         guard case .roam(let pose) = place else { return nil }
         let now = roamed(pose, at: t)
+        if case .arrived = now.trip { return 0 } // a trip begun where it ends has nothing to wait for, but has yet to land
         return now.trip.untilChange(from: now.pose)
     }
 

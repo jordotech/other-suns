@@ -98,7 +98,7 @@ struct OtherSunsApp: App {
         if let scale = Scale(rawValue: args.string(forKey: "scale") ?? "") { sky.setScale(scale, at: now + Sky.Flight.duration) }
         // -roam leaves the locked view for free roam once the flight is over: free roam beside that star.
         if raw.contains("-roam") { sky.roam(at: now + Sky.Flight.duration) }
-        // -guide 1 to -guide 5 opens the guide at that card.
+        // -guide 1 to -guide 6 opens the guide at that card.
         if args.object(forKey: "guide") != nil { sky.openGuide(at: now); sky.turnGuide(to: args.integer(forKey: "guide") - 1, at: now) }
         // -sheet search, -sheet about, -sheet saved or -sheet preferences opens that sheet over the sky.
         if let sheet = Sky.Sheet(rawValue: args.string(forKey: "sheet") ?? ""), sheet != .facts { sky.overlay = sheet }

@@ -234,6 +234,7 @@ struct SkyView: View {
                 switch Guide.cards[card].about {
                 case .navigate: NavigatePanel(sky: sky, navigating: .constant(true)).overlay { Color.clear.lit(true, radius: 18).frame(maxWidth: 560).padding(.horizontal, 16) } // as wide as the panel
                 case .time: TimeBar(sky: sky, viewport: viewport).lit(true, radius: 18).padding(.horizontal, 16)
+                case .tools: TimeBar(sky: sky, viewport: viewport).padding(.horizontal, 16) // which lights the four itself
                 default: EmptyView()
                 }
                 GuideCard(sky: sky, index: card)
@@ -422,6 +423,7 @@ private struct LockedStarName: View {
                 HStack(spacing: 0) {
                     if alpha > 0 {
                         SaveHeartButton(sky: sky, object: .star(layout.star.id), glyph: .body)
+                            .lit(sky.lit == .saved, radius: 22)
                             .frame(width: 44 * alpha)
                             .opacity(alpha)
                     }
@@ -683,7 +685,7 @@ private struct TimeBar: View {
                     AwayReadout(sky: sky, viewport: viewport, t: timeline.date.timeIntervalSinceReferenceDate)
                 }
                 Spacer(minLength: 0)
-                ViewTools(sky: sky)
+                ViewTools(sky: sky).lit(sky.lit == .tools, radius: 22)
             }
             // The date on its own line: beside the rate, with the menu rail taking
             // the bar's right end (#47), it was squeezed to a sliver on a phone.
@@ -695,7 +697,7 @@ private struct TimeBar: View {
                     date
                 }
                 Spacer(minLength: 8)
-                ViewModeSwitch(sky: sky)
+                ViewModeSwitch(sky: sky).lit(sky.lit == .tools, radius: 22)
             }
             speedRow
         }
@@ -1307,13 +1309,8 @@ private struct ViewModeSwitch: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            button(around: false, "Orbit view") {
-                ZStack {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                    Circle().frame(width: 3, height: 3)
-                }
-            }
-            button(around: true, "Look around") { Image(systemName: "arrow.up.and.down.and.arrow.left.and.right") }
+            button(around: false, "Orbit view", ToolIcon.orbit)
+            button(around: true, "Look around", ToolIcon.around)
         }
         .buttonStyle(.plain)
         .background { Capsule().fill(Theme.button).padding(.vertical, 8) }
@@ -1321,10 +1318,10 @@ private struct ViewModeSwitch: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func button(around: Bool, _ label: String, @ViewBuilder icon: () -> some View) -> some View {
+    private func button(around: Bool, _ label: String, _ symbol: String) -> some View {
         let selected = sky.looking == around
         return Button { sky.look(around: around, at: Date.timeIntervalSinceReferenceDate) } label: {
-            icon()
+            ToolIcon(symbol: symbol)
                 .font(.caption.weight(.semibold))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 34, height: 28)
@@ -1361,16 +1358,16 @@ private struct ViewTools: View {
     var body: some View {
         HStack(spacing: 0) {
             button("scope", "Reset view") { sky.resetView(at: Date.timeIntervalSinceReferenceDate) }
-            button(stars ? "sparkles" : "circle.slash", "Background stars") { stars.toggle() }
+            button("sparkles", off: !stars, "Background stars") { stars.toggle() }
                 .accessibilityAddTraits(stars ? .isSelected : [])
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.pink)
     }
 
-    private func button(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+    private func button(_ symbol: String, off: Bool = false, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            ToolIcon(symbol: symbol, off: off)
                 .font(.body.weight(.semibold))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 44, height: 44)

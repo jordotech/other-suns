@@ -45,10 +45,26 @@ final class OtherSunsUITests: XCTestCase {
         let app = launch()
         app.buttons["Search"].tap()
         app.searchFields.firstMatch.typeText("trappist")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'TRAPPIST-1'")).firstMatch.tap()
+        app.buttons["Warp TRAPPIST-1"].tap()
         sleep(UInt32(flight))
         tapCentre(app)
         XCTAssertTrue(trappistFacts(app).waitForExistence(timeout: 5))
+    }
+
+    func testSearchFindsAPlanetAndAMoonAndWarpsOrFliesThere() {
+        let app = launch("-forget")
+        app.buttons["Search"].tap()
+        app.searchFields.firstMatch.typeText("europa")
+        XCTAssertTrue(app.staticTexts["Moon of Jupiter"].waitForExistence(timeout: 5))
+        app.buttons["Warp Europa, moon of Jupiter"].tap()
+        sleep(UInt32(flight))
+        XCTAssertTrue(app.staticTexts["Europa"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Jupiter"].exists)
+        app.buttons["Search"].tap()
+        app.searchFields.firstMatch.typeText("earth")
+        XCTAssertTrue(app.staticTexts["Planet of Sun"].waitForExistence(timeout: 5))
+        app.buttons["Fly to Earth"].tap()
+        XCTAssertTrue(app.buttons["Save Earth"].waitForExistence(timeout: 15), "it lands on Earth")
     }
 
     private func waitFor(_ ruler: XCUIElement, toStartWith text: String) -> Bool {
@@ -128,7 +144,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(fromHome.label.hasSuffix("from home"))
     }
 
-    func testRecentsListsWhereYouWentAndFlySetsOffThere() {
+    func testRecentsListsWhereYouWentAndFlyGoesThere() {
         let app = launch("-focus", "TRAPPIST-1", "-forget")
         sleep(UInt32(flight))
         app.buttons["Roam"].tap()
@@ -136,8 +152,9 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Save TRAPPIST-1"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Warp TRAPPIST-1"].exists)
         app.buttons["Fly to TRAPPIST-1"].tap()
-        XCTAssertTrue(app.staticTexts["destination"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["destination"].label.hasSuffix("to TRAPPIST-1"))
+        // Already there, so the trip ends as it starts, back on the star.
+        XCTAssertTrue(app.buttons["viewing"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["viewing"].label, "TRAPPIST-1")
     }
 
     func testAndromedaStaysAtTrueScaleAndItsCardLinksToWikipedia() {
@@ -145,7 +162,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["ruler"].waitForExistence(timeout: 5))
         app.buttons["Search"].tap()
         app.searchFields.firstMatch.typeText("androm")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Andromeda'")).firstMatch.tap()
+        app.buttons["Warp Andromeda"].tap()
         sleep(UInt32(flight))
         XCTAssertEqual(app.staticTexts["ruler"].label.contains("First inch"), false) // the compressed ruler's words
         XCTAssertTrue(app.links["Wikipedia"].exists || app.buttons["Wikipedia"].exists)
@@ -155,7 +172,7 @@ final class OtherSunsUITests: XCTestCase {
         let app = launch("-forget")
         app.buttons["Search"].tap()
         app.searchFields.firstMatch.typeText("androm")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Andromeda'")).firstMatch.tap()
+        app.buttons["Warp Andromeda"].tap()
         sleep(UInt32(flight))
         // Two hearts: one beside the name in the sky, one on the card below it. The sky's rides a view redrawn
         // every frame, which XCUITest taps unreliably, so this taps the card's.
@@ -173,7 +190,7 @@ final class OtherSunsUITests: XCTestCase {
         let app = launch("-forget")
         app.buttons["Search"].tap()
         app.searchFields.firstMatch.typeText("NGC 205")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'M110'")).firstMatch.tap()
+        app.buttons["Warp M110"].tap()
         sleep(UInt32(flight))
         // Its card, like Andromeda's: a Wikipedia link and two hearts, sky and card.
         XCTAssertTrue(app.links["Wikipedia"].exists || app.buttons["Wikipedia"].exists)
@@ -1188,12 +1205,16 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Calm"].isSelected)
         app.buttons["Use this sky"].tap()
         let card = app.descendants(matching: .any)["guide-card"].firstMatch
-        for title in ["Look around", "Fly", "Go somewhere", "Speed up time", "Keep your favorites"] {
+        for title in ["Look around", "Fly", "Go somewhere", "Speed up time", "Change your view", "Keep your favorites"] {
             XCTAssertTrue(card.waitForExistence(timeout: 5))
             XCTAssertTrue(card.label.hasPrefix(title), "\(card.label)")
             switch title {
             case "Fly": XCTAssertTrue(app.descendants(matching: .any)["navigate-panel"].firstMatch.exists)
             case "Speed up time": XCTAssertTrue(app.sliders["Speed of time"].waitForExistence(timeout: 3))
+            case "Change your view": XCTAssertTrue(app.buttons["Reset view"].isHittable && app.buttons["Look around"].isHittable)
+            case "Keep your favorites":
+                let heart = app.buttons["Save Sun"].firstMatch
+                XCTAssertTrue(heart.waitForExistence(timeout: 3), "the heart the card is about")
             default: break
             }
             app.buttons[title == "Keep your favorites" ? "Explore" : "Next"].tap()
@@ -1201,6 +1222,25 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(card.waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.descendants(matching: .any)["navigate-panel"].firstMatch.exists, "back in free roam")
         XCTAssertFalse(app.staticTexts["No problem!"].exists)
+    }
+
+    func testTheGuideGoesBackACardAndToTheChoiceOfSky() {
+        let app = firstLaunch()
+        app.buttons["Calm"].tap()
+        app.buttons["Use this sky"].tap()
+        let card = app.descendants(matching: .any)["guide-card"].firstMatch
+        for _ in 0..<5 { app.buttons["Next"].tap() }
+        for title in ["Change your view", "Speed up time", "Go somewhere", "Fly", "Look around"] {
+            app.buttons["Back"].tap()
+            XCTAssertTrue(card.label.hasPrefix(title), "\(card.label)")
+        }
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.buttons["Calm"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Calm"].isSelected, "the sky already chosen")
+        app.buttons["Party"].tap()
+        app.buttons["Use this sky"].tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        XCTAssertTrue(card.label.hasPrefix("Look around"))
     }
 
     func testSkippingTheGuideSaysWhereItIsUntilPutAway() {
@@ -1248,8 +1288,8 @@ final class OtherSunsUITests: XCTestCase {
         let app = firstLaunch()
         XCTAssertTrue(app.staticTexts["Pick your sky"].isHittable)
         app.buttons["Use this sky"].tap()
-        for card in 0..<5 {
-            let on = app.buttons[card == 4 ? "Explore" : "Next"]
+        for card in 0..<6 {
+            let on = app.buttons[card == 5 ? "Explore" : "Next"]
             XCTAssertTrue(on.waitForExistence(timeout: 5) && on.isHittable, "card \(card + 1)")
             XCTAssertTrue(app.frame.contains(on.frame))
             on.tap()

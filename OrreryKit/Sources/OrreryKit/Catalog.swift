@@ -165,18 +165,6 @@ public struct Catalog: Sendable {
         self.init(stars: [.sun] + hosts + Self.otherStars(near: hosts + [.sun], csv: brightStars))
     }
 
-    /// Stars whose own name, another name it is known by, or one of whose planets' names contains
-    /// the query, those that start with it first.
-    public func search(_ query: String) -> [Star] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return [] }
-        let names = { (s: Star) in [s.name] + (Self.alsoKnownAs[s.name] ?? []) }
-        let hits = stars.filter { s in names(s).contains { $0.lowercased().contains(q) }
-            || s.planets.contains { $0.name.lowercased().contains(q) } }
-        let starts = { (s: Star) in names(s).contains { $0.lowercased().hasPrefix(q) } }
-        return hits.filter(starts) + hits.filter { !starts($0) }
-    }
-
     /// Other names an object is found by (#60): Andromeda's satellites are Messier objects with
     /// NGC numbers too, and people write the Messier number with and without its space. The web
     /// search carries the same list (Orrery/orbit.js).

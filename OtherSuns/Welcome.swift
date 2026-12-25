@@ -3,18 +3,21 @@ import SwiftUI
 
 /// The guide: a few cards over the live sky, each lighting up the control it is about.
 struct Guide {
-    enum Control { case sky, navigate, search, time, saved }
+    enum Control { case sky, navigate, search, time, tools, saved }
     let title, text: String
     let about: Control
-    /// The card is about the time bar or the hearts, which are in a system and not in free roam.
-    var inSystem = false
+    /// What each of the control's unnamed icons does.
+    var key: [(symbol: String, does: String)] = []
 
     static let cards = [
-        Guide(title: "Look around", text: "Drag anywhere on the sky to turn your view.", about: .sky),
-        Guide(title: "Fly", text: "Push the lever to set off. Or spread two fingers to move closer, and pinch to back away.", about: .navigate),
-        Guide(title: "Go somewhere", text: "Search for any star or planet, then tap Warp to jump straight there.", about: .search),
-        Guide(title: "Speed up time", text: "Inside a system, slide toward the hare and watch the planets go round.", about: .time, inSystem: true),
-        Guide(title: "Keep your favorites", text: "Tap a heart to save a place. Find it again here, or send it to a friend.", about: .saved, inSystem: true),
+        Guide(title: "Look around", text: "Drag anywhere on the sky to turn your view. Twist two fingers to tilt it.", about: .sky),
+        Guide(title: "Fly", text: "Push the lever to set off. Or spread two fingers to move closer, and pinch to back away. Tap HUD for cockpit gauges.", about: .navigate),
+        Guide(title: "Go somewhere", text: "Search for any star, planet or moon, then tap Warp to jump straight there.", about: .search),
+        Guide(title: "Speed up time", text: "Inside a system, slide toward the hare and watch the planets go round.", about: .time),
+        Guide(title: "Change your view", text: "Four buttons sit beside the clock. Try them.", about: .tools,
+              key: [("scope", "Reset the view"), ("sparkles", "Stars on or off"),
+                    (ToolIcon.orbit, "Orbit it"), (ToolIcon.around, "Look around")]),
+        Guide(title: "Keep your favorites", text: "Tap the heart by a name to save it. Find it again in the menu, or send it to a friend.", about: .saved),
     ]
 }
 
@@ -70,7 +73,7 @@ struct LookChoice: View {
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea().allowsHitTesting(false)
         }
-        .onAppear { sky.trying = reduceMotion ? .calm : .party }
+        .onAppear { if sky.trying == nil { sky.trying = reduceMotion ? .calm : .party } }
     }
 }
 
@@ -82,22 +85,46 @@ struct GuideCard: View {
 
     var body: some View {
         let card = Guide.cards[index], last = index == Guide.cards.count - 1
+        let first = index == 0 && !sky.firstGuide // before the first launch's first card is the choice of sky
         VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(card.title).font(.title2.bold()).foregroundStyle(Theme.ink)
+                    .padding(.trailing, last ? 0 : 84) // clear of Skip this
                 Text(card.text).font(.body).foregroundStyle(Theme.ink.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
+                if !card.key.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), alignment: .leading)], alignment: .leading, spacing: 10) {
+                        ForEach(card.key, id: \.symbol) { item in
+                            HStack(spacing: 8) {
+                                ToolIcon(symbol: item.symbol).foregroundStyle(Theme.pink).frame(width: 26)
+                                Text(item.does).foregroundStyle(Theme.ink)
+                            }
+                            .font(.subheadline.weight(.semibold))
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(card.title). \(card.text) Card \(index + 1) of \(Guide.cards.count).")
+            .accessibilityLabel("\(card.title). \(card.text) \(card.key.map { $0.does + ". " }.joined())Card \(index + 1) of \(Guide.cards.count).")
             .accessibilityIdentifier("guide-card")
             .accessibilityFocused($reading)
-            HStack {
-                Button { sky.closeGuide(skipped: true) } label: {
-                    Text("Skip this").font(.body.weight(.semibold)).foregroundStyle(Theme.dim)
-                        .frame(minHeight: 44).contentShape(Rectangle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .topTrailing) {
+                if !last {
+                    Button { sky.closeGuide(skipped: true) } label: {
+                        Text("Skip this").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.dim)
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .padding(.top, -8) // level with the title
                 }
-                .opacity(last ? 0 : 1).disabled(last).accessibilityHidden(last)
+            }
+            HStack {
+                Button { sky.turnGuideBack(from: index, at: Date.timeIntervalSinceReferenceDate) } label: {
+                    Text("Back").font(.body.weight(.semibold)).foregroundStyle(Theme.dim)
+                        .frame(minWidth: 60, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+                .opacity(first ? 0 : 1).disabled(first).accessibilityHidden(first)
                 Spacer()
                 HStack(spacing: 7) {
                     ForEach(Guide.cards.indices, id: \.self) { dot in
@@ -121,6 +148,29 @@ struct GuideCard: View {
         .frame(maxWidth: .infinity)
         .onAppear { reading = true }
         .onChange(of: index) { reading = true }
+    }
+}
+
+/// A view button's icon, the same on the button and in the guide.
+struct ToolIcon: View {
+    nonisolated static let orbit = "arrow.triangle.2.circlepath", around = "arrow.up.and.down.and.arrow.left.and.right"
+    let symbol: String
+    /// Struck through, for something switched off: sparkles has no slashed symbol of its own.
+    var off = false
+
+    var body: some View {
+        Image(systemName: symbol)
+            .overlay { if symbol == Self.orbit { Circle().frame(width: 3, height: 3) } }
+            .overlay {
+                if off {
+                    ZStack {
+                        Capsule().frame(width: 5, height: 26).blendMode(.destinationOut) // a gap either side of the line
+                        Capsule().frame(width: 2, height: 26)
+                    }
+                    .rotationEffect(.degrees(45)) // between the stars, not through the big one
+                }
+            }
+            .compositingGroup()
     }
 }
 
