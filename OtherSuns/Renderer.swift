@@ -47,8 +47,7 @@ struct Renderer {
         let clouds = Set((["Andromeda"] + Andromeda.satellites.keys).filter { galaxy.drawsAsCloud($0, snap) }.compactMap(galaxy.index(of:)))
         galaxy.forEachDot(snap, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
             if clouds.contains(i) { return }
-            // Colour by planets, as the web app: turquoise with planets, purple with none known, in place of temperature.
-            let color = snap.tint ? (stars[i].planets.isEmpty ? 0x8B5CF6 : 0x19E3D0) : starColor(teff: stars[i].teff)
+            let color = lightColor(stars[i])
             // Realism off: main's classic dot, unchanged. On: brightness and size from the eye (#20).
             let x = (p.x - viewport.width / 2) / focal, y = (p.y - viewport.height / 2) / focal
             let dot = galaxyDot(stars[i], depth: p.z, offset: x * x + y * y, focal: focal, scale: scale, realism: realism)
@@ -65,11 +64,7 @@ struct Renderer {
         sky.opacity = circling == nil ? 1 : 0.45 // the circled star stands out
         // Glows first, under the dots, brightest handful only.
         for glow in glows.sorted(by: { $0.magnitude < $1.magnitude }).prefix(Self.maxGlows) {
-            let r = glow.diameter * 2.2
-            let fade = Gradient(stops: [.init(color: Color(hex: glow.color).opacity(0.35 * glow.opacity), location: 0),
-                                        .init(color: Color(hex: glow.color).opacity(0), location: 1)])
-            sky.fill(Path(ellipseIn: CGRect(x: glow.at.x - r, y: glow.at.y - r, width: r * 2, height: r * 2)),
-                     with: .radialGradient(fade, center: glow.at, startRadius: 0, endRadius: r))
+            halo(&sky, at: glow.at, diameter: glow.diameter, color: glow.color, opacity: glow.opacity)
         }
         for (key, path) in paths {
             sky.fill(path, with: .color(Color(hex: UInt32(key >> 3), opacity: Self.opacityLevels[Int(key & 7)])))
@@ -78,7 +73,10 @@ struct Renderer {
         // In free roam, a star passed close enough shows its orbits, drawn as the locked view draws its star's.
         let flybys = circling == nil ? galaxy.flybys(snap, viewport) : []
         for layout in flybys { drawFocus(&ctx, layout, camera: nil) }
-        if let circling, let layout = galaxy.focus(snap, viewport) { drawFocus(&ctx, layout, camera: circling.camera) }
+        if let circling, let layout = galaxy.focus(snap, viewport) {
+            starlight(&ctx, layout.star, at: CGPoint(x: layout.center.x, y: layout.center.y), distance: circling.camera.dist)
+            drawFocus(&ctx, layout, camera: circling.camera)
+        }
         if circling?.id != "Sun", !flybys.contains(where: { $0.star.id == "Sun" }),
            let sun = snap.place.project(.zero, viewport) {
             let at = CGPoint(x: sun.x, y: sun.y)
@@ -86,6 +84,28 @@ struct Renderer {
             label(&ctx, "Sun (you)", at: CGPoint(x: at.x + 11, y: at.y), anchor: .leading, color: Theme.pink, backed: true)
         }
         return drawn
+    }
+
+    /// Colour by planets, as the web app: turquoise with planets, purple with none known, in place of temperature.
+    private func lightColor(_ star: Star) -> UInt32 {
+        snap.tint ? (star.planets.isEmpty ? 0x8B5CF6 : 0x19E3D0) : starColor(teff: star.teff)
+    }
+
+    private func halo(_ ctx: inout GraphicsContext, at p: CGPoint, diameter: Double, color: UInt32, opacity: Double) {
+        let r = diameter * 2.2
+        let fade = Gradient(stops: [.init(color: Color(hex: color).opacity(0.35 * opacity), location: 0),
+                                    .init(color: Color(hex: color).opacity(0), location: 1)])
+        ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                 with: .radialGradient(fade, center: p, startRadius: 0, endRadius: r))
+    }
+
+    /// The light of the star being viewed, under its own dot, as free roam shows it from `distance` galaxy units: the
+    /// other stars are dimmed around it, so it is not drawn with them.
+    private func starlight(_ ctx: inout GraphicsContext, _ star: Star, at p: CGPoint, distance: Double) {
+        guard realism, snap.place.scale == .real, !galaxy.drawsAsCloud(star.id, snap) else { return }
+        let light = starDot(star, distance: distance * Scale.parsecs, focal: min(viewport.width, viewport.height) * 0.95)
+        if light.diameter >= 4.5 { halo(&ctx, at: p, diameter: light.diameter, color: lightColor(star), opacity: light.opacity) }
+        dot(&ctx, at: p, diameter: light.diameter, color: Color(hex: lightColor(star)).opacity(light.opacity))
     }
 
     /// Andromeda's dots, one path per kind of light: warm for old stars, blue for young ones.
@@ -128,8 +148,11 @@ struct Renderer {
 
     private func drawSystem(_ ctx: inout GraphicsContext, selected: Planet.ID?) {
         guard let system = galaxy.system(snap, viewport) else { return }
-        drawOrbits(&ctx, system.warp, system.star, system.marks, selected: selected, zoneLimit: .infinity)
         let center = CGPoint(x: viewport.systemCenter.x + snap.pan.x, y: viewport.systemCenter.y + snap.pan.y)
+        // From as far off as the orbits' size says, as `awayText` has it; 1 AU when there are none to go by.
+        let away = system.marks.isEmpty ? 1 : min(viewport.width, viewport.height) * 0.95 * system.warp.reach / system.warp.radius
+        starlight(&ctx, system.star, at: center, distance: away * Scale.au)
+        drawOrbits(&ctx, system.warp, system.star, system.marks, selected: selected, zoneLimit: .infinity)
         dot(&ctx, at: center, diameter: 12, color: Color(hex: starColor(teff: system.star.teff)))
         if system.marks.isEmpty {
             let note = system.star.planets.isEmpty ? "No planets are known around this star." : "No planet here has a measured orbit."
