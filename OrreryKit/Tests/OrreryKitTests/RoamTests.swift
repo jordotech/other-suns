@@ -38,10 +38,22 @@ func onScreen(_ point: SIMD3<Double>, _ pose: Pose) -> SIMD2<Double>? {
     }
 }
 
-@Test func lookingUpOrDownStopsShortOfStraightUp() {
-    let eye = Pose(position: .zero, yaw: 0, pitch: 0)
-    #expect(eye.turned(dx: 0, dy: 1e6, side: phone.width).pitch == 1.5)
-    #expect(eye.turned(dx: 0, dy: -1e6, side: phone.width).pitch == -1.5)
+// Looking steeply down, a sideways drag must slide the sky, not spin it: about the galaxy's vertical it would.
+@Test(arguments: [-1.4, -0.9, 0, 1.2]) func aSidewaysDragSlidesTheSkyWithoutSpinningIt(_ pitch: Double) throws {
+    var eye = Pose(position: [1, 2, 3], yaw: 0.6, pitch: pitch)
+    let (_, up, forward) = Heading(yaw: 0.6, pitch: pitch, roll: 0).axes
+    let low = eye.position + forward * 2, high = low + up * 0.02
+    for _ in 0..<10 { eye = eye.turned(dx: 10, dy: 0, side: phone.width) }
+    let a = try #require(onScreen(low, eye)), b = try #require(onScreen(high, eye))
+    #expect(a.x > middle.x + 95 && abs(a.y - middle.y) < 1e-6, "\(a)")
+    #expect(abs(atan2(b.x - a.x, a.y - b.y)) < 1e-6, "still upright")
+}
+
+@Test func lookingUpGoesOverTheTop() {
+    var eye = Pose(position: .zero, yaw: 0, pitch: 0)
+    let step = Double.pi / 100 * phone.width * 0.95 // a hundred drags make half a turn
+    for _ in 0..<100 { eye = eye.turned(dx: 0, dy: step, side: phone.width) }
+    #expect((eye.forward * SIMD3(0, 0, 1)).sum() < -0.999_999 && abs(abs(eye.roll) - .pi) < 1e-6 && eye.isFinite)
 }
 
 // Roam and back: the eye stays exactly where the locked view's camera was.

@@ -82,11 +82,11 @@ public struct Pose: Sendable, Equatable {
     }
 
     /// Turned by a drag of dx, dy points on a screen whose shorter side is `side`, so the sky in the middle of the screen
-    /// moves with the finger. It stops short of looking straight up or down.
+    /// moves with the finger. It turns about the screen's own axes, over the top and all: about the galaxy's vertical, a
+    /// sideways drag while looking steeply down would spin the sky.
     public func turned(dx: Double, dy: Double, side: Double) -> Pose {
-        let focal = side * 0.95, cr = cos(roll), sr = sin(roll)
-        let level = SIMD2(dx * cr - dy * sr, dx * sr + dy * cr) // the drag as it would be with no roll
-        return Pose(origin: origin, offset: offset, yaw: yaw - level.x / focal, pitch: max(-1.5, min(1.5, pitch + level.y / focal)), roll: roll)
+        let focal = side * 0.95, to = Heading(yaw: yaw, pitch: pitch, roll: roll).swung(right: -dx / focal, up: dy / focal)
+        return Pose(origin: origin, offset: offset, yaw: to.yaw, pitch: to.pitch, roll: to.roll)
     }
 
     /// "x,y,z,yaw,pitch" and optionally ",roll": parsecs from the Sun and degrees, as the `-pose` launch argument takes it.

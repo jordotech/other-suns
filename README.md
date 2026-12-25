@@ -39,7 +39,7 @@ Or open `OtherSuns.xcodeproj` and run the **OtherSuns** scheme.
 
 The app opens on the solar system, with its planets moving. Tap **Galaxy**, then **Roam**, for free roam. Free roam is always true scale.
 
-- Drag with one finger to look around. The sky moves with your finger.
+- Drag with one finger to look around. The sky moves with your finger and never spins under it, so after a long look about you may be tilted; twist two fingers to level out.
 - Spread two fingers to move the way you face, and pinch to move back. Each step is a share of the distance to the nearest star, so you slow down beside a star and speed up in the empty space between them.
 - Tap a star or the Sun's ring to fly there, or choose a star in Search. The view then locks on that star: a banner says which star you are viewing, the view circles it, pinching zooms, and the ruler, zoom slider and scale switch appear. Tap the star again, its orbits, or **Tap to open** under it to open its system; a tap there never flies to a background star behind the orbits.
 - Tap **Roam**, the pink outlined button beside the banner, to float free again from exactly where you are. Back from a system returns to the locked view of its star.
