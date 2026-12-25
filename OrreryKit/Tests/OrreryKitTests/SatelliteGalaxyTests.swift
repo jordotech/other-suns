@@ -10,10 +10,10 @@ private func satellite(_ name: String) -> Star? { catalog.stars.first { $0.name 
 
 @Test func searchFindsEachSatelliteByEachOfItsNames() {
     for query in ["M32", "M 32", "Messier 32", "NGC 221"] {
-        #expect(catalog.search(query).first?.name == "M32", "searching \(query) does not find M32 first")
+        #expect(galaxy.search(query).first?.name == "M32", "searching \(query) does not find M32 first")
     }
     for query in ["M110", "M 110", "Messier 110", "NGC 205"] {
-        #expect(catalog.search(query).first?.name == "M110", "searching \(query) does not find M110 first")
+        #expect(galaxy.search(query).first?.name == "M110", "searching \(query) does not find M110 first")
     }
 }
 
@@ -137,7 +137,7 @@ private func circlingSatellite(_ name: String) -> (Star, Camera)? {
     // Andromeda itself behaves as before.
     #expect(andromeda.kind == "galaxy" && andromeda.distance == 765_000 && andromeda.vmag == 3.44)
     #expect(Scale.real.arrival(at: andromeda) == 1600)
-    #expect(catalog.search("Andromeda").first?.name == "Andromeda")
+    #expect(galaxy.search("Andromeda").first?.name == "Andromeda")
     #expect(Facts.of(andromeda, year: 2026).joined(separator: " ").contains("illustration"))
     #expect(sky.skyHeartAlpha(here) == 1)
     #expect(sky.titleObject(here, moon: nil) == .star("Andromeda"))

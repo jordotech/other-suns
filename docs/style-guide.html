@@ -69,6 +69,17 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <h2>Screen names and flow</h2>
 <p class="intro">Use these names in tickets and handoffs. Screenshots are from an iPhone 18 Pro simulator; under each is the launch argument that opens it (always add <code>-forget</code>). Select an image to enlarge it.</p>
 <p class="intro">Flow: <strong>System</strong> ⇄ <em>Galaxy</em> ⇄ <strong>Locked Star</strong>; <em>Roam</em> leaves it for <strong>Free Roam</strong>; tapping a star flies back to a locked view. A system without planets has no time bar, only the view switch.</p>
+<h3 class="screen-group">First launch</h3>
+<div class="screen-grid">
+<figure class="panel screen-card" id="screen-welcome">
+<figcaption><h4><a href="#screen-welcome">Pick Your Sky</a></h4><p class="note">The whole sky previews Calm or Party. Nothing else shows.</p><p class="note"><code>-welcome</code></p></figcaption>
+<a class="screen-image" href="screens/welcome.png"><img src="screens/welcome.png" alt="The solar system in party colors with a Calm and Party switch and a Use this sky button." width="603" height="1311" loading="lazy"></a>
+</figure>
+<figure class="panel screen-card" id="screen-guide">
+<figcaption><h4><a href="#screen-guide">Guide</a></h4><p class="note">Six cards over the live sky. The control each is about glows pink.</p><p class="note"><code>-guide 5 -look party</code></p></figcaption>
+<a class="screen-image" href="screens/guide.png"><img src="screens/guide.png" alt="The Change your view card, naming the four glowing buttons in the time bar above it." width="603" height="1311" loading="lazy"></a>
+</figure>
+</div>
 <h3 class="screen-group">Explore</h3>
 <div class="screen-grid">
 <figure class="panel screen-card" id="screen-solar-system">
@@ -95,7 +106,7 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <h3 class="screen-group">Sheets</h3>
 <div class="screen-grid">
 <figure class="panel screen-card" id="screen-search">
-<figcaption><h4><a href="#screen-search">Search</a></h4><p class="note">Suggestions under “Worth a visit” until you type.</p><p class="note"><code>-sheet search</code></p></figcaption>
+<figcaption><h4><a href="#screen-search">Search</a></h4><p class="note">Suggestions under “Worth a visit” until you type. Each row is a saved location’s: heart, name, kind, distance, Warp and Fly.</p><p class="note"><code>-sheet search</code></p></figcaption>
 <a class="screen-image" href="screens/search.png"><img src="screens/search.png" alt="The search sheet with suggested stars and the keyboard." width="603" height="1311" loading="lazy"></a>
 </figure>
 <figure class="panel screen-card" id="screen-saved">
@@ -107,7 +118,7 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <a class="screen-image" href="screens/recents.png"><img src="screens/recents.png" alt="Recent locations listing TRAPPIST-1 with Warp and Fly buttons." width="603" height="1311" loading="lazy"></a>
 </figure>
 <figure class="panel screen-card" id="screen-preferences">
-<figcaption><h4><a href="#screen-preferences">Preferences</a></h4><p class="note">Inline choices and pink switches.</p><p class="note"><code>-sheet preferences</code></p></figcaption>
+<figcaption><h4><a href="#screen-preferences">Preferences</a></h4><p class="note">Inline choices and pink switches. Calm or Party sets the four switches under it; with your own mix, neither is selected.</p><p class="note"><code>-sheet preferences</code></p></figcaption>
 <a class="screen-image" href="screens/preferences.png"><img src="screens/preferences.png" alt="The Preferences sheet." width="603" height="1311" loading="lazy"></a>
 </figure>
 <figure class="panel screen-card" id="screen-about">
@@ -159,11 +170,13 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <div class="grid">
 <div class="panel"><h3>Primary and quiet actions</h3><div class="row"><span class="pill filled">Warp</span><span class="pill">Fly</span><span class="pill">Today</span></div><p class="note">Filled pink with void text is the way on (Warp, Stop here, Resume). Quiet tint with ink text is the other choice (Fly, Cancel).</p></div>
 <div class="panel"><h3>Place switch</h3><div class="row"><span class="switch"><span class="pill">‹ Galaxy</span><span class="pill filled">Sun</span></span></div><div class="row"><span class="switch"><span class="pill">‹ Galaxy</span><span class="pill">Sun</span><span class="pill filled">Jupiter</span></span></div><p class="note">The full path. Filled is where you are and does nothing. Plain goes back. Long names truncate with an ellipsis at the end.</p></div>
-<div class="panel"><h3>View tools</h3><div class="row" style="color:var(--pink)"><span class="pill" style="background:none" aria-label="Reset view">⌖</span><span class="pill" style="background:none" aria-label="Background stars">✦</span></div><p class="note">Pink icons at the top right of the time bar or zoom bar: Reset view, then Background stars (<code>sparkles</code> on, <code>circle.slash</code> off).</p></div>
+<div class="panel"><h3>View tools</h3><div class="row" style="color:var(--pink)"><span class="pill" style="background:none" aria-label="Reset view">⌖</span><span class="pill" style="background:none" aria-label="Background stars">✦</span></div><p class="note">Pink icons at the top right of the time bar or zoom bar: Reset view, then Background stars (<code>sparkles</code> on, struck through off).</p></div>
 <div class="panel"><h3>Tap to open</h3><div class="row"><span class="pill over outline">Tap to open ›</span></div><p class="note">The one outlined pill: an action drawn on the sky under the circled star.</p></div>
-<div class="panel"><h3>Menu rail</h3><div class="row"><span class="menu" aria-label="Menu in free roam"><div><span class="cap">⌃</span><span>⌕</span><span class="on">🚀︎</span><span>⌂</span><span>♡</span><span class="cap">⌄</span></div></span></div><p class="note">44 wide, ink icons, a 1.5 pink → purple → turquoise border. Search, Navigate (free roam only), Home, Saved, Recent, Preferences, About. The open panel’s item has a purple 45% fill. The top arrow folds the menu. Only whole 52-point rows show; when some are hidden a bottom arrow steps down one, and at the end returns to the top.</p></div>
+<div class="panel"><h3>Menu rail</h3><div class="row"><span class="menu" aria-label="Menu in free roam"><div><span class="cap">⌃</span><span>⌕</span><span class="on">🚀︎</span><span>⌂</span><span>♡</span><span class="cap">⌄</span></div></span></div><p class="note">44 wide, ink icons, a 1.5 pink → purple → turquoise border. Search, Navigate (free roam only), Home, Saved, Recent, Preferences, Guide, About. The item the guide is pointing at has a glowing pink disc. The open panel’s item has a purple 45% fill. The top arrow folds the menu. Only whole 52-point rows show; when some are hidden a bottom arrow steps down one, and at the end returns to the top.</p></div>
 <div class="panel"><h3>Zoom control</h3><div class="row"><span class="pill over" aria-label="Zoom in">+</span><span class="pill over" aria-label="Zoom out">−</span></div><p class="note">A capsule under the menu in every view: + and − with a spring-loaded thumb between. The scroll wheel zooms too.</p></div>
 <div class="panel"><h3>Over the sky</h3><div class="row"><span class="pill over">Sun · 8 planets</span></div><p class="note"><code>Theme.surface</code> at 85%: capsules for tags and controls, radius 18 panels for bars. When a raised drawer leaves no room for the menu, a round Search button stands in.</p></div>
+<div class="panel"><h3>Notes</h3><div class="row"><span class="pill over">Go to TOI-2025?</span><span class="pill filled">Go</span><span class="pill" style="background:none;color:var(--dim)">✕</span></div><p class="note"><code>NoteBar</code>, above the bars: a headline, a dim line under it, perhaps one filled button, and a dim ✕. It stays until it is put away. Used to ask before going more than 100 light years, for a friend’s link, and to say where the guide is.</p></div>
+<div class="panel"><h3>Calm and Party</h3><p class="note">Party gives each star one of the five star colors at random, lets it twinkle, and lights giants and the Sun with a glow. Preferences switches each effect by itself. Controls look the same in both. With Reduce Motion nothing twinkles or turns.</p></div>
 <div class="panel"><h3>Save heart</h3><div class="row"><span class="pill over" style="color:var(--dim)" aria-label="Not saved">♡</span><span class="pill over" style="color:var(--pink)" aria-label="Saved">♥</span></div><p class="note">Dim outline, then pink fill, with a light haptic. Sits immediately left of the name.</p></div>
 <div class="panel"><h3>Save pin</h3><div class="row"><span class="pill" style="background:none;border:1px solid var(--dim);color:var(--dim)">Save</span><span class="pill" style="background:var(--turquoise);color:var(--void)">Saved</span></div><p class="note">A map pin with “Save”, in the Navigate panel’s bottom left corner, across from the HUD switch and the same size. Turquoise “Saved” for 1.5 seconds. In the saved list a pink pin stands where the heart does. A ⋯ menu before Warp holds Share and Remove for every row; a pin’s also has Rename, and asks before it removes. A friend’s link shows a bar over the panel: the name, “Shared with you”, a filled Save and a dim ✕.</p></div>
 <div class="panel"><h3>Sliders</h3><p class="note">Pink tint. Zoom bar (− / +), time speed (turtle / hare) with the rate in pink above the date, and the Navigate lever with a center zero and notch labels. All logarithmic.</p></div>

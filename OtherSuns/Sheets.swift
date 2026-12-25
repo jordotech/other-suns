@@ -125,28 +125,25 @@ struct SearchSheet: View {
     private static let suggestions = ["Sun", "TRAPPIST-1", "Proxima Cen", "Kepler-90", "HD 80606", "55 Cnc"]
 
     var body: some View {
-        let results = query.isEmpty ? Self.suggestions.compactMap(sky.galaxy.star) : Array(sky.galaxy.catalog.search(query).prefix(50))
+        let scale: Scale = sky.trueScale ? .real : .compressed
+        let results = query.isEmpty ? Self.suggestions.compactMap { sky.galaxy.arriving(at: .star($0), scale: scale) }
+            : sky.galaxy.search(query, scale: scale)
         NavigationStack {
             List {
-                Section(query.isEmpty ? "Worth a visit" : "") {
-                    ForEach(results) { star in
-                        Button { sky.visit(star.id, at: Date.timeIntervalSinceReferenceDate) } label: {
-                            HStack {
-                                Text(star.name).foregroundStyle(Theme.ink)
-                                Spacer()
-                                Text(star.kind != "star" ? star.kind
-                                     : star.planets.isEmpty ? "no known planets" : "\(star.planets.count) planet\(star.planets.count == 1 ? "" : "s")")
-                                    .foregroundStyle(Theme.dim)
-                            }
-                        }
-                        .listRowBackground(Color.clear)
+                Section {
+                    ForEach(results, id: \.object) { found in
+                        PlaceRow(sky: sky, save: found)
+                            .contentShape(Rectangle())
+                            .onTapGesture { sky.go(to: found, at: Date.timeIntervalSinceReferenceDate) } // anywhere else on the row warps too
                     }
+                } header: {
+                    if query.isEmpty { Text("Worth a visit") }
                 }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .overlay { if !query.isEmpty, results.isEmpty { ContentUnavailableView.search(text: query) } }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "A star or a planet")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "A star, planet or moon")
             .searchFocused($focused)
             .navigationTitle("Search")
             .navigationBarTitleDisplayMode(.inline)
@@ -160,7 +157,6 @@ struct SearchSheet: View {
 struct PlacesSheet: View {
     let sky: Sky
     let recent: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var renaming: SavedLocation?
     @State private var newName = ""
     @State private var removing: SavedLocation?
@@ -169,15 +165,7 @@ struct PlacesSheet: View {
         let places = recent ? sky.recents.found(in: sky.galaxy) : sky.saved
         NavigationStack {
             List(places, id: \.object) { save in
-                // Buttons beside the name; at accessibility text sizes there is no room, so under it.
-                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                    : AnyLayout(HStackLayout(spacing: 8))
-                layout {
-                    name(save).frame(maxWidth: .infinity, alignment: .leading)
-                    buttons(save)
-                }
-                .padding(.vertical, 4)
-                .listRowBackground(Color.clear)
+                PlaceRow(sky: sky, save: save) { if !recent { menu(save) } }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -204,16 +192,6 @@ struct PlacesSheet: View {
         }
     }
 
-    @ViewBuilder private func icon(_ save: SavedLocation) -> some View {
-        if case .position = save.view {
-            PinIcon().fill(Theme.pink, style: FillStyle(eoFill: true)).frame(width: 17, height: 23)
-                .frame(width: 44, height: 44, alignment: .leading)
-                .accessibilityElement().accessibilityLabel("Position")
-        } else {
-            SaveHeartButton(sky: sky, object: save.object, glyphAlignment: .leading, keeping: save)
-        }
-    }
-
     /// What can be done to a save besides going there. Only a pin has a name of its own to change.
     private func menu(_ save: SavedLocation) -> some View {
         Menu {
@@ -231,22 +209,53 @@ struct PlacesSheet: View {
         }
         .accessibilityLabel("More for \(save.name)")
     }
+}
 
-    private func name(_ save: SavedLocation) -> some View {
+/// A place in a list: its heart, what it is and how far, and the ways to go there.
+struct PlaceRow<Extra: View>: View {
+    let sky: Sky
+    let save: SavedLocation
+    /// Goes before Warp and Fly.
+    @ViewBuilder var extra: Extra
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Buttons beside the name; at accessibility text sizes there is no room, so under it.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            name.frame(maxWidth: .infinity, alignment: .leading)
+            buttons
+        }
+        .padding(.vertical, 4)
+        .listRowBackground(Color.clear)
+    }
+
+    @ViewBuilder private var icon: some View {
+        if case .position = save.view {
+            PinIcon().fill(Theme.pink, style: FillStyle(eoFill: true)).frame(width: 17, height: 23)
+                .frame(width: 44, height: 44, alignment: .leading)
+                .accessibilityElement().accessibilityLabel("Position")
+        } else {
+            SaveHeartButton(sky: sky, object: save.object, glyphAlignment: .leading, keeping: save)
+        }
+    }
+
+    private var name: some View {
         HStack(spacing: 4) {
-            icon(save)
+            icon
             VStack(alignment: .leading, spacing: 2) {
                 Text(save.title).foregroundStyle(Theme.ink)
-                Text(kind(save)).font(.footnote).foregroundStyle(Theme.dim)
+                Text(kind).font(.footnote).foregroundStyle(Theme.dim)
                 // One fact a line, so the buttons beside them always fit.
-                Text(distance(save).replacingOccurrences(of: " · ", with: "\n")).font(.footnote).foregroundStyle(Theme.dim)
+                Text(distance.replacingOccurrences(of: " · ", with: "\n")).font(.footnote).foregroundStyle(Theme.dim)
             }
         }
     }
 
-    private func buttons(_ save: SavedLocation) -> some View {
+    private var buttons: some View {
         HStack(spacing: 8) {
-            if !recent { menu(save) }
+            extra
             pill("Warp", "Warp \(save.name)", filled: true) { sky.go(to: save, at: Date.timeIntervalSinceReferenceDate) }
             pill("Fly", "Fly to \(save.name)", filled: false) { sky.fly(toward: save, at: Date.timeIntervalSinceReferenceDate) }
                 // A place with no measured distance has nowhere to fly to.
@@ -255,7 +264,7 @@ struct PlacesSheet: View {
     }
 
     /// What the named thing is, which its name alone does not say.
-    private func kind(_ save: SavedLocation) -> String {
+    private var kind: String {
         switch save.object {
         case .position:
             guard case .position(let view) = save.view else { return "" }
@@ -271,14 +280,17 @@ struct PlacesSheet: View {
     }
 
     /// Worked out as the sheet opens; you cannot move with it open, so it needs no live count.
-    private func distance(_ save: SavedLocation) -> String {
+    private var distance: String {
         guard let place = sky.galaxy.place(of: save.star, .real) else { return "Distance not measured" }
         // A pin's star says where it is; its own name may say anything.
         if case .position(let view) = save.view, let pose = sky.galaxy.pose(view) {
             let off = pose.off(to: place)
             return lengthText(parsecs: (off * off).sum().squareRoot() * Scale.parsecs).replacingOccurrences(of: " light years", with: " ly") + " from \(save.star)"
         }
-        return savedDistanceText(place: place, you: sky.you(at: Date.timeIntervalSinceReferenceDate), home: sky.homePlace)
+        let text = savedDistanceText(place: place, you: sky.you(at: Date.timeIntervalSinceReferenceDate), home: sky.homePlace)
+        if case .star = save.object { return text }
+        // Measured to its star, so being there is only being in its system.
+        return text.replacingOccurrences(of: " · Home", with: "").replacingOccurrences(of: "You are here", with: "In this system")
     }
 
     /// Both buttons stay in sight, so neither hides behind a swipe. Borderless, so a tap on the row presses neither.
@@ -297,6 +309,10 @@ struct PlacesSheet: View {
     }
 }
 
+extension PlaceRow where Extra == EmptyView {
+    init(sky: Sky, save: SavedLocation) { self.init(sky: sky, save: save) {} }
+}
+
 struct AboutSheet: View {
     let sky: Sky
 
@@ -313,15 +329,17 @@ struct AboutSheet: View {
                     Text("The Solar System: [NASA JPL's approximate orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html), good from 3000 BC to AD 3000.")
                     Text("Our Moon: the ELP2000-82 lunar theory, as shortened by Jean Meeus, with coefficients from [Astropy](https://www.astropy.org). Astropy's license is at the end.")
                     Text("Moons: NASA/JPL Solar System Dynamics. Data retrieved on 2026-12-17. [Planetary Satellite Mean Elements](https://ssd.jpl.nasa.gov/sats/elem/), Planetary Satellite Physical Parameters, and Planetary Satellite Discovery Circumstances. The larger moons' orbits are fitted to JPL Horizons positions for 2000-2050. https://ssd.jpl.nasa.gov — public domain, columns selected and joined. There are no confirmed exomoons.")
+                    Text("Constellations: the International Astronomical Union's boundaries of 1930, from CDS catalog [VI/49](https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/49), by Davenhall and Leggett.")
                     Text("The Andromeda Galaxy: images from WISE and GALEX, through [NASA SkyView](https://skyview.gsfc.nasa.gov). This publication makes use of data products from the Wide-field Infrared Survey Explorer, which is a joint project of the University of California, Los Angeles, and the Jet Propulsion Laboratory/California Institute of Technology, funded by NASA. Based on observations made with the NASA Galaxy Evolution Explorer, operated for NASA by the California Institute of Technology under contract NAS5-98034.")
                     heading("What is real")
                     Text("The direction of each star from the Sun, and each planet's year, orbit size and orbit shape where they have been measured.")
                     heading("What is not")
                     Text("Stars and planets are drawn as dots, far bigger than they are. Distances and orbit sizes are true to scale until you switch True scale off; then distances between stars are squeezed and orbits hugely enlarged.")
+                    Text("The Party sky's star colors, twinkling and flares are made up, and it draws giant planets and moons bigger. The Calm sky has true star colors.")
                     Text("The dots that draw the Andromeda Galaxy are not stars. They are placed where infrared and ultraviolet light was seen, on a flat tilted disc. Its depth, thickness and central bulge are invented.")
                     Text("Orbits around other stars are drawn flat. How they tilt is mostly unmeasured.")
                     Text("A dashed orbit means the planet's place along it is a guess.")
-                    Text("The green band is a rough habitable zone, where water could be liquid. It does not mean a planet could support life.")
+                    Text("The turquoise band is a rough habitable zone, where water could be liquid. It does not mean a planet could support life.")
                     Text("This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.")
                         .font(.footnote).foregroundStyle(Theme.dim).padding(.top, 8)
                     Text(verbatim: Self.astropyLicense)

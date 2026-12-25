@@ -81,15 +81,34 @@ import Testing
     ])
 }
 
-@Test func searchFindsStarsByTheirOwnOrTheirPlanetsNamesPrefixFirst() {
+@Test func searchFindsStarsPlanetsAndMoonsExactNameThenPrefixFirst() {
     let star = { (name: String, planets: [String]) in
         Star(name: name, distance: 1, ra: 0, dec: 0, teff: nil, radius: nil, mass: nil, spectral: nil, planets: planets.map { Planet(name: $0) })
     }
-    let c = Catalog(stars: [star("HD 1", ["HD 1 b"]), star("Alpha Cen", []), star("Proxima Cen", ["Proxima Cen b"]), star("Cen X", [])])
-    #expect(c.search("cen").map(\.name) == ["Cen X", "Alpha Cen", "Proxima Cen"])
-    #expect(c.search("proxima cen b").map(\.name) == ["Proxima Cen"])
-    #expect(c.search("  ").isEmpty)
+    let g = Galaxy(Catalog(stars: [star("HD 1", ["HD 1 b"]), star("Alpha Cen", []), star("Proxima Cen", ["Proxima Cen b"]), star("Cen X", []), star("Cen", [])]))
+    #expect(g.search("cen").map(\.name) == ["Cen", "Cen X", "Alpha Cen", "Proxima Cen", "Proxima Cen b"])
+    #expect(g.search("proxima cen b").map(\.object) == [.planet("Proxima Cen b", star: "Proxima Cen")])
+    #expect(g.search("  ").isEmpty)
+    #expect(g.search("cen", limit: 2).count == 2)
 }
+
+@Test func searchFindsTheSolarSystemsOwnPlanetsAndMoonsAndOpensThem() throws {
+    let earth = try #require(pvGalaxy.search("earth").first)
+    #expect(earth.object == .planet("Earth", star: "Sun"))
+    #expect(earth.landing(in: pvGalaxy)?.planetView == "Earth")
+    let europa = try #require(pvGalaxy.search("Europa").first)
+    #expect(europa.object == .moon(name: "Europa", code: 502, planet: "Jupiter", star: "Sun"))
+    #expect(europa.landing(in: pvGalaxy)?.selectedMoon == 502)
+    #expect(pvGalaxy.search("sun").first?.object == .star("Sun"))
+}
+
+@Test func aStarWithNoMeasuredDistanceIsFoundAndOpensItsSystem() throws {
+    let lost = try #require(galaxy.catalog.stars.first { $0.kind == "star" && galaxy.place(of: $0.id, .real) == nil })
+    let found = try #require(galaxy.search(lost.name).first)
+    #expect(found.place(in: galaxy) != nil)
+    #expect(found.view == .system(name: lost.id, tilt: 0, zoom: 1))
+}
+
 @Test func cardsSayWhenTheOrbitsDrawnAreGuesses() {
     func host(_ planets: [Planet]) -> Star {
         Star(name: "K2-133", distance: 75, ra: 0, dec: 0, teff: nil, radius: nil, mass: 0.46, spectral: nil, planets: planets)

@@ -14,6 +14,8 @@ struct SkyView: View {
     @Bindable var sky: Sky
     /// The Realism preference (#20), set in Preferences.swift; read here so toggling it redraws the sky at once.
     @AppStorage("realism") private var realism = false
+    @AppStorage("look") private var look = Look.calm
+    @AppStorage("mix") private var mix = -1
     var meter: FrameMeter?
     /// The sky options, set in Preferences.swift and kept on the device; read here so changing them redraws the sky
     /// at once, and handed to Sky for the snapshots the renderer and the tap handler read.
@@ -33,7 +35,7 @@ struct SkyView: View {
     @Environment(\.verticalSizeClass) private var verticalSize
     @Environment(\.horizontalSizeClass) private var horizontalSize
     @Environment(\.dynamicTypeSize) private var textSize
-    @State private var lastTwist: Angle?
+    @State private var turning = Twist()
     @State private var lastDrag = CGSize.zero
     @State private var moved = 0.0
     @State private var pinching = false
@@ -61,7 +63,9 @@ struct SkyView: View {
                     let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate)
                     Canvas { ctx, _ in
                         let start = CACurrentMediaTime()
-                        let drawn = Renderer(galaxy: sky.galaxy, snap: snap, viewport: viewport, realism: realism, labelMemory: labelMemory).draw(&ctx)
+                        let drawn = Renderer(galaxy: sky.galaxy, snap: snap, viewport: viewport, realism: realism,
+                                             party: sky.effects.isEmpty ? nil : Party(sky.effects, still: reduceMotion, t: timeline.date.timeIntervalSinceReferenceDate),
+                                             labelMemory: labelMemory).draw(&ctx)
                         meter?.record(work: CACurrentMediaTime() - start, drawn: drawn)
                     }
                 }
@@ -73,7 +77,7 @@ struct SkyView: View {
                 .accessibilityHint(hint)
                 // The buttons and bars over the sky stop growing at xxxLarge text: larger, the panel, its lever and the
                 // round buttons outgrow a phone's screen and run into each other. The sky's own labels still grow.
-                Group {
+                if sky.welcome == .look { LookChoice(sky: sky) } else { Group {
                     // Under the buttons and bars, so they never take their taps.
                     let wide = geo.size.width > geo.size.height
                     // In landscape the menu rail reaches the cross's height, so the tag keeps out of the rail's column.
@@ -158,9 +162,10 @@ struct SkyView: View {
                         }
                     }
                 }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
+                if sky.welcome == .guide(0) { TouchHint().ignoresSafeArea() }
                 // Flat along the top of a sideways phone.
-                if verticalSize == .compact {
+                if verticalSize == .compact, sky.welcome != .look {
                     menu(roaming, room: viewport.width)
                         .padding(.top, 4)
                         .padding(.trailing, 16)
@@ -176,6 +181,7 @@ struct SkyView: View {
         .onChange(of: reduceMotion, initial: true) { sky.reduceMotion = reduceMotion }
         .onChange(of: show, initial: true) { sky.show = show }
         .onChange(of: tint, initial: true) { sky.tint = tint }
+        .onChange(of: sky.trying.map { Effects($0, mix: -1) } ?? Effects(look, mix: mix), initial: true) { _, effects in sky.effects = effects }
         .onChange(of: roaming && cockpit, initial: true) { _, upright in
             Orientations.upright = upright // then ask again which way up the screen may be, so it turns at once
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
@@ -212,7 +218,7 @@ struct SkyView: View {
 
     /// Every row where there is room; otherwise as many whole rows as fit above the "more" arrow.
     private func menu(_ roaming: Bool, room: Double) -> some View {
-        let count = roaming ? 7 : 6
+        let count = roaming ? 8 : 7
         return MenuBar(sky: sky, navigating: roaming ? $navigating : nil,
                        visible: room >= Double(count) * 52 ? count : max(2, Int((room - 44) / 52)))
     }
@@ -225,6 +231,25 @@ struct SkyView: View {
     /// The bars at the foot of the sky: the zoom bar, Navigate or the trip bar, or the time bar.
     private func bars(_ viewport: Viewport) -> some View {
         VStack(alignment: .leading, spacing: 8) {
+            if case .guide(let card) = sky.welcome {
+                switch Guide.cards[card].about {
+                case .navigate: NavigatePanel(sky: sky, navigating: .constant(true)).overlay { Color.clear.lit(true, radius: 18).frame(maxWidth: 560).padding(.horizontal, 16) } // as wide as the panel
+                case .time: TimeBar(sky: sky, viewport: viewport).lit(true, radius: 18).padding(.horizontal, 16)
+                case .tools: TimeBar(sky: sky, viewport: viewport).padding(.horizontal, 16) // which lights the four itself
+                default: EmptyView()
+                }
+                GuideCard(sky: sky, index: card)
+            } else { controls(viewport) }
+        }
+    }
+
+    @ViewBuilder private func controls(_ viewport: Viewport) -> some View {
+        Group {
+            if sky.welcome == .note {
+                NoteBar(title: "No problem!", text: Text("The guide is always here. Tap \(Image(systemName: "questionmark.circle")) in the menu.")) { sky.putAwayNote() }
+                    .padding(.horizontal, 16)
+            }
+            if let far = sky.asking { AskBar(sky: sky, star: far.star, parsecs: far.parsecs).padding(.horizontal, 16) }
             if sky.badLink || sky.shared != nil { LinkBar(sky: sky).padding(.horizontal, 16) }
             if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport).drawerWide(drawerWidth) }
             if navigating && roaming { NavigatePanel(sky: sky, navigating: $navigating) }
@@ -279,14 +304,13 @@ struct SkyView: View {
         // Not minimumAngleDelta: a pinch that never turned that far left every gesture on the sky dead.
         RotateGesture(minimumAngleDelta: .zero)
             .onChanged { value in
-                if lastTwist == nil, abs(value.rotation.degrees) < 8 { return }
+                guard let radians = turning.turn(to: value.rotation.radians) else { return }
                 pinching = true
                 moved = .infinity
-                if let last = lastTwist { sky.twist((value.rotation - last).radians, at: Date.timeIntervalSinceReferenceDate) }
-                lastTwist = value.rotation
+                sky.twist(radians, at: Date.timeIntervalSinceReferenceDate)
             }
             .onEnded { _ in
-                lastTwist = nil
+                turning = Twist()
                 pinching = false
             }
     }
@@ -310,30 +334,34 @@ private struct LinkBar: View {
     let sky: Sky
 
     var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(sky.shared?.title ?? "This link can’t be opened").font(.headline).foregroundStyle(Theme.ink).lineLimit(2)
-                Text(sky.shared == nil ? "It may be cut short, or need a newer Other Suns." : "Shared with you")
-                    .font(.footnote).foregroundStyle(Theme.dim)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
+        NoteBar(title: sky.shared?.title ?? "This link can’t be opened",
+                text: Text(sky.shared == nil ? "It may be cut short, or need a newer Other Suns." : "Shared with you"),
+                close: { sky.putAwayLink() }) {
             if let shared = sky.shared, !sky.favorites.contains(shared.object) {
-                Button { sky.keepShared() } label: {
-                    Text("Save").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.void)
-                        .padding(.horizontal, 14).frame(minHeight: 44).background(Theme.pink, in: Capsule())
-                }
-                .accessibilityLabel("Save shared location")
+                Button { sky.keepShared() } label: { Text("Save").barButton() }.accessibilityLabel("Save shared location")
             }
-            Button { sky.putAwayLink() } label: {
-                Image(systemName: "xmark").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.dim)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Dismiss")
         }
-        .buttonStyle(.plain)
-        .padding(.leading, 16).padding(.trailing, 4).padding(.vertical, 8)
-        .background(Theme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+/// Asks before a tap on a far star leaves for it.
+private struct AskBar: View {
+    let sky: Sky
+    let star: Star.ID
+    let parsecs: Double
+
+    var body: some View {
+        NoteBar(title: "Go to \(star)?", text: Text("\(countdownText(parsecs: parsecs, speed: 0)) away"),
+                close: { sky.answer(go: false, at: Date.timeIntervalSinceReferenceDate) }) {
+            Button { sky.answer(go: true, at: Date.timeIntervalSinceReferenceDate) } label: { Text("Go").barButton() }
+        }
+    }
+}
+
+private extension View {
+    func barButton() -> some View {
+        font(.subheadline.weight(.semibold)).foregroundStyle(Theme.void)
+            .padding(.horizontal, 14).frame(minHeight: 44).background(Theme.pink, in: Capsule())
     }
 }
 
@@ -396,6 +424,7 @@ private struct LockedStarName: View {
                 HStack(spacing: 0) {
                     if alpha > 0 {
                         SaveHeartButton(sky: sky, object: .star(layout.star.id), glyph: .body)
+                            .lit(sky.lit == .saved, radius: 22)
                             .frame(width: 44 * alpha)
                             .opacity(alpha)
                     }
@@ -414,7 +443,7 @@ private struct LockedStarName: View {
     }
 }
 
-/// Free roam's center cross, where the eye looks, and under it the one star `Galaxy.tagged` names: the star the cross
+/// Free roam's center cross, where the eye looks, and under it the planet the cross is on, or else the one star `Galaxy.tagged` names: the star the cross
 /// points at, or else one within a light year, with its distance counting down as the eye nears it. The tag stays put
 /// under the cross, so nothing pops up or moves. With the cross off in Preferences, the tag still shows. While the
 /// cockpit HUD shows, its flight path marker takes the cross's place (`CenterMark`).
@@ -433,7 +462,9 @@ private struct CenterCross: View {
     var body: some View {
         TimelineView(.animation) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
-            let tag = sky.galaxy.tagged(sky.snapshot(at: t), realism: realism)
+            let snap = sky.snapshot(at: t), speed = abs(sky.trip(at: t).speed) * Scale.parsecs
+            let tag = sky.galaxy.taggedPlanet(snap, viewport).map { planetTagText($0.planet, parsecs: $0.distance * Scale.parsecs, speed: speed) }
+                ?? sky.galaxy.tagged(snap, realism: realism).map { starTagText($0.star, parsecs: $0.distance * Scale.parsecs, speed: speed) }
             let mark = CenterMark(cross: cross, cockpit: cockpit)
             ZStack(alignment: .top) {
                 if mark != .none {
@@ -464,7 +495,7 @@ private struct CenterCross: View {
                     .accessibilityHidden(!SkyView.debug)
                 }
                 if let tag {
-                    Text(starTagText(tag.star, parsecs: tag.distance * Scale.parsecs, speed: abs(sky.trip(at: t).speed) * Scale.parsecs))
+                    Text(tag)
                         .font(.caption.weight(.medium))
                         .monospacedDigit() // the countdown's digits hold their width as it counts
                         .multilineTextAlignment(.center)
@@ -539,7 +570,21 @@ private struct MenuBar: View {
     let navigating: Binding<Bool>?
     /// How many whole rows show before it scrolls.
     let visible: Int
-    @AppStorage("menuOpen") private var open = true
+    @AppStorage("menuOpen") private var unfolded = true
+    private var open: Bool { unfolded || lit != nil }
+    /// The row the guide, or the note after it, is pointing at.
+    private var lit: String? {
+        switch sky.welcome {
+        case .note: "Guide"
+        case .guide(let card):
+            switch Guide.cards[card].about {
+            case .search: "Search"
+            case .saved: "Saved locations"
+            default: nil
+            }
+        case .look, nil: nil
+        }
+    }
     /// The first row showing.
     @State private var top: String?
 
@@ -547,14 +592,14 @@ private struct MenuBar: View {
         // Flat along the top on a sideways phone, where a column would run into the full-width panels.
         let flat = verticalSize == .compact
         let row = flat ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-        let ids = ["Search"] + (navigating == nil ? [] : ["Navigate"]) + ["Home", "Saved locations", "Recent locations", "Preferences", "About"]
+        let ids = ["Search"] + (navigating == nil ? [] : ["Navigate"]) + ["Home", "Saved locations", "Recent locations", "Preferences", "Guide", "About"]
         let shown = min(visible, ids.count)
         let first = top.flatMap(ids.firstIndex) ?? 0
         let atEnd = first >= ids.count - shown
         let shape = RoundedRectangle(cornerRadius: 22)
         row {
             cap(flat ? (open ? "chevron.right" : "chevron.left") : (open ? "chevron.up" : "chevron.down"),
-                open ? "Hide menu" : "Show menu", flat: flat) { open.toggle() }
+                open ? "Hide menu" : "Show menu", flat: flat) { unfolded = !open }
             if open {
                 ScrollView(flat ? .horizontal : .vertical) {
                     row { items }.scrollTargetLayout()
@@ -574,6 +619,7 @@ private struct MenuBar: View {
                 }
             }
         }
+        .onChange(of: lit, initial: true) { if let lit { top = lit } } // scrolls to it where the menu is cut short
         .foregroundStyle(Theme.ink)
         .background(Theme.surface.opacity(0.85), in: shape)
         .clipShape(shape)
@@ -607,6 +653,7 @@ private struct MenuBar: View {
         item("heart", "Saved locations") { sky.overlay = .saved }
         item("clock", "Recent locations") { sky.overlay = .recents }
         item("gearshape", "Preferences") { sky.overlay = .preferences }
+        item("questionmark", "Guide") { sky.openGuide(at: Date.timeIntervalSinceReferenceDate) }
         item("info", "About") { sky.overlay = .about }
     }
 
@@ -614,6 +661,8 @@ private struct MenuBar: View {
         Button(action: action) {
             Image(systemName: symbol).font(.body.weight(.semibold))
                 .frame(width: Self.width, height: Self.height)
+                .foregroundStyle(lit == label ? Theme.void : Theme.ink)
+                .background { if lit == label { Circle().fill(Theme.pink).padding(3).shadow(color: Theme.pink, radius: 8) } }
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
@@ -637,7 +686,7 @@ private struct TimeBar: View {
                     AwayReadout(sky: sky, viewport: viewport, t: timeline.date.timeIntervalSinceReferenceDate)
                 }
                 Spacer(minLength: 0)
-                ViewTools(sky: sky)
+                ViewTools(sky: sky).lit(sky.lit == .tools, radius: 22)
             }
             // The date on its own line: beside the rate, with the menu rail taking
             // the bar's right end (#47), it was squeezed to a sliver on a phone.
@@ -649,7 +698,7 @@ private struct TimeBar: View {
                     date
                 }
                 Spacer(minLength: 8)
-                ViewModeSwitch(sky: sky)
+                ViewModeSwitch(sky: sky).lit(sky.lit == .tools, radius: 22)
             }
             speedRow
         }
@@ -1261,13 +1310,8 @@ private struct ViewModeSwitch: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            button(around: false, "Orbit view") {
-                ZStack {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                    Circle().frame(width: 3, height: 3)
-                }
-            }
-            button(around: true, "Look around") { Image(systemName: "arrow.up.and.down.and.arrow.left.and.right") }
+            button(around: false, "Orbit view", ToolIcon.orbit)
+            button(around: true, "Look around", ToolIcon.around)
         }
         .buttonStyle(.plain)
         .background { Capsule().fill(Theme.button).padding(.vertical, 8) }
@@ -1275,10 +1319,10 @@ private struct ViewModeSwitch: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func button(around: Bool, _ label: String, @ViewBuilder icon: () -> some View) -> some View {
+    private func button(around: Bool, _ label: String, _ symbol: String) -> some View {
         let selected = sky.looking == around
         return Button { sky.look(around: around, at: Date.timeIntervalSinceReferenceDate) } label: {
-            icon()
+            ToolIcon(symbol: symbol)
                 .font(.caption.weight(.semibold))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 34, height: 28)
@@ -1315,16 +1359,16 @@ private struct ViewTools: View {
     var body: some View {
         HStack(spacing: 0) {
             button("scope", "Reset view") { sky.resetView(at: Date.timeIntervalSinceReferenceDate) }
-            button(stars ? "sparkles" : "circle.slash", "Background stars") { stars.toggle() }
+            button("sparkles", off: !stars, "Background stars") { stars.toggle() }
                 .accessibilityAddTraits(stars ? .isSelected : [])
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.pink)
     }
 
-    private func button(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+    private func button(_ symbol: String, off: Bool = false, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            ToolIcon(symbol: symbol, off: off)
                 .font(.body.weight(.semibold))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 44, height: 44)

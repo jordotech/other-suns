@@ -111,3 +111,15 @@ func bareStar(distance: Double? = nil, teff: Double? = nil, radius: Double? = ni
     #expect(stars[1].vmag == nil && stars[1].absoluteMagnitude == 6) // fallback estimate
     #expect(stars[2].vmag == 5.25 && stars[2].distance == nil && stars[2].absoluteMagnitude == 6)
 }
+
+@Test func aFlareReachesFurtherTheBrighterTheStarLooksAndGivesWayToTheRealDisk() throws {
+    let flare = { (name: String, au: Double) in
+        starDot(try #require(galaxy.star(name)), distance: au * Scale.au * Scale.parsecs, focal: 380).flare
+    }
+    #expect(abs(try flare("Sun", 96).reach - 110) < 2)
+    #expect(try flare("Sun", 18).reach > flare("Sun", 96).reach)
+    #expect(try flare("Sun", 5).reach > flare("TRAPPIST-1", 5).reach, "a red dwarf is dim beside the Sun")
+    #expect(try flare("Sun", 5).strength == 1)
+    #expect(try flare("HD 1690", 7.1).strength > 0.9)
+    #expect(try flare("HD 1690", 0.0062).strength == 0, "up close there is only the disk")
+}

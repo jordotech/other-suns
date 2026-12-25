@@ -7,7 +7,7 @@ import Testing
 // around it, no other planets' orbits. Planets without moons are just selected,
 // as before. A sideways drag yaws both the system and planet views.
 
-private let pvGalaxy = Galaxy(Catalog(stars: [.sun, host]), moons: moons)
+let pvGalaxy = Galaxy(Catalog(stars: [.sun, host]), moons: moons)
 
 private func pvSnap(_ place: Place, jd: Double = 2461389.123, tilt: Double = 0, spin: Double = 0,
                     planetView: Planet.ID? = nil, selectedMoon: Int? = nil) -> Snapshot {

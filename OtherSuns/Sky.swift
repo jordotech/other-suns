@@ -39,7 +39,7 @@ final class Sky {
                 let last: Pose = if case .roam(let was) = oldValue { was } else { Camera.overview.pose }
                 place = .roam(replacing(pose, with: last, from: "write"))
             }
-            if Self.looked(place) != Self.looked(oldValue) { orbit() }
+            if Self.looked(place) != Self.looked(oldValue) { orbit(); asking = nil }
             if case .roam = place {} else { trip = .idle; facing = nil } // a trip is free roam's alone
             // Every drag and zoom writes the place too, so only a change of object is kept.
             if let visit = SavedLocation(visit: place, in: galaxy, created: .now),
@@ -62,6 +62,7 @@ final class Sky {
     var show = StarsToShow.all
     var tint = false
     var background = true
+    var effects: Effects = []
     /// The True scale preference, which the locked view opens at.
     private(set) var trueScale = true
     private(set) var favorites: Favorites
@@ -115,6 +116,7 @@ final class Sky {
     /// non-star (a cluster or a galaxy) has no system to open, so circling one shows its facts instead.
     var sheet: Sheet? {
         if let overlay { return overlay }
+        if guiding { return nil } // the guide's card is where the facts would be
         if case .system = place { return .facts }
         if case .locked(let id, _) = place, galaxy.star(id)?.kind != "star" { return .facts }
         return nil
@@ -127,6 +129,7 @@ final class Sky {
                             selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView, roll: roll)
         snap.pan = pan
         snap.background = background
+        snap.party = effects.contains(.planets)
         return snap
     }
 
@@ -247,6 +250,7 @@ final class Sky {
 
     /// `scale` is the pinch's magnification since it began.
     func pinch(_ scale: Double, at t: TimeInterval) {
+        guard scale.isFinite, scale > 0 else { return } // fingers that start on one spot have no scale
         settle(t)
         switch place {
         case .roam(let pose): // walking on the train: the trip goes on from wherever the walk leads
@@ -306,8 +310,11 @@ final class Sky {
     }
 
     func tap(at point: SIMD2<Double>, in viewport: Viewport, at t: TimeInterval) {
+        guard !guiding else { return } // a stray tap would leave the guide's view
+        asking = nil
         switch galaxy.tap(at: point, snapshot(at: t), viewport) {
-        case .fly(let id): fly(to: id, at: t)
+        case .fly(let id):
+            if let away = askingFirst(id, at: t) { asking = (id, away) } else { fly(to: id, at: t) }
         case .open(let id, let planet): open(id, planet: planet, at: t)
         case .openPlanet(let planet):
             // One level down: the planet centred with its moons, from the start
@@ -324,6 +331,28 @@ final class Sky {
         case .selectMoon(let code): selectedMoon = code.flatMap { code in galaxy.moons.first { $0.code == code } }
         case .nothing: break
         }
+    }
+
+    /// A far star that was tapped, and how many parsecs off it is, until the viewer says whether to go there: it is easy
+    /// to hit one by accident, and it is a long way back.
+    private(set) var asking: (star: Star.ID, parsecs: Double)?
+    /// Farther than this, a tapped star is asked about first: 100 light years, in parsecs.
+    private static let farAway = 100 / 3.26156
+
+    /// How far off a tapped star is when that is far enough to ask. Not the Sun or the star being circled, whose names are
+    /// on the screen.
+    private func askingFirst(_ id: Star.ID, at t: TimeInterval) -> Double? {
+        if id == Self.home { return nil }
+        if case .locked(id, _) = place { return nil }
+        guard let there = galaxy.place(of: id, .real) else { return nil }
+        let off = there - you(at: t), away = (off * off).sum().squareRoot() * Scale.parsecs
+        return away > Self.farAway ? away : nil
+    }
+
+    func answer(go: Bool, at t: TimeInterval) {
+        guard let star = asking?.star else { return }
+        asking = nil
+        if go { fly(to: star, at: t) }
     }
 
     /// Fly to a star in the galaxy and lock the view on it. From free roam the flight starts as a camera circling the
@@ -453,12 +482,91 @@ final class Sky {
         return true
     }
 
+    // MARK: First launch and the guide
+
+    enum Welcome: Equatable {
+        /// Choosing the calm sky or the party one.
+        case look
+        /// The guide, at one of `Guide.cards`.
+        case guide(Int)
+        /// Where to find the guide, for someone who skipped it.
+        case note
+    }
+    private(set) var welcome: Welcome?
+    /// The look being tried on before one is chosen. Not kept, so quitting here asks again next time.
+    var trying: Look?
+    /// The guide is up, or the choice before it: the sky is live, and everything else waits.
+    var guiding: Bool { welcome != nil && welcome != .note }
+    /// The control the guide's card is about.
+    var lit: Guide.Control? { if case .guide(let card) = welcome { Guide.cards[card].about } else { nil } }
+    /// Puts everything back as it was when the guide opened.
+    private var leaveGuide: (() -> Void)?
+    private(set) var firstGuide = false
+
+    /// A new person's first sight: the opening view, and the choice of sky over it.
+    func greet(at t: TimeInterval) {
+        overlay = nil
+        if let view = galaxy.opening(at: clock.jd(at: t)) { go(to: view, at: t) }
+        firstGuide = true
+        welcome = .look
+    }
+
+    func openGuide(at t: TimeInterval) {
+        overlay = nil
+        settle(t)
+        let was = (place, planetView, selectedMoon, flight, clock), angles = (tilt, spin, roll, zoom, planetZoom)
+        leaveGuide = { [unowned self] in
+            remembering = false
+            trip = .idle
+            facing = nil
+            place = was.0
+            (planetView, selectedMoon, flight, clock) = (was.1, was.2, was.3, was.4)
+            (tilt, spin, roll, zoom, planetZoom) = angles
+            remembering = true
+        }
+        turnGuide(to: 0, at: t)
+    }
+
+    /// Shows a card over the view it is about: free roam, home's system for the clock and what is beside it, or home itself for its heart.
+    func turnGuide(to card: Int, at t: TimeInterval) {
+        guard Guide.cards.indices.contains(card) else { return closeGuide(skipped: false) }
+        welcome = .guide(card)
+        let about = Guide.cards[card].about
+        if [.time, .tools, .saved].contains(about) {
+            if case .system(Self.home, _, _) = place, planetView == nil {} else { start(at: t) }
+            if about == .saved {
+                remembering = false
+                back(at: t)
+                remembering = true
+            }
+        } else if case .roam = place {} else if let view = galaxy.opening(at: clock.jd(at: t)) {
+            go(to: view, at: t)
+        }
+    }
+
+    /// The card before, or from a first launch's first card the choice of sky, on the one chosen.
+    func turnGuideBack(from card: Int, at t: TimeInterval) {
+        if card > 0 { return turnGuide(to: card - 1, at: t) }
+        trying = effects.isEmpty ? .calm : .party
+        greet(at: t)
+    }
+
+    func closeGuide(skipped: Bool) {
+        leaveGuide?()
+        leaveGuide = nil
+        welcome = skipped && firstGuide ? .note : nil
+        firstGuide = false
+    }
+
+    func putAwayNote() { if welcome == .note { welcome = nil } }
+
     /// What a link opened, until the viewer saves it or puts it away.
     private(set) var shared: SavedLocation?
     /// A link was opened that holds nothing this app can show.
     private(set) var badLink = false
     /// Goes where a friend's link says. Nothing is kept unless the viewer saves it.
     func open(link: URL, at t: TimeInterval) {
+        if link.host() == "welcome" { return greet(at: t) } // othersuns://welcome, to see the first launch again
         putAwayLink()
         guard let sent = SavedLocation(link: link, created: Date(timeIntervalSinceReferenceDate: t)), sent.place(in: galaxy) != nil,
               isNamedRight(sent) else {
@@ -677,6 +785,7 @@ final class Sky {
     private func untilChange(at t: TimeInterval) -> Double? {
         guard case .roam(let pose) = place else { return nil }
         let now = roamed(pose, at: t)
+        if case .arrived = now.trip { return 0 } // a trip begun where it ends has nothing to wait for, but has yet to land
         return now.trip.untilChange(from: now.pose)
     }
 
