@@ -250,6 +250,7 @@ final class Sky {
 
     /// `scale` is the pinch's magnification since it began.
     func pinch(_ scale: Double, at t: TimeInterval) {
+        guard scale.isFinite, scale > 0 else { return } // fingers that start on one spot have no scale
         settle(t)
         switch place {
         case .roam(let pose): // walking on the train: the trip goes on from wherever the walk leads

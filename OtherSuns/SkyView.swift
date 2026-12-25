@@ -34,7 +34,7 @@ struct SkyView: View {
     @Environment(\.verticalSizeClass) private var verticalSize
     @Environment(\.horizontalSizeClass) private var horizontalSize
     @Environment(\.dynamicTypeSize) private var textSize
-    @State private var lastTwist: Angle?
+    @State private var turning = Twist()
     @State private var lastDrag = CGSize.zero
     @State private var moved = 0.0
     @State private var pinching = false
@@ -302,14 +302,13 @@ struct SkyView: View {
         // Not minimumAngleDelta: a pinch that never turned that far left every gesture on the sky dead.
         RotateGesture(minimumAngleDelta: .zero)
             .onChanged { value in
-                if lastTwist == nil, abs(value.rotation.degrees) < 8 { return }
+                guard let radians = turning.turn(to: value.rotation.radians) else { return }
                 pinching = true
                 moved = .infinity
-                if let last = lastTwist { sky.twist((value.rotation - last).radians, at: Date.timeIntervalSinceReferenceDate) }
-                lastTwist = value.rotation
+                sky.twist(radians, at: Date.timeIntervalSinceReferenceDate)
             }
             .onEnded { _ in
-                lastTwist = nil
+                turning = Twist()
                 pinching = false
             }
     }
