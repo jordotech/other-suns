@@ -174,15 +174,29 @@ struct ToolIcon: View {
     }
 }
 
-/// A finger's drag, for the guide's first card.
-struct DragHint: View {
+/// A finger's drag, then two fingers' twist, over and over, for the guide's first card.
+struct TouchHint: View {
+    private enum Step: CaseIterable {
+        case drag, dragged, dragBack, twist, twisted, twistBack
+        var twisting: Bool { [.twist, .twisted, .twistBack].contains(self) }
+    }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let finger = Circle().fill(.white.opacity(0.25)).strokeBorder(.white, lineWidth: 2.5).frame(width: 46, height: 46)
         Group {
             if reduceMotion { finger } else {
-                finger.phaseAnimator([-70.0, 70]) { finger, x in finger.offset(x: x) } animation: { _ in .easeInOut(duration: 1.8) }
+                Color.clear.phaseAnimator(Step.allCases) { clear, step in
+                    clear.overlay {
+                        finger.offset(x: step == .dragged ? 70 : -70).opacity(step.twisting ? 0 : 1)
+                        ZStack { finger.offset(x: -62); finger.offset(x: 62) }
+                            .rotationEffect(.degrees(step == .twisted ? 45 : -45)).opacity(step.twisting ? 1 : 0)
+                    }
+                } animation: { step in
+                    // Between the two gestures one fades into the other, with no finger moving.
+                    step == .drag || step == .twist ? .easeInOut(duration: 0.5) : .easeInOut(duration: 1.6)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

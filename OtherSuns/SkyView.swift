@@ -162,7 +162,7 @@ struct SkyView: View {
                     }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
-                if sky.welcome == .guide(0) { DragHint().ignoresSafeArea() }
+                if sky.welcome == .guide(0) { TouchHint().ignoresSafeArea() }
                 // Flat along the top of a sideways phone.
                 if verticalSize == .compact, sky.welcome != .look {
                     menu(roaming, room: viewport.width)
