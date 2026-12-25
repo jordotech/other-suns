@@ -140,6 +140,14 @@ final class Sky {
         }
     }
 
+    /// What you see, in space and time, to send or come back to: free roam, or the locked view at true scale. nil inside
+    /// a system, which is a diagram with no eye in it.
+    func viewpoint(at t: TimeInterval) -> Viewpoint? {
+        let place = snapshot(at: t).place
+        guard place.scale == .real, let eye = place.eye else { return nil }
+        return galaxy.viewpoint(eye.pose, clock, at: t)
+    }
+
     /// The trip as it stands at time t, without settling it: during a halt its speed is the slowing speed, so the
     /// lever bound to it slides to center zero.
     func trip(at t: TimeInterval) -> Trip {
@@ -414,6 +422,22 @@ final class Sky {
         }
     }
 
+    /// Free roam exactly as a viewpoint has it, date and speed of time included. False, changing nothing, when this
+    /// catalog has lost what it is measured from.
+    @discardableResult func go(to view: Viewpoint, at t: TimeInterval) -> Bool {
+        guard let pose = galaxy.pose(view) else { return false }
+        overlay = nil
+        planetView = nil
+        selectedMoon = nil
+        flight = nil
+        facing = nil
+        trip = .idle
+        idleSince = t
+        place = .roam(galaxy.anchored(pose))
+        clock = view.clock(at: t)
+        return true
+    }
+
     func forget(_ object: SavedLocation.Object) { favorites.remove(object) }
     /// A list row's heart: keep that row's place, or forget it.
     func toggle(_ saved: SavedLocation) { favorites.toggle(saved) }
@@ -535,7 +559,7 @@ final class Sky {
         switch place {
         case .roam(let pose):
             let at = galaxy.place(of: id, .real) ?? pose.position + pose.forward
-            var camera = Camera(pose, dist: max(Scale.real.zoomRange.lowerBound, ((at - pose.position) * (at - pose.position)).sum().squareRoot()))
+            var camera = Camera(pose, dist: max(Scale.real.zoomRange.lowerBound, (pose.off(to: at) * pose.off(to: at)).sum().squareRoot()))
             if !trueScale, galaxy.star(id)?.kind != "galaxy", let squeezed = galaxy.place(of: id, .compressed) {
                 camera.scale = .compressed
                 camera.target = squeezed
@@ -608,7 +632,7 @@ final class Sky {
     private func settle(_ t: TimeInterval) {
         if case .roam(let pose) = place {
             let now = roamed(pose, at: t)
-            place = .roam(now.pose)
+            place = .roam(galaxy.anchored(now.pose))
             trip = now.trip
             if let start = facing?.start, t - start >= Self.turn { facing = nil }
             // Arrived, slow and at the saved view's distance: Warp turns to that view and locks on its star from here.

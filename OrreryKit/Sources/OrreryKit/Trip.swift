@@ -91,7 +91,7 @@ public struct Destination: Equatable, Sendable {
     /// How far the eye has still to go.
     public func left(from pose: Pose) -> Double { max(0, gap(from: pose) - standoff) }
 
-    func gap(from pose: Pose) -> Double { ((goal - pose.position) * (goal - pose.position)).sum().squareRoot() }
+    func gap(from pose: Pose) -> Double { (pose.off(to: goal) * pose.off(to: goal)).sum().squareRoot() }
 }
 
 /// The lever and the trip it drives. Pure: `advance` says where the eye is any time later, in one step or many alike.
@@ -187,7 +187,7 @@ public enum Trip: Equatable, Sendable {
         var moved = pose
         switch self {
         case .cruising(let speed):
-            moved.position += pose.forward * speed * dt
+            moved.offset += pose.forward * speed * dt
             // Within the roam edge, as the walk is.
             let edge = Scale.roamEdge, out = (moved.position * moved.position).sum().squareRoot()
             if out > edge { moved.position *= edge / out }
@@ -212,7 +212,7 @@ public enum Trip: Equatable, Sendable {
                 let left = d.left(from: pose)
                 next = left > 0 ? toward(d, pose, left: max(0, left - run)) : pose
             } else {
-                moved.position += pose.forward * run // signed: a backwards halt keeps backing up while it slows
+                moved.offset += pose.forward * run // signed: a backwards halt keeps backing up while it slows
                 let edge = Scale.roamEdge, out = (moved.position * moved.position).sum().squareRoot()
                 if out > edge { moved.position *= edge / out }
                 next = moved
@@ -239,16 +239,15 @@ public enum Trip: Equatable, Sendable {
     private func toward(_ d: Destination, _ pose: Pose, left: Double) -> Pose {
         let gap = d.gap(from: pose)
         guard gap > 0 else { return pose }
-        var moved = pose
-        moved.position = d.goal + (pose.position - d.goal) * ((d.standoff + left) / gap)
-        return moved
+        return Pose(origin: d.goal, offset: -pose.off(to: d.goal) * ((d.standoff + left) / gap),
+                    yaw: pose.yaw, pitch: pose.pitch, roll: pose.roll)
     }
 }
 
 extension Pose {
     /// The same eye turned so `point` is dead ahead.
     public func facing(_ point: SIMD3<Double>) -> Pose {
-        let off = point - position, flat = (off.x * off.x + off.z * off.z).squareRoot()
-        return Pose(position: position, yaw: atan2(off.x, off.z), pitch: atan2(off.y, flat), roll: roll)
+        let off = off(to: point), flat = (off.x * off.x + off.z * off.z).squareRoot()
+        return Pose(origin: origin, offset: offset, yaw: atan2(off.x, off.z), pitch: atan2(off.y, flat), roll: roll)
     }
 }

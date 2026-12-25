@@ -353,6 +353,24 @@ final class OtherSunsUITests: XCTestCase {
         for control in zoomBar(app) { XCTAssertTrue(control.exists) }
     }
 
+    /// A viewpoint opens free roam at its place and date, and reads back as the same one.
+    func testAViewpointOpensAsItWasWrittenDown() throws {
+        let sent = #"{"anchor":{"star":"TRAPPIST-1"},"daysPerSecond":0.5,"jd":2461265.25,"offsetKm":[0,0,-30000000],"pitch":0.25,"playing":false,"roll":0.5,"version":1,"yaw":-0.25}"#
+        let app = launch("-forget", "-debug", "-viewpoint", sent)
+        let readout = app.staticTexts["viewpoint"]
+        XCTAssertTrue(readout.waitForExistence(timeout: 10))
+        let read = { (text: String) in try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]) }
+        let want = try read(sent), got = try read(readout.label)
+        XCTAssertEqual(got["anchor"] as? [String: String], ["star": "TRAPPIST-1"])
+        XCTAssertEqual(got["playing"] as? Bool, false)
+        for key in ["jd", "daysPerSecond", "yaw", "pitch", "roll"] {
+            XCTAssertEqual(try XCTUnwrap(got[key] as? Double), try XCTUnwrap(want[key] as? Double), accuracy: 1e-9, key)
+        }
+        for (a, b) in zip(try XCTUnwrap(got["offsetKm"] as? [Double]), try XCTUnwrap(want["offsetKm"] as? [Double])) {
+            XCTAssertEqual(a, b, accuracy: 0.001) // a metre, 40 light years off
+        }
+    }
+
     func testRoamLeavesTheLockedViewWhereItIs() {
         let app = launch("-focus", "TRAPPIST-1", "-debug")
         XCTAssertTrue(app.buttons["Roam"].waitForExistence(timeout: 5))

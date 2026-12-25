@@ -1003,18 +1003,23 @@ extension View {
     }
 }
 
-/// For `-debug`: the eye's place and facing, as `-pose` takes them, so a screenshot says where it was taken.
+/// For `-debug`: the eye's place and facing, as `-pose` takes them, and the whole viewpoint, as `-viewpoint` does, so a screenshot says where it was taken.
 private struct PoseReadout: View {
     let sky: Sky
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let place = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate).place
-            Text(place.eye.map { "-pose \($0.pose.argument)" } ?? "")
-                .font(.system(size: 11, design: .monospaced)) // a fixed size: a debugging aid, not part of the HUD
-                .foregroundStyle(Theme.dim)
-                .accessibilityIdentifier("pose")
-                .padding(.horizontal, 16)
+            let t = timeline.date.timeIntervalSinceReferenceDate, place = sky.snapshot(at: t).place
+            VStack {
+                Text(place.eye.map { "-pose \($0.pose.argument)" } ?? "")
+                    .accessibilityIdentifier("pose")
+                Text(sky.viewpoint(at: t)?.json ?? "")
+                    .lineLimit(1)
+                    .accessibilityIdentifier("viewpoint")
+            }
+            .font(.system(size: 11, design: .monospaced)) // a fixed size: a debugging aid, not part of the HUD
+            .foregroundStyle(Theme.dim)
+            .padding(.horizontal, 16)
         }
         .allowsHitTesting(false) // drawn over the bars, and only read
     }

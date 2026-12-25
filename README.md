@@ -74,7 +74,8 @@ Launch arguments skip the taps, so a screenshot can show any state:
 | `-scale compressed` | With `-focus` or `-star`, compressed scale once the flight is over. The default is true scale (`-scale real`). |
 | `-roam` | With `-focus`, free roam beside that star once the flight is over. |
 | `-pose -10,0,0,0,0` | Free roam with the eye at x, y, z parsecs from the Sun, facing yaw and pitch degrees. |
-| `-debug` | The eye's place and facing under the buttons, written as `-pose` takes them. |
+| `-viewpoint '{…}'` | Free roam as that viewpoint has it: the eye's place and facing, the date, and the speed of time. |
+| `-debug` | The eye's place and facing under the buttons, written as `-pose` takes them, and the viewpoint as `-viewpoint` takes it. |
 | `-lever 0.5` | Free roam with the speed lever at that position, from -1, full backwards, through 0 at the center, to 1, full forward. `-lever -0.5` backs you up. |
 | `-sheet search`, `-sheet about`, `-sheet saved`, `-sheet preferences` | That sheet over the sky. |
 | `-forget` | Saved places kept in memory only: none at launch, and none left behind. The UI tests use it. |
