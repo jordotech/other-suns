@@ -206,40 +206,34 @@ struct PlacesSheet: View {
 
     @ViewBuilder private func icon(_ save: SavedLocation) -> some View {
         if case .position = save.view {
-            Button { removing = save } label: {
-                PinIcon().fill(Theme.pink, style: FillStyle(eoFill: true)).frame(width: 17, height: 23)
-                    .frame(width: 44, height: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Remove \(save.name)")
+            PinIcon().fill(Theme.pink, style: FillStyle(eoFill: true)).frame(width: 17, height: 23)
+                .frame(width: 44, height: 44, alignment: .leading)
+                .accessibilityElement().accessibilityLabel("Position")
         } else {
             SaveHeartButton(sky: sky, object: save.object, glyphAlignment: .leading, keeping: save)
         }
     }
 
-    /// A pin's name is a button to change it; an object's is its own.
-    @ViewBuilder private func title(_ save: SavedLocation) -> some View {
-        if case .position = save.view {
-            Button { newName = save.name; renaming = save } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(save.name).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
-                    Image(systemName: "pencil").font(.footnote).foregroundStyle(Theme.dim)
-                }
-                .padding(.vertical, 11).contentShape(Rectangle()).padding(.vertical, -11) // 44 points to tap, no taller a row
+    /// What can be done to a pin besides going there.
+    private func menu(_ save: SavedLocation, _ view: Viewpoint) -> some View {
+        Menu {
+            ShareLink(item: SharedPin(name: save.name, view: view).link, subject: Text(save.name), preview: SharePreview(save.name)) {
+                Label("Share", systemImage: "square.and.arrow.up")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Rename \(save.name)")
-        } else {
-            Text(save.object.name).foregroundStyle(Theme.ink)
+            Button("Rename", systemImage: "pencil") { newName = save.name; renaming = save }
+            Button("Remove", systemImage: "trash", role: .destructive) { removing = save }
+        } label: {
+            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                .frame(width: 36, height: 44).contentShape(Rectangle())
         }
+        .accessibilityLabel("More for \(save.name)")
     }
 
     private func name(_ save: SavedLocation) -> some View {
         HStack(spacing: 4) {
             icon(save)
             VStack(alignment: .leading, spacing: 2) {
-                title(save)
+                Text(title(save)).foregroundStyle(Theme.ink)
                 Text(kind(save)).font(.footnote).foregroundStyle(Theme.dim)
                 // One fact a line, so the buttons beside them always fit.
                 Text(distance(save).replacingOccurrences(of: " · ", with: "\n")).font(.footnote).foregroundStyle(Theme.dim)
@@ -249,6 +243,7 @@ struct PlacesSheet: View {
 
     private func buttons(_ save: SavedLocation) -> some View {
         HStack(spacing: 8) {
+            if case .position(let view) = save.view { menu(save, view) }
             pill("Warp", "Warp \(save.name)", filled: true) { sky.go(to: save, at: Date.timeIntervalSinceReferenceDate) }
             pill("Fly", "Fly to \(save.name)", filled: false) { sky.fly(toward: save, at: Date.timeIntervalSinceReferenceDate) }
                 // A place with no measured distance has nowhere to fly to.
@@ -256,12 +251,17 @@ struct PlacesSheet: View {
         }
     }
 
+    /// A pin has the name it was given; an object, its own.
+    private func title(_ save: SavedLocation) -> String {
+        if case .position = save.view { save.name } else { save.object.name }
+    }
+
     /// What the named thing is, which its name alone does not say.
     private func kind(_ save: SavedLocation) -> String {
         switch save.object {
         case .position:
             guard case .position(let view) = save.view else { return "" }
-            return "Position · " + Date(timeIntervalSince1970: (view.jd - 2440587.5) * 86400).formatted(.dateTime.day().month(.abbreviated).year())
+            return Date(timeIntervalSince1970: (view.jd - 2440587.5) * 86400).formatted(.dateTime.day().month(.abbreviated).year())
         case .moon(_, _, let planet, _): return "Moon of \(planet)"
         case .planet(_, let star): return "Planet of \(star)"
         case .star(let id):

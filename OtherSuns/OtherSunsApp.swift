@@ -18,6 +18,8 @@ final class Orientations: NSObject, UIApplicationDelegate {
 struct OtherSunsApp: App {
     @UIApplicationDelegateAdaptor private var orientations: Orientations
     @State private var sky: Sky?
+    /// A link that came while the catalogs were still loading.
+    @State private var link: URL?
     private let meter = UserDefaults.standard.object(forKey: "bench") == nil ? nil : FrameMeter(seconds: UserDefaults.standard.double(forKey: "bench"))
 
     init() { Self.startSentry() }
@@ -48,7 +50,13 @@ struct OtherSunsApp: App {
                 if let sky { SkyView(sky: sky, meter: meter) }
             }
             .preferredColorScheme(.dark)
-            .task { sky = await Self.load(benching: meter != nil) }
+            .task {
+                sky = await Self.load(benching: meter != nil)
+                if let link { sky?.open(link: link, at: Date.timeIntervalSinceReferenceDate) }
+            }
+            .onOpenURL { url in
+                if let sky { sky.open(link: url, at: Date.timeIntervalSinceReferenceDate) } else { link = url }
+            }
         }
     }
 

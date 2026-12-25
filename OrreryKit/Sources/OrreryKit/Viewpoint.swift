@@ -58,7 +58,7 @@ extension Viewpoint {
         self = read
     }
 
-    fileprivate var isSound: Bool {
+    var isSound: Bool {
         version == Self.version && [offsetKm.x, offsetKm.y, offsetKm.z, yaw, pitch, roll].allSatisfy(\.isFinite)
             && abs(jd) <= 1e8 && daysPerSecond > 0
             && (Clock.speedRange.lowerBound - 1e-9...Clock.speedRange.upperBound + 1e-9).contains(Clock.speed(daysPerSecond: daysPerSecond))

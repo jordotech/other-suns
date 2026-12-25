@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A place in Other Suns</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Open it in the app to see exactly what your friend saw.">
+<meta property="og:title" content="A place in Other Suns">
+<meta property="og:description" content="Open it in the app to see exactly what your friend saw.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px;background:#0E0A1F;color:#F4F0FF;font:16px/1.5 -apple-system,system-ui,"Segoe UI",sans-serif;text-align:center}
+main{width:100%;max-width:360px}
+svg{width:34px;fill:#FF2E93}
+h1{font-size:28px;line-height:1.2;margin:4px 0;overflow-wrap:anywhere}
+p{margin:0;color:#A79DCC}
+a{display:block;margin-top:12px;padding:12px;border-radius:24px;font-weight:600;text-decoration:none;color:#F4F0FF;background:#2A2050}
+#open{margin-top:28px;background:#FF2E93;color:#0E0A1F}
+#note{margin-top:16px;font-size:13px}
+a:focus-visible{outline:2px solid #19E3D0;outline-offset:3px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<svg viewBox="4 1 16 22" aria-hidden="true"><path fill-rule="evenodd" d="M12 1.8a7.4 7.4 0 0 0-7.4 7.4c0 5.3 7.4 13 7.4 13s7.4-7.7 7.4-13A7.4 7.4 0 0 0 12 1.8zM12 6.4a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.600z"/></svg>
+<p id="from" hidden>Someone shared a place with you</p>
+<h1 id="name">This link is incomplete</h1>
+<p id="where">Ask your friend to send it again.</p>
+<a id="open" hidden>Open in Other Suns</a>
+<a href="https://testflight.apple.com/join/CBwf7Yz3">Get the app</a>
+<a href="./">See the star map on the web</a>
+<p id="note">The app is for iPhone, iPad and Mac.</p>
+</main>
+<script src="orbit.js"></script>
+<script>
+// The pin is in the address after the #, which stays in the browser: nothing is sent anywhere.
+const show = () => {
+  const text = location.hash.slice(1), pin = O.decodePin(text);
+  if (!pin) return;
+  const $ = id => document.getElementById(id), ly = pin.au / 63241.077;
+  const far = ly >= 0.1 ? [ly, 'light years'] : pin.au >= 0.01 ? [pin.au, 'AU'] : [pin.au * 149597870.7, 'km'];
+  const date = new Date((pin.jd - 2440587.5) * 864e5);
+  $('name').textContent = pin.name.slice(0, 60) || `Near ${pin.star}`;
+  $('where').textContent = `${far[0].toLocaleString('en', { maximumSignificantDigits: 2 })} ${far[1]} from ${pin.star === 'Sun' ? 'the Sun' : pin.star}`
+    + (isNaN(date) ? '' : ' · ' + date.toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', ...(date.getFullYear() < 1 && { era: 'short' }) }));
+  $('open').href = 'othersuns://open#' + text;
+  $('open').hidden = $('from').hidden = false;
+};
+addEventListener('hashchange', () => location.reload());
+show();
+</script>
+</body>
+</html>

@@ -452,6 +452,27 @@ final class Sky {
         pins.toggle(SavedLocation(position: view, created: Date(timeIntervalSinceReferenceDate: t)))
         return true
     }
+
+    /// The pin a link opened, until the viewer saves it or puts it away.
+    private(set) var shared: SavedLocation?
+    /// A link was opened that holds no pin this app can show.
+    private(set) var badLink = false
+    /// Goes where a friend's link says. Nothing is kept unless the viewer saves it.
+    func open(link: URL, at t: TimeInterval) {
+        putAwayLink()
+        guard let pin = SharedPin(link: link), go(to: pin.view, at: t) else {
+            overlay = nil // which would cover the news
+            badLink = true
+            return
+        }
+        shared = SavedLocation(position: pin.view, name: pin.name, created: Date(timeIntervalSinceReferenceDate: t))
+    }
+    func keepShared() {
+        if let shared { pins.toggle(shared) }
+        putAwayLink()
+    }
+    func putAwayLink() { shared = nil; badLink = false }
+
     func unpin(_ object: SavedLocation.Object) { pins.remove(object) }
     func rename(_ object: SavedLocation.Object, to name: String) { pins.rename(object, to: name) }
 

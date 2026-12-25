@@ -92,6 +92,17 @@
     return v;
   };
 
+  // A pin shared from the iOS app, written by SharedPin.swift: what open.html says about it. null when it holds none.
+  O.decodePin = function (text) {
+    if (!/^[\w-]{1,4096}$/.test(text)) return null;
+    try {
+      const bytes = Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      const { name, view } = JSON.parse(new TextDecoder().decode(bytes));
+      const pin = { name, star: view.anchor.star, au: Math.hypot(...view.offsetKm) / 149597870.7, jd: view.jd };
+      return typeof name === 'string' && typeof pin.star === 'string' && Number.isFinite(pin.au) && Number.isFinite(pin.jd) ? pin : null;
+    } catch { return null; }
+  };
+
   // Share of a flight covered after share p of its time: ease in, ease out.
   O.glide = p => p <= 0 ? 0 : p >= 1 ? 1 : p < 0.5 ? 4 * p ** 3 : 1 - 4 * (1 - p) ** 3;
 

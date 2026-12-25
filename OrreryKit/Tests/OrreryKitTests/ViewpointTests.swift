@@ -97,3 +97,27 @@ func aViewpointFromAnObjectNotInTheCatalogOpensNowhere(_ anchor: String) throws 
     let pose = try #require(world.pose(view))
     #expect(trip.advance(pose, by: 0.01).trip == .arrived(there))
 }
+
+@Test func aPinSharedAsALinkComesBackWhole() throws {
+    let view = try #require(Viewpoint(json: #"{"anchor":{"star":"TRAPPIST-1"},"daysPerSecond":0.5,"jd":2461265.25,"offsetKm":[0,0,-3000000000],"pitch":0.25,"playing":false,"roll":0.5,"version":1,"yaw":-0.25}"#))
+    let pin = SharedPin(name: "Café at dusk 🌒", view: view)
+    // orbit.test.js reads the same link, as the web page does.
+    let text = "eyJuYW1lIjoiQ2Fmw6kgYXQgZHVzayDwn4ySIiwidmlldyI6eyJhbmNob3IiOnsic3RhciI6IlRSQVBQSVNULTEifSwiZGF5c1BlclNlY29uZCI6MC41LCJqZCI6MjQ2MTI2NS4yNSwib2Zmc2V0S20iOlswLDAsLTMwMDAwMDAwMDBdLCJwaXRjaCI6MC4yNSwicGxheWluZyI6ZmFsc2UsInJvbGwiOjAuNSwidmVyc2lvbiI6MSwieWF3IjotMC4yNX19"
+    #expect(pin.link.absoluteString == "https://jordotech.github.io/other-suns/open.html#" + text)
+    #expect(SharedPin(link: pin.link) == pin)
+    #expect(SharedPin(link: try #require(URL(string: "othersuns://open#" + text))) == pin)
+}
+
+@Test func aLinkFromAnyoneIsReadWithCare() throws {
+    let view = #"{"anchor":{"star":"TRAPPIST-1"},"daysPerSecond":0.5,"jd":2461265.25,"offsetKm":[0,0,-3000000000],"pitch":0.25,"playing":false,"roll":0.5,"version":1,"yaw":-0.25}"#
+    let read = { (json: String) in
+        SharedPin(link: URL(string: "othersuns://open#" + Data(json.utf8).base64EncodedString().replacingOccurrences(of: "=", with: ""))!)
+    }
+    #expect(read(#"{"name":"a\nb   c","view":"# + view + "}")?.name == "a b c")
+    #expect(read(#"{"name":""# + String(repeating: "x", count: 500) + #"","view":"# + view + "}")?.name.count == 60)
+    #expect(read(#"{"name":"a","view":"# + view.replacingOccurrences(of: #""version":1"#, with: #""version":2"#) + "}") == nil)
+    #expect(read(#"{"name":"a"}"#) == nil && read("") == nil)
+    #expect(read(#"{"name":""# + String(repeating: "x", count: 5000) + #"","view":"# + view + "}") == nil)
+    #expect(SharedPin(link: try #require(URL(string: "othersuns://open"))) == nil)
+    #expect(SharedPin(link: try #require(URL(string: "othersuns://open#not*a*pin"))) == nil)
+}
