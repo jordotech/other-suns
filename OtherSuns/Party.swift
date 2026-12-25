@@ -23,6 +23,8 @@ struct Party {
     /// Stars breathe in a few groups, each at its own pace, so the dots still batch into a few dozen paths. Sixteen groups
     /// took a frame from 17 to 26 ms.
     private static let groups: UInt64 = 5
+    /// The group that does not twinkle.
+    static let steady = 5
 
     /// A star's color and the group it twinkles with: scrambled from its number, so always the same.
     static func star(_ index: Int) -> (color: UInt32, group: Int) {
@@ -35,7 +37,7 @@ struct Party {
 
     /// How bright a group is now, up to 1.
     func shine(_ group: Int) -> Double {
-        if still { return 1 }
+        if still || group == Self.steady { return 1 }
         let g = Double(group)
         return 0.68 + 0.32 * (sin(t * (1.3 + 0.23 * g) + g * 2.4) * 0.6 + sin(t * (2.9 + 0.31 * g) + g) * 0.4)
     }

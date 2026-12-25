@@ -36,8 +36,21 @@ public func starDot(_ star: Star, distance: Double, focal: Double) -> StarDot {
     let d = max(distance, 1e-9) // the eye can sit on a star; log10 and the disk both need a distance
     let m = star.absoluteMagnitude + 5 * log10(d / 10)
     let opacity = min(1, pow(10, -0.4 * (m - 2.75)))
-    let point = min(16, 2.5 * pow(10, -0.2 * (m - 2.75)))
+    let point = min(StarDot.widestPoint, 2.5 * pow(10, -0.2 * (m - 2.75)))
     // The Sun's radius is 2.2546e-8 parsecs; the disk's angular size is 2R/d radians, focal points each.
     let disk = focal * 2 * star.diskRadius * 2.2546e-8 / d
     return StarDot(opacity: opacity, diameter: min(400, max(point, disk)), magnitude: m)
+}
+
+extension StarDot {
+    /// No point of light is wider than this, so a wider dot is the star's real disk.
+    @usableFromInline static let widestPoint = 16.0
+    @inlinable public var isDisk: Bool { diameter > Self.widestPoint }
+
+    /// The party look's flare: how far it reaches in points, further the brighter the star looks from here, and how
+    /// strong it is, fading as the real disk grows until there is only the disk. The Sun from 96 AU reaches 110.
+    public var flare: (reach: Double, strength: Double) {
+        let grown = max(0, min(1, (diameter - Self.widestPoint) / 64))
+        return (max(45, min(180, 110 - 7 * (magnitude + 16.9))), 1 - grown * grown * (3 - 2 * grown))
+    }
 }

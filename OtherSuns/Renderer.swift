@@ -50,16 +50,18 @@ struct Renderer {
         var brightest: [(magnitude: Double, at: CGPoint, color: UInt32, group: Int)] = []
         galaxy.forEachDot(snap, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
             if clouds.contains(i) { return }
-            let confetti = party == nil ? nil : Party.star(i), group = confetti?.group ?? 0
-            let color = snap.tint ? lightColor(stars[i]) : confetti?.color ?? lightColor(stars[i])
+            let confetti = party == nil ? nil : Party.star(i)
+            var group = confetti?.group ?? 0
+            var color = snap.tint ? lightColor(stars[i]) : confetti?.color ?? lightColor(stars[i])
             // Realism off: main's classic dot, unchanged. On: brightness and size from the eye (#20).
             let x = (p.x - viewport.width / 2) / focal, y = (p.y - viewport.height / 2) / focal
             let dot = galaxyDot(stars[i], depth: p.z, offset: x * x + y * y, focal: focal, scale: scale, realism: realism)
             var diameter = dot.diameter, opacity = dot.opacity
             if scale == .real, party != nil {
-                let m = real ? dot.magnitude : starDot(stars[i], distance: p.z * (1 + x * x + y * y).squareRoot() * Scale.parsecs, focal: focal).magnitude
-                diameter = min(7, max(1.8, 5.6 - 0.42 * m)) // every star shows, the brighter ones bigger
+                let light = real ? dot : starDot(stars[i], distance: p.z * (1 + x * x + y * y).squareRoot() * Scale.parsecs, focal: focal), m = light.magnitude
+                diameter = light.isDisk ? light.diameter : min(7, max(1.8, 5.6 - 0.42 * m)) // every star shows, the brighter ones bigger
                 opacity = m > 8 ? 0.55 : 1
+                if light.isDisk { (color, group) = (lightColor(stars[i]), Party.steady) } // a sun up close, no longer confetti
                 if m < 2.2, m > -12 { // nearer than that it has its own burst
                     brightest.append((m, CGPoint(x: p.x, y: p.y), color, group)) }
             }
@@ -117,10 +119,24 @@ struct Renderer {
     /// The light of the star being viewed, under its own dot, as free roam shows it from `distance` galaxy units: the
     /// other stars are dimmed around it, so it is not drawn with them.
     private func starlight(_ ctx: inout GraphicsContext, _ star: Star, at p: CGPoint, distance: Double) {
-        guard realism, snap.place.scale == .real, !galaxy.drawsAsCloud(star.id, snap) else { return }
+        guard snap.place.scale == .real, !galaxy.drawsAsCloud(star.id, snap) else { return }
         let light = starDot(star, distance: distance * Scale.parsecs, focal: min(viewport.width, viewport.height) * 0.95)
+        guard realism || party != nil && light.isDisk else { return } // the party flare always gives way to the disk
         if light.diameter >= 4.5 { halo(&ctx, at: p, diameter: light.diameter, color: lightColor(star), opacity: light.opacity) }
         dot(&ctx, at: p, diameter: light.diameter, color: Color(hex: lightColor(star)).opacity(light.opacity))
+    }
+
+    /// The party look's flare, from `distance` galaxy units. Drawn before the orbits, so planets and names are on top.
+    private func flare(_ ctx: GraphicsContext, _ star: Star, at p: CGPoint, distance: Double) {
+        guard let party, star.kind == "star" else { return }
+        var (reach, strength) = (110.0, 1.0) // squeezed distances say nothing about brightness
+        if snap.place.scale == .real {
+            (reach, strength) = starDot(star, distance: distance * Scale.parsecs, focal: min(viewport.width, viewport.height) * 0.95).flare
+        }
+        guard strength > 0 else { return }
+        var light = ctx
+        light.opacity *= strength
+        light.sunburst(at: p, size: reach, color: Color(hex: starColor(teff: star.teff)), t: party.t)
     }
 
     /// Andromeda's dots, one path per kind of light: warm for old stars, blue for young ones.
@@ -138,6 +154,12 @@ struct Renderer {
     /// and which has no "Tap to open" (a tap there flies to it, as for any star in free roam).
     private func drawFocus(_ ctx: inout GraphicsContext, _ layout: FocusLayout, camera: Camera?) {
         let center = CGPoint(x: layout.center.x, y: layout.center.y), r = layout.radius
+        var distance = camera?.dist ?? 0
+        if case .roam(let pose) = snap.place, let at = galaxy.place(of: layout.star.id, .real) {
+            distance = (pose.off(to: at) * pose.off(to: at)).sum().squareRoot()
+        }
+        var rest = ctx
+        if camera == nil { rest.opacity = layout.alpha }
         if layout.alpha > 0 {
             var orbits = ctx
             orbits.opacity = layout.alpha
@@ -146,13 +168,9 @@ struct Renderer {
                 orbits.fill(Path(ellipseIn: CGRect(x: center.x - r * 1.25, y: center.y - r * 1.25, width: r * 2.5, height: r * 2.5)),
                             with: .radialGradient(shade, center: center, startRadius: 0, endRadius: r * 1.25))
             }
+            flare(rest, layout.star, at: center, distance: distance)
             drawOrbits(&orbits, layout.warp, layout.star, layout.marks, selected: nil, zoneLimit: 1.5)
-        }
-        var rest = ctx
-        if camera == nil { rest.opacity = layout.alpha }
-        if let party, layout.star.kind == "star" {
-            rest.sunburst(at: center, size: 110, color: Color(hex: starColor(teff: layout.star.teff)), t: party.t)
-        }
+        } else { flare(rest, layout.star, at: center, distance: distance) }
         if !galaxy.drawsAsCloud(layout.star.id, snap) {
             dot(&rest, at: center, diameter: 9, color: Color(hex: starColor(teff: layout.star.teff)))
         }
@@ -170,7 +188,7 @@ struct Renderer {
         // From as far off as the orbits' size says, as `awayText` has it; 1 AU when there are none to go by.
         let away = system.marks.isEmpty ? 1 : min(viewport.width, viewport.height) * 0.95 * system.warp.reach / system.warp.radius
         starlight(&ctx, system.star, at: center, distance: away * Scale.au)
-        if let party { ctx.sunburst(at: center, size: 120, color: Color(hex: starColor(teff: system.star.teff)), t: party.t) }
+        flare(ctx, system.star, at: center, distance: away * Scale.au)
         drawOrbits(&ctx, system.warp, system.star, system.marks, selected: selected, zoneLimit: .infinity)
         dot(&ctx, at: center, diameter: 12, color: Color(hex: starColor(teff: system.star.teff)))
         if system.marks.isEmpty {
@@ -272,6 +290,7 @@ struct Renderer {
             for moon in own where moon.depth >= 0 { dot(&ctx, at: point(moon.at), diameter: moon.radius * 2, color: Theme.ink) }
             var labelCtx = ctx
             labelCtx.opacity *= opacities[index]
+            if party != nil { labelCtx.addFilter(.shadow(color: Theme.void, radius: 2)) } // legible over the flare
             labelCtx.draw(labels[index].resolved, at: labels[index].at, anchor: labels[index].anchor)
         }
     }
