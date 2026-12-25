@@ -100,24 +100,41 @@ func aViewpointFromAnObjectNotInTheCatalogOpensNowhere(_ anchor: String) throws 
 
 @Test func aPinSharedAsALinkComesBackWhole() throws {
     let view = try #require(Viewpoint(json: #"{"anchor":{"star":"TRAPPIST-1"},"daysPerSecond":0.5,"jd":2461265.25,"offsetKm":[0,0,-3000000000],"pitch":0.25,"playing":false,"roll":0.5,"version":1,"yaw":-0.25}"#))
-    let pin = SharedPin(name: "Café at dusk 🌒", view: view)
+    let pin = SavedLocation(position: view, name: "Café at dusk 🌒", created: .distantPast)
     // orbit.test.js reads the same link, as the web page does.
     let text = "eyJuYW1lIjoiQ2Fmw6kgYXQgZHVzayDwn4ySIiwidmlldyI6eyJhbmNob3IiOnsic3RhciI6IlRSQVBQSVNULTEifSwiZGF5c1BlclNlY29uZCI6MC41LCJqZCI6MjQ2MTI2NS4yNSwib2Zmc2V0S20iOlswLDAsLTMwMDAwMDAwMDBdLCJwaXRjaCI6MC4yNSwicGxheWluZyI6ZmFsc2UsInJvbGwiOjAuNSwidmVyc2lvbiI6MSwieWF3IjotMC4yNX19"
     #expect(pin.link.absoluteString == "https://jordotech.github.io/other-suns/open.html#" + text)
-    #expect(SharedPin(link: pin.link) == pin)
-    #expect(SharedPin(link: try #require(URL(string: "othersuns://open#" + text))) == pin)
+    #expect(SavedLocation(link: pin.link, created: .distantPast) == pin)
+    #expect(SavedLocation(link: try #require(URL(string: "othersuns://open#" + text)), created: .distantPast) == pin)
 }
 
 @Test func aLinkFromAnyoneIsReadWithCare() throws {
     let view = #"{"anchor":{"star":"TRAPPIST-1"},"daysPerSecond":0.5,"jd":2461265.25,"offsetKm":[0,0,-3000000000],"pitch":0.25,"playing":false,"roll":0.5,"version":1,"yaw":-0.25}"#
     let read = { (json: String) in
-        SharedPin(link: URL(string: "othersuns://open#" + Data(json.utf8).base64EncodedString().replacingOccurrences(of: "=", with: ""))!)
+        SavedLocation(link: URL(string: "othersuns://open#" + Data(json.utf8).base64EncodedString().replacingOccurrences(of: "=", with: ""))!, created: .distantPast)
     }
     #expect(read(#"{"name":"a\nb   c","view":"# + view + "}")?.name == "a b c")
     #expect(read(#"{"name":""# + String(repeating: "x", count: 500) + #"","view":"# + view + "}")?.name.count == 60)
     #expect(read(#"{"name":"a","view":"# + view.replacingOccurrences(of: #""version":1"#, with: #""version":2"#) + "}") == nil)
     #expect(read(#"{"name":"a"}"#) == nil && read("") == nil)
     #expect(read(#"{"name":""# + String(repeating: "x", count: 5000) + #"","view":"# + view + "}") == nil)
-    #expect(SharedPin(link: try #require(URL(string: "othersuns://open"))) == nil)
-    #expect(SharedPin(link: try #require(URL(string: "othersuns://open#not*a*pin"))) == nil)
+    #expect(SavedLocation(link: try #require(URL(string: "othersuns://open")), created: .distantPast) == nil)
+    #expect(SavedLocation(link: try #require(URL(string: "othersuns://open#not*a*pin")), created: .distantPast) == nil)
+}
+
+@Test func aHeartSharedAsALinkComesBackWhole() throws {
+    let saves = [
+        SavedLocation(view: .planet(name: "Saturn", star: "Sun", tilt: 0.5, zoom: 1), scale: .real, name: "Saturn", created: .distantPast, spin: 0.25),
+        SavedLocation(view: .star(name: "Host", yaw: 1, pitch: -0.5, dist: 0.002), scale: .compressed, name: "Host", created: .distantPast, roll: 0.1),
+        SavedLocation(view: .system(name: "Host", tilt: 0.5, zoom: 2), scale: .real, name: "Host", created: .distantPast),
+        SavedLocation(view: .moon(name: "Europa", code: 502, planet: "Jupiter", star: "Sun", tilt: 0, zoom: 3), scale: .real, name: "Europa, moon of Jupiter", created: .distantPast),
+    ]
+    for save in saves { #expect(SavedLocation(link: save.link, created: .distantPast) == save) }
+    // orbit.test.js reads the same link, as the web page does.
+    #expect(saves[0].link.fragment == "eyJoZWFydCI6eyJwbGFuZXQiOnsibmFtZSI6IlNhdHVybiIsInN0YXIiOiJTdW4iLCJ0aWx0IjowLjUsInpvb20iOjF9fSwibmFtZSI6IlNhdHVybiIsInNjYWxlIjoicmVhbCIsInNwaW4iOjAuMjV9")
+    let wild = [SavedLocation.View.star(name: "Host", yaw: 0, pitch: 0, dist: 0), .star(name: "Host", yaw: 1e300, pitch: 0, dist: 1),
+                .system(name: "Host", tilt: 0, zoom: 0), .planet(name: "Saturn", star: "Sun", tilt: 0, zoom: 1e9)]
+    for view in wild {
+        #expect(SavedLocation(link: SavedLocation(view: view, scale: .real, name: "x", created: .now).link, created: .now) == nil)
+    }
 }

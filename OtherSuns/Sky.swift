@@ -453,22 +453,32 @@ final class Sky {
         return true
     }
 
-    /// The pin a link opened, until the viewer saves it or puts it away.
+    /// What a link opened, until the viewer saves it or puts it away.
     private(set) var shared: SavedLocation?
-    /// A link was opened that holds no pin this app can show.
+    /// A link was opened that holds nothing this app can show.
     private(set) var badLink = false
     /// Goes where a friend's link says. Nothing is kept unless the viewer saves it.
     func open(link: URL, at t: TimeInterval) {
         putAwayLink()
-        guard let pin = SharedPin(link: link), go(to: pin.view, at: t) else {
+        guard let sent = SavedLocation(link: link, created: Date(timeIntervalSinceReferenceDate: t)), sent.place(in: galaxy) != nil,
+              isNamedRight(sent) else {
             overlay = nil // which would cover the news
             badLink = true
             return
         }
-        shared = SavedLocation(position: pin.view, name: pin.name, created: Date(timeIntervalSinceReferenceDate: t))
+        go(to: sent, at: t)
+        shared = sent
     }
+    /// A moon is found by its code, so a link could call it anything.
+    private func isNamedRight(_ saved: SavedLocation) -> Bool {
+        guard case .moon(let name, let code, _, _) = saved.object else { return true }
+        return galaxy.moons.contains { $0.code == code && $0.name == name }
+    }
+    /// A heart kept already is left as it is.
     func keepShared() {
-        if let shared { pins.toggle(shared) }
+        if let shared {
+            if case .position = shared.view { pins.toggle(shared) } else if !favorites.contains(shared.object) { favorites.toggle(shared) }
+        }
         putAwayLink()
     }
     func putAwayLink() { shared = nil; badLink = false }

@@ -416,7 +416,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["This link can’t be opened, It may be cut short, or need a newer Other Suns."].waitForExistence(timeout: 10))
         app.buttons["Dismiss"].tap()
         app.open(try XCTUnwrap(URL(string: "othersuns://open#eyJuYW1lIjoiQ2Fmw6kgYXQgZHVzayDwn4ySIiwidmlldyI6eyJhbmNob3IiOnsic3RhciI6IlRSQVBQSVNULTEifSwiZGF5c1BlclNlY29uZCI6MC41LCJqZCI6MjQ2MTI2NS4yNSwib2Zmc2V0S20iOlswLDAsLTMwMDAwMDAwMDBdLCJwaXRjaCI6MC4yNSwicGxheWluZyI6ZmFsc2UsInJvbGwiOjAuNSwidmVyc2lvbiI6MSwieWF3IjotMC4yNX19")))
-        let save = app.buttons["Save shared position"]
+        let save = app.buttons["Save shared location"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["viewpoint"].label.contains(#""pitch":0.25,"#))
         XCTAssertTrue(app.staticTexts["viewpoint"].label.contains(#""star":"TRAPPIST-1""#))
@@ -432,13 +432,30 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Warp Café at dusk 🌒"].waitForExistence(timeout: 5))
     }
 
+    /// A shared heart opens its object, and Save keeps it as a heart.
+    func testAFriendsHeartOpensItsPlanetAndCanBeSaved() throws {
+        let app = launch("-forget", "-focus", "TRAPPIST-1")
+        XCTAssertTrue(app.buttons["Saved locations"].waitForExistence(timeout: 10))
+        app.open(try XCTUnwrap(URL(string: "othersuns://open#eyJoZWFydCI6eyJwbGFuZXQiOnsibmFtZSI6IlNhdHVybiIsInN0YXIiOiJTdW4iLCJ0aWx0IjowLjUsInpvb20iOjF9fSwibmFtZSI6IlNhdHVybiIsInNjYWxlIjoicmVhbCIsInNwaW4iOjAuMjV9")))
+        let save = app.buttons["Save shared location"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        sleep(UInt32(flight) + 1)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(waitFor(heart(app), label: "Save Saturn"))
+        save.tap()
+        XCTAssertTrue(waitFor(heart(app), value: "saved"))
+        XCTAssertFalse(save.exists)
+    }
+
     /// The link that starts the app waits for the catalogs, then opens.
     func testAFriendsLinkStartsTheApp() throws {
         let app = XCUIApplication()
         app.terminate()
         app.launchArguments = ["-forget", "-debug"]
         app.open(try XCTUnwrap(URL(string: "othersuns://open#eyJuYW1lIjoiQ2Fmw6kgYXQgZHVzayDwn4ySIiwidmlldyI6eyJhbmNob3IiOnsic3RhciI6IlRSQVBQSVNULTEifSwiZGF5c1BlclNlY29uZCI6MC41LCJqZCI6MjQ2MTI2NS4yNSwib2Zmc2V0S20iOlswLDAsLTMwMDAwMDAwMDBdLCJwaXRjaCI6MC4yNSwicGxheWluZyI6ZmFsc2UsInJvbGwiOjAuNSwidmVyc2lvbiI6MSwieWF3IjotMC4yNX19")))
-        XCTAssertTrue(app.buttons["Save shared position"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Save shared location"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["viewpoint"].label.contains(#""star":"TRAPPIST-1""#))
     }
 
@@ -647,6 +664,17 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), row.label)
         XCTAssertTrue(app.staticTexts["TRAPPIST-1"].exists)
         XCTAssertTrue(app.buttons["Warp TRAPPIST-1"].exists)
+        app.buttons["More for TRAPPIST-1"].tap()
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Rename"].exists) // a star keeps its own name
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(app.buttons["Warp TRAPPIST-1"].waitForNonExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        heart(app).tap()
+        openSaved(app)
         app.collectionViews.buttons["Save TRAPPIST-1"].tap() // its row's heart
         XCTAssertTrue(app.staticTexts["Tap the heart beside a star, a planet or a moon to keep it here. In free roam, tap Save to pin where you are."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Warp TRAPPIST-1"].exists)

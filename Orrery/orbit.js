@@ -92,14 +92,21 @@
     return v;
   };
 
-  // A pin shared from the iOS app, written by SharedPin.swift: what open.html says about it. null when it holds none.
-  O.decodePin = function (text) {
+  // A save shared from the iOS app, written by SharedLink.swift: what open.html says about it, a pin's distance and
+  // date or whose planet or moon it is. null when it holds none.
+  O.decodeShared = function (text) {
     if (!/^[\w-]{1,4096}$/.test(text)) return null;
     try {
       const bytes = Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-      const { name, view } = JSON.parse(new TextDecoder().decode(bytes));
-      const pin = { name, star: view.anchor.star, au: Math.hypot(...view.offsetKm) / 149597870.7, jd: view.jd };
-      return typeof name === 'string' && typeof pin.star === 'string' && Number.isFinite(pin.au) && Number.isFinite(pin.jd) ? pin : null;
+      const { name, view, heart } = JSON.parse(new TextDecoder().decode(bytes));
+      if (typeof name !== 'string') return null;
+      if (view) {
+        const pin = { name, star: view.anchor.star, au: Math.hypot(...view.offsetKm) / 149597870.7, jd: view.jd };
+        return typeof pin.star === 'string' && Number.isFinite(pin.au) && Number.isFinite(pin.jd) ? pin : null;
+      }
+      const { star, system, planet, moon } = heart, object = star ?? system ?? planet ?? moon;
+      if (typeof object.name !== 'string') return null;
+      return { name: object.name, of: moon ? `Moon of ${moon.planet}` : planet ? `Planet of ${planet.star === 'Sun' ? 'the Sun' : planet.star}` : '' };
     } catch { return null; }
   };
 

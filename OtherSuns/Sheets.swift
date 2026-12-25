@@ -214,14 +214,17 @@ struct PlacesSheet: View {
         }
     }
 
-    /// What can be done to a pin besides going there.
-    private func menu(_ save: SavedLocation, _ view: Viewpoint) -> some View {
+    /// What can be done to a save besides going there. Only a pin has a name of its own to change.
+    private func menu(_ save: SavedLocation) -> some View {
         Menu {
-            ShareLink(item: SharedPin(name: save.name, view: view).link, subject: Text(save.name), preview: SharePreview(save.name)) {
-                Label("Share", systemImage: "square.and.arrow.up")
+            // No `preview:` here: with one, iOS sends the link as raw data, which Chrome and others refuse.
+            ShareLink(item: save.link, subject: Text(save.title)) { Label("Share", systemImage: "square.and.arrow.up") }
+            if case .position = save.view {
+                Button("Rename", systemImage: "pencil") { newName = save.name; renaming = save }
+                Button("Remove", systemImage: "trash", role: .destructive) { removing = save }
+            } else {
+                Button("Remove", systemImage: "trash", role: .destructive) { sky.forget(save.object) }
             }
-            Button("Rename", systemImage: "pencil") { newName = save.name; renaming = save }
-            Button("Remove", systemImage: "trash", role: .destructive) { removing = save }
         } label: {
             Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
                 .frame(width: 36, height: 44).contentShape(Rectangle())
@@ -233,7 +236,7 @@ struct PlacesSheet: View {
         HStack(spacing: 4) {
             icon(save)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title(save)).foregroundStyle(Theme.ink)
+                Text(save.title).foregroundStyle(Theme.ink)
                 Text(kind(save)).font(.footnote).foregroundStyle(Theme.dim)
                 // One fact a line, so the buttons beside them always fit.
                 Text(distance(save).replacingOccurrences(of: " · ", with: "\n")).font(.footnote).foregroundStyle(Theme.dim)
@@ -243,17 +246,12 @@ struct PlacesSheet: View {
 
     private func buttons(_ save: SavedLocation) -> some View {
         HStack(spacing: 8) {
-            if case .position(let view) = save.view { menu(save, view) }
+            if !recent { menu(save) }
             pill("Warp", "Warp \(save.name)", filled: true) { sky.go(to: save, at: Date.timeIntervalSinceReferenceDate) }
             pill("Fly", "Fly to \(save.name)", filled: false) { sky.fly(toward: save, at: Date.timeIntervalSinceReferenceDate) }
                 // A place with no measured distance has nowhere to fly to.
                 .disabled(sky.galaxy.place(of: save.star, .real) == nil)
         }
-    }
-
-    /// A pin has the name it was given; an object, its own.
-    private func title(_ save: SavedLocation) -> String {
-        if case .position = save.view { save.name } else { save.object.name }
     }
 
     /// What the named thing is, which its name alone does not say.

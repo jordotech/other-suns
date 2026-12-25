@@ -35,18 +35,22 @@ a:focus-visible{outline:2px solid #19E3D0;outline-offset:3px}
 </main>
 <script src="orbit.js"></script>
 <script>
-// The pin is in the address after the #, which stays in the browser: nothing is sent anywhere.
+// The save is in the address after the #, which stays in the browser: nothing is sent anywhere.
 const show = () => {
-  const text = location.hash.slice(1), pin = O.decodePin(text);
+  const text = location.hash.slice(1), pin = O.decodeShared(text);
   if (!pin) return;
-  const $ = id => document.getElementById(id), ly = pin.au / 63241.077;
-  const far = ly >= 0.1 ? [ly, 'light years'] : pin.au >= 0.01 ? [pin.au, 'AU'] : [pin.au * 149597870.7, 'km'];
-  const date = new Date((pin.jd - 2440587.5) * 864e5);
+  const $ = id => document.getElementById(id);
   $('name').textContent = pin.name.slice(0, 60) || `Near ${pin.star}`;
-  $('where').textContent = `${far[0].toLocaleString('en', { maximumSignificantDigits: 2 })} ${far[1]} from ${pin.star === 'Sun' ? 'the Sun' : pin.star}`
-    + (isNaN(date) ? '' : ' · ' + date.toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', ...(date.getFullYear() < 1 && { era: 'short' }) }));
+  $('where').textContent = pin.of ?? where(pin);
   $('open').href = 'othersuns://open#' + text;
   $('open').hidden = $('from').hidden = false;
+};
+const where = pin => {
+  const ly = pin.au / 63241.077;
+  const far = ly >= 0.1 ? [ly, 'light years'] : pin.au >= 0.01 ? [pin.au, 'AU'] : [pin.au * 149597870.7, 'km'];
+  const date = new Date((pin.jd - 2440587.5) * 864e5);
+  return `${far[0].toLocaleString('en', { maximumSignificantDigits: 2 })} ${far[1]} from ${pin.star === 'Sun' ? 'the Sun' : pin.star}`
+    + (isNaN(date) ? '' : ' · ' + date.toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', ...(date.getFullYear() < 1 && { era: 'short' }) }));
 };
 addEventListener('hashchange', () => location.reload());
 show();

@@ -225,7 +225,7 @@ struct SkyView: View {
     /// The bars at the foot of the sky: the zoom bar, Navigate or the trip bar, or the time bar.
     private func bars(_ viewport: Viewport) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if sky.badLink || roaming && sky.shared != nil { LinkBar(sky: sky).padding(.horizontal, 16) }
+            if sky.badLink || sky.shared != nil { LinkBar(sky: sky).padding(.horizontal, 16) }
             if case .locked = sky.place { ZoomBar(sky: sky, viewport: viewport).drawerWide(drawerWidth) }
             if navigating && roaming { NavigatePanel(sky: sky, navigating: $navigating) }
             if roaming && !navigating { TripBar(sky: sky, navigating: $navigating).padding(.horizontal, 16) }
@@ -312,18 +312,18 @@ private struct LinkBar: View {
     var body: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(sky.shared?.name ?? "This link can’t be opened").font(.headline).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(sky.shared?.title ?? "This link can’t be opened").font(.headline).foregroundStyle(Theme.ink).lineLimit(2)
                 Text(sky.shared == nil ? "It may be cut short, or need a newer Other Suns." : "Shared with you")
                     .font(.footnote).foregroundStyle(Theme.dim)
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
-            if sky.shared != nil {
+            if let shared = sky.shared, !sky.favorites.contains(shared.object) {
                 Button { sky.keepShared() } label: {
                     Text("Save").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.void)
                         .padding(.horizontal, 14).frame(minHeight: 44).background(Theme.pink, in: Capsule())
                 }
-                .accessibilityLabel("Save shared position")
+                .accessibilityLabel("Save shared location")
             }
             Button { sky.putAwayLink() } label: {
                 Image(systemName: "xmark").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.dim)

@@ -118,6 +118,11 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         }
     }
 
+    /// What to call it: a pin has the name it was given; an object, its own.
+    public var title: String {
+        if case .position = view { name } else { object.name }
+    }
+
     public var object: Object {
         switch view {
         case .star(let name, _, _, _): return .star(name)
