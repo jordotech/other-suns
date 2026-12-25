@@ -344,7 +344,7 @@ private struct OpenButton: View {
     }
 }
 
-/// The circled object's name on the sky, with the flat save heart immediately left of it (#55) while
+/// The circled object's name on the sky and under it how far away it is, with the flat save heart immediately left of it (#55) while
 /// you are close to a star or a galaxy — the same conditions the floating heart showed under, fading as
 /// you back away. A cluster's heart is in its facts panel instead, so its name stands alone here, as does
 /// a star's from far away. The name and heart together stay centred where the name alone was: the
@@ -359,22 +359,33 @@ private struct LockedStarName: View {
         TimelineView(.animation) { timeline in
             let snap = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate)
             if let layout = sky.galaxy.focus(snap, viewport) {
-                let alpha = sky.galaxy.skyHeartAlpha(snap)
-                HStack(spacing: 0) {
-                    if alpha > 0 {
-                        SaveHeartButton(sky: sky, object: .star(layout.star.id), glyph: .body)
-                            .frame(width: 44 * alpha)
-                            .opacity(alpha)
+                ZStack { // each line is positioned on the whole sky
+                    let alpha = sky.galaxy.skyHeartAlpha(snap)
+                    HStack(spacing: 0) {
+                        if alpha > 0 {
+                            SaveHeartButton(sky: sky, object: .star(layout.star.id), glyph: .body)
+                                .frame(width: 44 * alpha)
+                                .opacity(alpha)
+                        }
+                        Text(layout.star.name)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true) // the switch already names the star
                     }
-                    Text(layout.star.name)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true) // the switch already names the star
+                    // nameAt is the top centre of the name's line; the row is centred on that line.
+                    .position(x: layout.nameAt.x, y: layout.nameAt.y + 9)
+                    if let away = sky.galaxy.awayText(snap) {
+                        Text(away)
+                            .font(.caption).monospacedDigit()
+                            .foregroundStyle(Theme.dim)
+                            .lineLimit(1)
+                            .allowsHitTesting(false)
+                            .accessibilityIdentifier("away")
+                            .position(x: layout.nameAt.x, y: layout.nameAt.y + 26)
+                    }
                 }
-                // nameAt is the top centre of the name's line; the row is centred on that line.
-                .position(x: layout.nameAt.x, y: layout.nameAt.y + 9)
             }
         }
         .ignoresSafeArea()

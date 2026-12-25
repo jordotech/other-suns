@@ -118,9 +118,9 @@ public struct FocusLayout: Sendable {
     public let marks: [PlanetMark]
     /// Where the star's name is drawn, by its top centre, below the orbits.
     public let nameAt: SIMD2<Double>
-    /// The name's line, the gap under it, and the "Tap to open" pill, in points (#57): the pill sits
-    /// `openGap` below the name, and the box holding both moves with it.
-    public static let openNameHeight = 18.0
+    /// The name's two lines (the name, and how far it is), the gap under them, and the "Tap to open" pill, in points
+    /// (#57): the pill sits `openGap` below them, and the box holding both moves with it.
+    public static let openNameHeight = 34.0
     public static let openGap = 16.0
     public static let openPillHeight = 44.0
 
@@ -560,6 +560,15 @@ public struct Galaxy: Sendable {
         case .roam:
             return nil
         }
+    }
+
+    /// "0.12 AU away", under the circled object's name: how far the eye is from it. nil outside the locked view, and
+    /// squeezed, where no distance on screen is a real one.
+    public func awayText(_ snap: Snapshot) -> String? {
+        guard case .locked(let id, let camera) = snap.place, camera.scale == .real,
+              let at = star(id)?.place(.real) else { return nil }
+        let off = at - camera.pose.position
+        return "\(countdownText(parsecs: (off * off).sum().squareRoot() * Scale.parsecs, speed: 0)) away"
     }
 
     /// How strongly the flat heart left of a circled star's name on the sky shows, 0 to 1 (#55): it is for

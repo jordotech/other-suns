@@ -154,6 +154,14 @@ func crowded(_ star: Star = host, at point: SIMD2<Double>, _ camera: Camera) -> 
     #expect(crowded(at: inGap, camera).tap(at: inGap, s, phone) == .open("Host", planet: nil))
 }
 
+@Test func theCircledStarSaysHowFarAwayItIsAtTrueScaleOnly() {
+    var camera = circling(.real)
+    camera.dist = 0.12 * Scale.au
+    #expect(small.awayText(snap(.locked("Host", camera))) == "0.12 AU away")
+    #expect(small.awayText(snap(.locked("Host", circling(.compressed)))) == nil)
+    #expect(small.awayText(snap(.roam(camera.pose))) == nil)
+}
+
 @Test func tappingTapToOpenOn61VirAtTrueScaleOpensIt() throws {
     // The reported case: 61 Vir at true scale, its orbits fitted to the phone, over a field of background stars.
     let target = try #require(galaxy.place(of: "61 Vir", .real))
