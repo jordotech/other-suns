@@ -81,6 +81,13 @@ public struct Destination: Equatable, Sendable {
 
     /// nil when the catalog has lost the star.
     public init?(_ saved: SavedLocation, in galaxy: Galaxy) {
+        if case .position(let view) = saved.view {
+            guard let pose = galaxy.pose(view) else { return nil }
+            self.saved = saved
+            goal = pose.position
+            standoff = 0.001 * Scale.au // near enough that the last step, straight to the pin, does not show
+            return
+        }
         guard let goal = galaxy.place(of: saved.star, .real), let star = galaxy.star(saved.star) else { return nil }
         self.saved = saved
         self.goal = goal

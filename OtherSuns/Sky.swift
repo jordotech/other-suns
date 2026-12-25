@@ -65,6 +65,8 @@ final class Sky {
     /// The True scale preference, which the locked view opens at.
     private(set) var trueScale = true
     private(set) var favorites: Favorites
+    /// Positions pinned in free roam.
+    private(set) var pins: Favorites
     /// Where the viewer has been, newest first.
     private(set) var recents: Favorites
     private(set) var clock: Clock
@@ -80,8 +82,8 @@ final class Sky {
     static let turn = 1.0
 
     private var flight: Flight?
-    /// The free roam eye's turn toward a destination: yaw and pitch at the start and the end. nil once the viewer drags.
-    private var facing: (start: TimeInterval, from: SIMD2<Double>, to: SIMD2<Double>)?
+    /// The free roam eye's turn toward a destination, or to a pin's view: yaw, pitch and roll at the start and the end. nil once the viewer drags.
+    private var facing: (start: TimeInterval, from: SIMD3<Double>, to: SIMD3<Double>)?
     /// Settles the trip when it changes by itself, so the screen follows without a touch.
     private var waking: Task<Void, Never>?
     private var idleSince: TimeInterval
@@ -99,9 +101,10 @@ final class Sky {
     private var pinchFrom: Double?
     @ObservationIgnored private var reportedBadPose = false
 
-    init(galaxy: Galaxy, favorites: Favorites, recents: Favorites, from pose: Pose = Camera.overview.pose, now t: TimeInterval) {
+    init(galaxy: Galaxy, favorites: Favorites, pins: Favorites, recents: Favorites, from pose: Pose = Camera.overview.pose, now t: TimeInterval) {
         self.galaxy = galaxy
         self.favorites = favorites
+        self.pins = pins
         self.recents = recents
         place = .roam(pose.isFinite ? pose : Camera.overview.pose) // didSet does not run here
         clock = Clock(jd: julianDate(at: t), since: t)
@@ -404,6 +407,7 @@ final class Sky {
     /// From the saved list: fly to the star as Search does, turning and zooming to the saved camera on the way. A saved
     /// planet's system, or a view at the other scale, is put in place as the flight lands.
     func go(to saved: SavedLocation, at t: TimeInterval) {
+        if case .position(let view) = saved.view { go(to: view, at: t); return }
         guard let there = saved.place(in: galaxy) else { return }
         visit(saved.star, at: t)
         guard let start = flight?.start, case .locked(_, let camera) = place else { return land(saved) }
@@ -439,6 +443,18 @@ final class Sky {
     }
 
     func forget(_ object: SavedLocation.Object) { favorites.remove(object) }
+
+    /// Hearts and pins together, newest first.
+    var saved: [SavedLocation] { (favorites.found(in: galaxy) + pins.found(in: galaxy)).sorted { $0.created > $1.created } }
+    /// Keeps exactly what you see now. False when there is nothing to keep.
+    func pin(at t: TimeInterval) -> Bool {
+        guard let view = viewpoint(at: t) else { return false }
+        pins.toggle(SavedLocation(position: view, created: Date(timeIntervalSinceReferenceDate: t)))
+        return true
+    }
+    func unpin(_ object: SavedLocation.Object) { pins.remove(object) }
+    func rename(_ object: SavedLocation.Object, to name: String) { pins.rename(object, to: name) }
+
     /// A list row's heart: keep that row's place, or forget it.
     func toggle(_ saved: SavedLocation) { favorites.toggle(saved) }
 
@@ -586,6 +602,7 @@ final class Sky {
             let angles = facing.from + (facing.to - facing.from) * glide(reduceMotion ? 1 : (t - facing.start) / Self.turn)
             now.pose.yaw = angles.x
             now.pose.pitch = angles.y
+            now.pose.roll = angles.z
         }
         // A speed that is not a number would trap the tapes too.
         if !now.pose.isFinite || !now.trip.speed.isFinite { return (replacing(now.pose, with: pose, from: "trip"), .idle) }
@@ -606,8 +623,12 @@ final class Sky {
 
     /// Starts turning the free roam eye to face a point, the short way round.
     private func turn(_ pose: Pose, toward point: SIMD3<Double>, at t: TimeInterval) {
-        let to = pose.facing(point)
-        facing = (t, SIMD2(pose.yaw, pose.pitch), SIMD2(pose.yaw + remainder(to.yaw - pose.yaw, 2 * .pi), to.pitch))
+        turn(from: pose, to: pose.facing(point), at: t)
+    }
+
+    private func turn(from: Pose, to: Pose, at t: TimeInterval) {
+        facing = (t, SIMD3(from.yaw, from.pitch, from.roll),
+                  SIMD3(from.yaw + remainder(to.yaw - from.yaw, 2 * .pi), to.pitch, from.roll + remainder(to.roll - from.roll, 2 * .pi)))
     }
 
     /// Settles at each moment the trip changes by itself, arriving or coming to a halt, until nothing more is due.
@@ -639,7 +660,10 @@ final class Sky {
             if case .arrived(let there) = trip {
                 trip = .idle
                 idleSince = t
-                return go(to: there.saved, at: t)
+                go(to: there.saved, at: t)
+                // At a pin the eye is there already, and turns to the view that was kept.
+                if case .position = there.saved.view, case .roam(let pose) = place { turn(from: now.pose, to: pose, at: t) }
+                return
             }
         } else {
             place = place(at: t)

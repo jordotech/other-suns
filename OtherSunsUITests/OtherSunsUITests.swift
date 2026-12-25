@@ -353,6 +353,58 @@ final class OtherSunsUITests: XCTestCase {
         for control in zoomBar(app) { XCTAssertTrue(control.exists) }
     }
 
+    /// Pin where you are, go elsewhere, rename the pin, and Warp puts you back just as you were; removing it asks first.
+    func testAPinKeepsWhereYouAreAndCanBeRenamedAndRemoved() throws {
+        let app = launch("-forget", "-debug", "-viewpoint", #"{"anchor":{"star":"TRAPPIST-1"},"daysPerSecond":0.5,"jd":2461265.25,"offsetKm":[0,0,-3000000000],"pitch":0.25,"playing":false,"roll":0.5,"version":1,"yaw":-0.25}"#)
+        let readout = app.staticTexts["viewpoint"], pin = app.buttons["pin"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 10))
+        let was = readout.label
+        pin.tap()
+        XCTAssertTrue(waitFor(pin, value: "saved"))
+        app.buttons["Home"].tap()
+        XCTAssertTrue(app.buttons["Roam"].waitForExistence(timeout: 5))
+        openSaved(app)
+        app.buttons["Rename Near TRAPPIST-1"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(" at dusk")
+        app.alerts.buttons["Save"].tap()
+        let warp = app.buttons["Warp Near TRAPPIST-1 at dusk"]
+        XCTAssertTrue(warp.waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+        warp.tap()
+        XCTAssertTrue(pin.waitForExistence(timeout: 5)) // free roam again
+        let read = { (text: String) in try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]) }
+        let before = try read(was), after = try read(readout.label)
+        for key in ["jd", "yaw", "pitch", "roll"] {
+            XCTAssertEqual(try XCTUnwrap(after[key] as? Double), try XCTUnwrap(before[key] as? Double), accuracy: 1e-9, key)
+        }
+        for (a, b) in zip(try XCTUnwrap(after["offsetKm"] as? [Double]), try XCTUnwrap(before["offsetKm"] as? [Double])) {
+            XCTAssertEqual(a, b, accuracy: 0.001)
+        }
+        openSaved(app)
+        app.buttons["Remove Near TRAPPIST-1 at dusk"].tap()
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(warp.waitForNonExistence(timeout: 5))
+    }
+
+    /// Fly goes to a pin through space and ends on the view that was kept.
+    func testFlyingToAPinEndsOnItsView() throws {
+        let app = launch("-forget", "-debug", "-viewpoint", #"{"anchor":{"star":"TRAPPIST-1"},"daysPerSecond":0.5,"jd":2461265.25,"offsetKm":[0,0,-3000000000],"pitch":0.25,"playing":false,"roll":0.5,"version":1,"yaw":-0.25}"#)
+        XCTAssertTrue(app.buttons["pin"].waitForExistence(timeout: 10))
+        app.buttons["pin"].tap()
+        app.buttons["Home"].tap()
+        sleep(UInt32(flight))
+        openSaved(app)
+        app.buttons["Fly to Near TRAPPIST-1"].tap()
+        // About 20 seconds there, then a slowdown and a turn.
+        let readout = app.staticTexts["viewpoint"]
+        let there = expectation(for: NSPredicate(format: "label CONTAINS '\"pitch\":0.25,' AND label CONTAINS '\"star\":\"TRAPPIST-1\"' AND label CONTAINS '\"jd\":2461265.25,'"), evaluatedWith: readout)
+        XCTAssertEqual(XCTWaiter().wait(for: [there], timeout: 45), .completed, readout.label)
+    }
+
     /// A viewpoint opens free roam at its place and date, and reads back as the same one.
     func testAViewpointOpensAsItWasWrittenDown() throws {
         let sent = #"{"anchor":{"star":"TRAPPIST-1"},"daysPerSecond":0.5,"jd":2461265.25,"offsetKm":[0,0,-30000000],"pitch":0.25,"playing":false,"roll":0.5,"version":1,"yaw":-0.25}"#
@@ -544,7 +596,7 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["TRAPPIST-1"].exists)
         XCTAssertTrue(app.buttons["Warp TRAPPIST-1"].exists)
         app.collectionViews.buttons["Save TRAPPIST-1"].tap() // its row's heart
-        XCTAssertTrue(app.staticTexts["Tap the heart beside a star, a planet or a moon to keep it here."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Tap the heart beside a star, a planet or a moon to keep it here. In free roam, tap Save to pin where you are."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Warp TRAPPIST-1"].exists)
         app.buttons["Done"].tap()
         XCTAssertTrue(waitFor(heart(app), value: "not saved"))

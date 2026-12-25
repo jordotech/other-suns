@@ -67,3 +67,33 @@ func aViewpointFromAnObjectNotInTheCatalogOpensNowhere(_ anchor: String) throws 
     for _ in 0..<1000 { eye = there.anchored(Trip.cruising(speed: 0.1 * Scale.km).advance(eye, by: 1).pose) }
     #expect(abs(length(eye.off(to: star.place(.real)!)) / Scale.km - 100) < 1e-6)
 }
+
+@Test func aPinIsKeptInItsFileRenamedAndFoundAgain() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: "pins-\(UUID()).json")
+    defer { try? FileManager.default.removeItem(at: file) }
+    let eye = Pose(position: host.place(.real)! + [1e-7, 0, 0], yaw: 1, pitch: 0)
+    let view = try #require(world.viewpoint(eye, paused, at: 0))
+    var pins = Favorites(file: file)
+    for second in [1.0, 2] { pins.toggle(SavedLocation(position: view, created: Date(timeIntervalSinceReferenceDate: second))) }
+    #expect(pins.all.map(\.name) == ["Near Host", "Near Host"]) // the same spot twice is two pins
+    pins.rename(pins.all[0].object, to: "  Dusk ")
+    pins.rename(pins.all[1].object, to: "   ")
+    let read = Favorites(file: file)
+    #expect(read.all.map(\.name) == ["Dusk", "Near Host"] && read.found(in: world).count == 2)
+    guard case .roam(let pose)? = read.all[0].place(in: world) else { Issue.record("a pin is in free roam"); return }
+    #expect(length(pose.off(to: eye.position)) < 1e-15)
+}
+
+@Test func aTripToAPinArrivesBesideIt() throws {
+    let view = try #require(world.viewpoint(Pose(position: host.place(.real)! + [1e-7, 0, 0], yaw: 1, pitch: 0), paused, at: 0))
+    let there = try #require(Destination(SavedLocation(position: view, created: .now), in: world))
+    let start = Pose(position: .zero, yaw: 0, pitch: 0)
+    let trip = Trip.idle.heading(to: there).lever(Lever.comfortable(over: there.left(from: start)))
+    let wait = try #require(trip.untilChange(from: start))
+    #expect(wait < 40)
+    let end = trip.advance(start, by: wait + 0.01)
+    #expect(end.trip == .arrived(there) && there.gap(from: end.pose) <= there.standoff * 1.001)
+    // Setting off from the pin itself arrives at once.
+    let pose = try #require(world.pose(view))
+    #expect(trip.advance(pose, by: 0.01).trip == .arrived(there))
+}
