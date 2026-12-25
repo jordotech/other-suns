@@ -71,9 +71,13 @@ struct OtherSunsApp: App {
         let raw = ProcessInfo.processInfo.arguments, pose = raw.firstIndex(of: "-pose").flatMap { raw.dropFirst($0 + 1).first }
         // -forget keeps saved locations in memory, so a UI test starts with none and leaves none behind.
         let favorites = Favorites(file: raw.contains("-forget") ? nil : .applicationSupportDirectory.appending(path: "saved-locations.json"))
+        let pins = Favorites(file: raw.contains("-forget") ? nil : .applicationSupportDirectory.appending(path: "saved-positions.json"))
         let recents = Favorites(file: raw.contains("-forget") ? nil : .applicationSupportDirectory.appending(path: "recent-locations.json"))
-        let sky = Sky(galaxy: galaxy, favorites: favorites, recents: recents, from: pose.flatMap(Pose.init(argument:)) ?? start.pose, now: now)
-        if let name = args.string(forKey: "star"), galaxy.star(name) != nil {
+        let sky = Sky(galaxy: galaxy, favorites: favorites, pins: pins, recents: recents, from: pose.flatMap(Pose.init(argument:)) ?? start.pose, now: now)
+        // -viewpoint JSON opens free roam as that viewpoint has it, as `-debug` shows them.
+        let view = raw.firstIndex(of: "-viewpoint").flatMap { raw.dropFirst($0 + 1).first }.flatMap(Viewpoint.init(json:))
+        if let view, sky.go(to: view, at: now) {
+        } else if let name = args.string(forKey: "star"), galaxy.star(name) != nil {
             sky.open(name, planet: args.string(forKey: "planet"), at: now)
         } else if let name = args.string(forKey: "focus"), galaxy.star(name) != nil {
             sky.fly(to: name, at: now)

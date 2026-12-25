@@ -59,7 +59,8 @@ Pinching walks. The speed lever is the train.
 
 - A small flat heart sits immediately left of the object's name: by the facts panel's title — a moon, a planet, the star whose system is open, or a non-star such as a cluster — and by a circled star's name on the sky once you are close to it, where a tap on the star opens it. From farther away there is no heart by the star's name: fly in to save it from there. Tap the heart to save that place with the view you have of it. The heart fills in pink. Tap it again to forget the place.
 - Tap the heart in the bottom bar to open **Saved locations**. The list shows each place, newest first, with how far it is from you and from home, as in "950 light years from you · 1,200 light years from home"; the Sun's row says "Home". A saved planet measures from its star. **Fly to** flies there and ends on the view you saved. A saved planet opens its system with the planet picked, and a star saved from its system opens that system again. **Remove** forgets the place.
-- Saved places stay on this device, in a file in the app's Application Support folder. There is no account and nothing is sent anywhere.
+- In free roam, **Save**, with the map pin, in the Navigate panel keeps exactly where you are: the place, the way you face, the date and the speed of time. Pins are listed with the hearts. Tap a pin's name to rename it, or the pin to remove it.
+- Saved places stay on this device, in files in the app's Application Support folder. There is no account and nothing is sent anywhere.
 
 ### Open on a given view
 
@@ -74,7 +75,8 @@ Launch arguments skip the taps, so a screenshot can show any state:
 | `-scale compressed` | With `-focus` or `-star`, compressed scale once the flight is over. The default is true scale (`-scale real`). |
 | `-roam` | With `-focus`, free roam beside that star once the flight is over. |
 | `-pose -10,0,0,0,0` | Free roam with the eye at x, y, z parsecs from the Sun, facing yaw and pitch degrees. |
-| `-debug` | The eye's place and facing under the buttons, written as `-pose` takes them. |
+| `-viewpoint '{…}'` | Free roam as that viewpoint has it: the eye's place and facing, the date, and the speed of time. |
+| `-debug` | The eye's place and facing under the buttons, written as `-pose` takes them, and the viewpoint as `-viewpoint` takes it. |
 | `-lever 0.5` | Free roam with the speed lever at that position, from -1, full backwards, through 0 at the center, to 1, full forward. `-lever -0.5` backs you up. |
 | `-sheet search`, `-sheet about`, `-sheet saved`, `-sheet preferences` | That sheet over the sky. |
 | `-forget` | Saved places kept in memory only: none at launch, and none left behind. The UI tests use it. |

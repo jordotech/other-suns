@@ -799,7 +799,9 @@ private struct NavigatePanel: View {
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 TripBar(sky: sky, navigating: $navigating, short: true).layoutPriority(1) // the readout shrinks first
             }
-            lever.overlay(alignment: .bottomTrailing) { hudSwitch } // the empty corner beside the lever's scale
+            lever // with the two empty corners beside its scale filled
+                .overlay(alignment: .bottomLeading) { pinButton }
+                .overlay(alignment: .bottomTrailing) { hudSwitch }
         }
         .font(.subheadline)
         .foregroundStyle(Theme.ink)
@@ -811,6 +813,41 @@ private struct NavigatePanel: View {
         .frame(maxWidth: 560)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity)
+    }
+
+    /// When a pin was last dropped, for the button to say so a moment.
+    @State private var pinned: Date?
+
+    /// Keeps where you are, which way you face, the date and the speed of time in the saved locations.
+    private var pinButton: some View {
+        Button {
+            let kept = sky.pin(at: Date.timeIntervalSinceReferenceDate)
+            UINotificationFeedbackGenerator().notificationOccurred(kept ? .success : .error)
+            if kept { pinned = .now }
+        } label: {
+            HStack(spacing: 4) {
+                PinIcon().fill(style: FillStyle(eoFill: true)).frame(width: 9, height: 12)
+                Text(pinned == nil ? "Save" : "Saved")
+            }
+            .font(.caption.weight(.semibold))
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(pinned == nil ? Theme.dim : Theme.void)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(pinned == nil ? .clear : Theme.turquoise, in: Capsule())
+            .overlay(Capsule().strokeBorder(pinned == nil ? Theme.dim.opacity(0.4) : Theme.turquoise))
+            .frame(width: 72, height: heightClass == .compact ? 24 : 44) // as the HUD switch across from it
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Save this position")
+        .accessibilityValue(pinned == nil ? "" : "saved")
+        .accessibilityIdentifier("pin")
+        .task(id: pinned) {
+            guard pinned != nil, (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
+            pinned = nil
+        }
     }
 
     /// The cockpit HUD, on or off.
@@ -1003,18 +1040,23 @@ extension View {
     }
 }
 
-/// For `-debug`: the eye's place and facing, as `-pose` takes them, so a screenshot says where it was taken.
+/// For `-debug`: the eye's place and facing, as `-pose` takes them, and the whole viewpoint, as `-viewpoint` does, so a screenshot says where it was taken.
 private struct PoseReadout: View {
     let sky: Sky
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let place = sky.snapshot(at: timeline.date.timeIntervalSinceReferenceDate).place
-            Text(place.eye.map { "-pose \($0.pose.argument)" } ?? "")
-                .font(.system(size: 11, design: .monospaced)) // a fixed size: a debugging aid, not part of the HUD
-                .foregroundStyle(Theme.dim)
-                .accessibilityIdentifier("pose")
-                .padding(.horizontal, 16)
+            let t = timeline.date.timeIntervalSinceReferenceDate, place = sky.snapshot(at: t).place
+            VStack {
+                Text(place.eye.map { "-pose \($0.pose.argument)" } ?? "")
+                    .accessibilityIdentifier("pose")
+                Text(sky.viewpoint(at: t)?.json ?? "")
+                    .lineLimit(1)
+                    .accessibilityIdentifier("viewpoint")
+            }
+            .font(.system(size: 11, design: .monospaced)) // a fixed size: a debugging aid, not part of the HUD
+            .foregroundStyle(Theme.dim)
+            .padding(.horizontal, 16)
         }
         .allowsHitTesting(false) // drawn over the bars, and only read
     }

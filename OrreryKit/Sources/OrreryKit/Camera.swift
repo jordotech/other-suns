@@ -37,17 +37,31 @@ public struct Heading: Sendable, Equatable {
 }
 
 /// An eye in the galaxy at true scale: where it is, in galaxy units, and which way it faces. Free roam is a pose and
-/// nothing else.
+/// nothing else. It is kept as an offset from an origin, a star nearby, since a place measured from the Sun is only good
+/// to metres at the nearest stars and kilometres far off.
 public struct Pose: Sendable, Equatable {
-    public var position: SIMD3<Double>
+    public let origin: SIMD3<Double>
+    public var offset: SIMD3<Double>
+    /// To move the eye, change `offset`: this is rounded.
+    public var position: SIMD3<Double> {
+        get { origin + offset }
+        set { offset = newValue - origin }
+    }
     public var yaw, pitch, roll: Double
 
     /// Free roam draws nothing nearer than this: about a hundredth of an AU, the locked view's closest zoom.
     public static let near = 1e-9
 
     public init(position: SIMD3<Double>, yaw: Double, pitch: Double, roll: Double = 0) {
-        self.position = position; self.yaw = yaw; self.pitch = pitch; self.roll = roll
+        self.init(origin: .zero, offset: position, yaw: yaw, pitch: pitch, roll: roll)
     }
+
+    public init(origin: SIMD3<Double>, offset: SIMD3<Double>, yaw: Double, pitch: Double, roll: Double = 0) {
+        self.origin = origin; self.offset = offset; self.yaw = yaw; self.pitch = pitch; self.roll = roll
+    }
+
+    /// From the eye to a point.
+    public func off(to point: SIMD3<Double>) -> SIMD3<Double> { (point - origin) - offset }
 
     /// Every part of it a real number. One that is not would trap the cockpit's tapes.
     public var isFinite: Bool { [position.x, position.y, position.z, yaw, pitch, roll].allSatisfy(\.isFinite) }
@@ -57,7 +71,7 @@ public struct Pose: Sendable, Equatable {
 
     /// Screen x and y in points, and depth, or nil when the point is nearer than `near` or behind the eye.
     public func project(_ point: SIMD3<Double>, width: Double, height: Double, near: Double) -> SIMD3<Double>? {
-        let p = point - position
+        let p = off(to: point)
         let cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch)
         let x1 = p.x * cy - p.z * sy, z1 = p.x * sy + p.z * cy
         let y1 = p.y * cp - z1 * sp, depth = p.y * sp + z1 * cp
@@ -72,7 +86,7 @@ public struct Pose: Sendable, Equatable {
     public func turned(dx: Double, dy: Double, side: Double) -> Pose {
         let focal = side * 0.95, cr = cos(roll), sr = sin(roll)
         let level = SIMD2(dx * cr - dy * sr, dx * sr + dy * cr) // the drag as it would be with no roll
-        return Pose(position: position, yaw: yaw - level.x / focal, pitch: max(-1.5, min(1.5, pitch + level.y / focal)), roll: roll)
+        return Pose(origin: origin, offset: offset, yaw: yaw - level.x / focal, pitch: max(-1.5, min(1.5, pitch + level.y / focal)), roll: roll)
     }
 
     /// "x,y,z,yaw,pitch" and optionally ",roll": parsecs from the Sun and degrees, as the `-pose` launch argument takes it.
@@ -115,8 +129,8 @@ public struct Camera: Sendable, Equatable {
 
     /// Where the camera's eye is: `dist` back from its target, facing it unless it has looked away.
     public var pose: Pose {
-        var eye = Pose(position: target, yaw: yaw, pitch: pitch, roll: roll)
-        eye.position -= eye.forward * dist
+        var eye = Pose(origin: target, offset: .zero, yaw: yaw, pitch: pitch, roll: roll)
+        eye.offset -= eye.forward * dist
         if let gaze { eye.yaw = gaze.yaw; eye.pitch = gaze.pitch; eye.roll = gaze.roll }
         return eye
     }

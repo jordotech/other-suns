@@ -1,6 +1,6 @@
 import Foundation
 
-/// A place the viewer kept with the heart: the object, where the viewer was relative to it, a name and when.
+/// A place the viewer kept with the heart, or a position kept with a pin: the object, where the viewer was relative to it, a name and when.
 public struct SavedLocation: Codable, Equatable, Sendable {
     /// The saved object, with the viewer's place relative to it.
     public enum View: Codable, Equatable, Sendable {
@@ -15,6 +15,9 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         /// case only, as the moon's was: older files hold no such case and still decode. Its object is the star
         /// itself, the same save the locked view's heart makes, so there is still one save per star.
         case system(name: Star.ID, tilt: Double, zoom: Double)
+        /// A position pinned in free roam. These have a file of their own: an app from before them reads none of a file
+        /// that holds a case it does not know, and would then write over every save in it.
+        case position(Viewpoint)
     }
 
     /// What was saved, without where the viewer was. There is one save per object.
@@ -22,11 +25,13 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         case star(Star.ID)
         case planet(Planet.ID, star: Star.ID)
         case moon(name: String, code: Int, planet: Planet.ID, star: Star.ID)
+        /// A pin, which is no object but itself: each is kept apart by when it was made.
+        case position(name: String, created: Date)
 
         /// The object's own name, as the panel title and the sky label read it.
         public var name: String {
             switch self {
-            case .star(let name), .planet(let name, _), .moon(let name, _, _, _): name
+            case .star(let name), .planet(let name, _), .moon(let name, _, _, _), .position(let name, _): name
             }
         }
 
@@ -60,6 +65,15 @@ public struct SavedLocation: Codable, Equatable, Sendable {
 
     public init(view: View, scale: Scale, name: String, created: Date, spin: Double? = nil, roll: Double? = nil) {
         self.view = view; self.scale = scale; self.name = name; self.created = created; self.spin = spin; self.roll = roll
+    }
+
+    /// A pin, named after the star it is measured from until the viewer names it.
+    public init(position view: Viewpoint, created: Date) {
+        self.init(view: .position(view), scale: .real, name: "Near \(view.anchor.star)", created: created)
+    }
+
+    func renamed(_ name: String) -> SavedLocation {
+        SavedLocation(view: view, scale: scale, name: name, created: created, spin: spin, roll: roll)
     }
 
     /// What the heart saves in this view, named after its object: the star the locked view circles, the planet picked
@@ -112,6 +126,8 @@ public struct SavedLocation: Codable, Equatable, Sendable {
             return .moon(name: name, code: code, planet: planet, star: star)
         case .system(let name, _, _):
             return .star(name)
+        case .position:
+            return .position(name: name, created: created)
         }
     }
 
@@ -120,6 +136,7 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         switch view {
         case .star(let name, _, _, _), .system(let name, _, _): name
         case .planet(_, let star, _, _), .moon(_, _, _, let star, _, _): star
+        case .position(let view): view.anchor.star
         }
     }
 
@@ -144,6 +161,8 @@ public struct SavedLocation: Codable, Equatable, Sendable {
             return systemPlace(planet: planet, star: id, in: galaxy)
         case .system(let id, _, _):
             return systemPlace(planet: nil, star: id, in: galaxy)
+        case .position(let view):
+            return galaxy.pose(view).map { .roam($0) }
         }
     }
 
@@ -170,7 +189,7 @@ public struct SavedLocation: Codable, Equatable, Sendable {
     public func landing(in galaxy: Galaxy) -> Landing? {
         guard let place = place(in: galaxy) else { return nil }
         switch view {
-        case .star:
+        case .star, .position:
             return Landing(place: place, planetView: nil, selectedMoon: nil, tilt: 0, spin: 0, zoom: 1)
         case .planet(let planet, let id, let tilt, let zoom):
             return Landing(place: place,
@@ -213,6 +232,14 @@ public struct Favorites: Sendable {
         all.removeAll { $0.object == location.object }
         all.insert(location, at: 0)
         all = Array(all.prefix(30))
+        write()
+    }
+
+    /// Names a pin; nothing but spaces leaves its name be.
+    public mutating func rename(_ object: SavedLocation.Object, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let i = all.firstIndex(where: { $0.object == object }) else { return }
+        all[i] = all[i].renamed(name)
         write()
     }
 

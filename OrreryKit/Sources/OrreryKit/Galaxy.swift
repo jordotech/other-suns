@@ -313,7 +313,7 @@ public struct Galaxy: Sendable {
     /// Near enough that Andromeda's own dots show it, so its single catalog dot is left out.
     public func showsAndromedaShape(_ snap: Snapshot) -> Bool {
         guard let andromeda, snap.place.scale == .real, let eye = snap.place.eye else { return false }
-        let off = andromeda.center - eye.pose.position
+        let off = eye.pose.off(to: andromeda.center)
         return (off * off).sum() < 100 * Andromeda.radius * Andromeda.radius
     }
 
@@ -336,7 +336,7 @@ public struct Galaxy: Sendable {
             for offset in cloud { dot(center + offset, .old) }
         }
         guard let star = star("Andromeda"), shown(star, snap) else { return }
-        let off = andromeda.center - eye.pose.position, depth = (off * eye.pose.forward).sum()
+        let off = eye.pose.off(to: andromeda.center), depth = (off * eye.pose.forward).sum()
         if depth < -Andromeda.radius { return } // wholly behind the eye
         let distance = (off * off).sum().squareRoot()
         let size = Andromeda.radius * min(vp.width, vp.height) * 0.95 / max(distance, Andromeda.radius)
@@ -387,7 +387,7 @@ public struct Galaxy: Sendable {
         var found: [(depth: Double, star: Star, center: SIMD2<Double>, radius: Double, alpha: Double)] = []
         for (i, at) in real.enumerated() {
             guard let at, let reach = reaches[i], shown(catalog.stars[i], snap) else { continue }
-            let off = at - pose.position
+            let off = pose.off(to: at)
             if (off * off).sum() > cutoff * cutoff { continue }
             guard let p = pose.project(at, width: vp.width, height: vp.height, near: Pose.near),
                   p.x > 0, p.x < vp.width, p.y > 0, p.y < vp.height else { continue }
@@ -399,7 +399,7 @@ public struct Galaxy: Sendable {
         // The orbit plane lies still in the galaxy, so it is seen from the direction the star is in, not the one the eye
         // faces: turning in place moves a system across the screen without tilting or spinning it.
         return found.sorted { $0.depth < $1.depth }.prefix(2).map { near in
-            let at = near.star.place(.real)!, to = at - pose.position, away = (to * to).sum().squareRoot()
+            let at = near.star.place(.real)!, to = pose.off(to: at), away = (to * to).sum().squareRoot()
             let yaw = atan2(to.x, to.z), pitch = asin(to.y / away)
             // The screen turns by however the eye shows the level line across the sight, its own roll included.
             let across = at + SIMD3(cos(yaw), 0, -sin(yaw)) * away * 1e-6
@@ -574,7 +574,7 @@ public struct Galaxy: Sendable {
         switch snap.place {
         case .locked(let id, let camera):
             guard let at = star(id)?.place(.real) else { return nil }
-            let off = at - camera.pose.position
+            let off = camera.pose.off(to: at)
             units = (off * off).sum().squareRoot()
         case .system(_, let picked, _):
             let focal = min(vp.width, vp.height) * 0.95
@@ -720,7 +720,7 @@ extension Galaxy {
     /// of the Sun. A ratio under 1 walks backward.
     public func walked(_ pose: Pose, by ratio: Double) -> Pose {
         var moved = pose
-        moved.position += pose.forward * max(Self.walkFloor, nearest(to: pose.position)?.distance ?? .infinity) * (1 - pow(ratio, -Self.walkSpeed))
+        moved.offset += pose.forward * max(Self.walkFloor, nearest(to: pose.position)?.distance ?? .infinity) * (1 - pow(ratio, -Self.walkSpeed))
         let edge = Scale.roamEdge, out = (moved.position * moved.position).sum().squareRoot()
         if out > edge { moved.position *= edge / out }
         return moved
@@ -744,7 +744,7 @@ extension Galaxy {
         var pointed: (index: Int, cosine: Double, distance: Double)?, close: (index: Int, distance: Double)?
         for (i, at) in real.enumerated() {
             guard let at else { continue }
-            let off = at - pose.position, distance = (off * off).sum().squareRoot()
+            let off = pose.off(to: at), distance = (off * off).sum().squareRoot()
             guard distance > 0, shown(catalog.stars[i], snap) else { continue }
             let cosine = (off * forward).sum() / distance
             if cosine >= within, cosine > pointed?.cosine ?? -1,

@@ -19,7 +19,7 @@ public struct TravelReadout: Equatable, Sendable {
     public init?(_ trip: Trip, eye: Pose, home: SIMD3<Double>, idle: Bool = false) {
         let there = trip.destination
         guard idle || there != nil || trip.speed != 0 else { return nil }
-        let off = eye.position - home
+        let off = eye.off(to: home)
         target = there?.saved.name
         distance = there?.left(from: eye) ?? (off * off).sum().squareRoot()
         speed = trip.speed

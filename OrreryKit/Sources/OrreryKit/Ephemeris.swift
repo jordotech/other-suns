@@ -112,6 +112,8 @@ extension Galaxy {
             guard let star = star(id), let parent = offsetKm(of: .planet(planet, star: id), at: jd),
                   let moon = systemMoons(moons, star: id, parent: planet).first(where: { $0.code == code }) else { return nil }
             return parent + OrbitAxes(of: star).galaxy(moon.positionKm(at: jd))
+        case .position:
+            return nil
         }
     }
 }

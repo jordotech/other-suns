@@ -156,14 +156,17 @@ struct SearchSheet: View {
     }
 }
 
-/// The places kept with the heart, or the places visited, newest first.
+/// The places kept with the heart and the pin, or the places visited, newest first.
 struct PlacesSheet: View {
     let sky: Sky
     let recent: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var renaming: SavedLocation?
+    @State private var newName = ""
+    @State private var removing: SavedLocation?
 
     var body: some View {
-        let places = (recent ? sky.recents : sky.favorites).found(in: sky.galaxy)
+        let places = recent ? sky.recents.found(in: sky.galaxy) : sky.saved
         NavigationStack {
             List(places, id: \.object) { save in
                 // Buttons beside the name; at accessibility text sizes there is no room, so under it.
@@ -181,21 +184,62 @@ struct PlacesSheet: View {
             .overlay {
                 if places.isEmpty {
                     Text(recent ? "Stars and planets you visit are listed here."
-                                : "Tap the heart beside a star, a planet or a moon to keep it here.")
+                                : "Tap the heart beside a star, a planet or a moon to keep it here. In free roam, tap Save to pin where you are.")
                         .foregroundStyle(Theme.dim).multilineTextAlignment(.center).padding(32)
                 }
             }
             .navigationTitle(recent ? "Recent locations" : "Saved locations")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { sky.overlay = nil } }
+            .alert("Rename position", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { save in
+                TextField("Name", text: $newName)
+                Button("Save") { sky.rename(save.object, to: newName) }
+                Button("Cancel", role: .cancel) {}
+            }
+            // The exact spot cannot be found again, so a pin asks where a heart does not.
+            .alert("Remove this position?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { save in
+                Button("Remove", role: .destructive) { sky.unpin(save.object) }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("“\($0.name)” can’t be brought back.") }
+        }
+    }
+
+    @ViewBuilder private func icon(_ save: SavedLocation) -> some View {
+        if case .position = save.view {
+            Button { removing = save } label: {
+                PinIcon().fill(Theme.pink, style: FillStyle(eoFill: true)).frame(width: 17, height: 23)
+                    .frame(width: 44, height: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Remove \(save.name)")
+        } else {
+            SaveHeartButton(sky: sky, object: save.object, glyphAlignment: .leading, keeping: save)
+        }
+    }
+
+    /// A pin's name is a button to change it; an object's is its own.
+    @ViewBuilder private func title(_ save: SavedLocation) -> some View {
+        if case .position = save.view {
+            Button { newName = save.name; renaming = save } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(save.name).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                    Image(systemName: "pencil").font(.footnote).foregroundStyle(Theme.dim)
+                }
+                .padding(.vertical, 11).contentShape(Rectangle()).padding(.vertical, -11) // 44 points to tap, no taller a row
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Rename \(save.name)")
+        } else {
+            Text(save.object.name).foregroundStyle(Theme.ink)
         }
     }
 
     private func name(_ save: SavedLocation) -> some View {
         HStack(spacing: 4) {
-            SaveHeartButton(sky: sky, object: save.object, glyphAlignment: .leading, keeping: save)
+            icon(save)
             VStack(alignment: .leading, spacing: 2) {
-                Text(save.object.name).foregroundStyle(Theme.ink)
+                title(save)
                 Text(kind(save)).font(.footnote).foregroundStyle(Theme.dim)
                 // One fact a line, so the buttons beside them always fit.
                 Text(distance(save).replacingOccurrences(of: " · ", with: "\n")).font(.footnote).foregroundStyle(Theme.dim)
@@ -215,6 +259,9 @@ struct PlacesSheet: View {
     /// What the named thing is, which its name alone does not say.
     private func kind(_ save: SavedLocation) -> String {
         switch save.object {
+        case .position:
+            guard case .position(let view) = save.view else { return "" }
+            return "Position · " + Date(timeIntervalSince1970: (view.jd - 2440587.5) * 86400).formatted(.dateTime.day().month(.abbreviated).year())
         case .moon(_, _, let planet, _): return "Moon of \(planet)"
         case .planet(_, let star): return "Planet of \(star)"
         case .star(let id):
@@ -228,6 +275,11 @@ struct PlacesSheet: View {
     /// Worked out as the sheet opens; you cannot move with it open, so it needs no live count.
     private func distance(_ save: SavedLocation) -> String {
         guard let place = sky.galaxy.place(of: save.star, .real) else { return "Distance not measured" }
+        // A pin's star says where it is; its own name may say anything.
+        if case .position(let view) = save.view, let pose = sky.galaxy.pose(view) {
+            let off = pose.off(to: place)
+            return lengthText(parsecs: (off * off).sum().squareRoot() * Scale.parsecs).replacingOccurrences(of: " light years", with: " ly") + " from \(save.star)"
+        }
         return savedDistanceText(place: place, you: sky.you(at: Date.timeIntervalSinceReferenceDate), home: sky.homePlace)
     }
 
