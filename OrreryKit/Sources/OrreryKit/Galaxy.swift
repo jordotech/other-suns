@@ -153,10 +153,10 @@ public struct FocusLayout: Sendable {
 /// How strongly to show a passed star's orbits, by how many points its widest orbit spans on a screen whose
 /// shorter side is `side`. The web's drawFlyby() runs only at compressed scale, where its 1.5-unit threshold
 /// is a compressed distance, so free roam (true scale only) uses the web's true-scale fade from drawFocus():
-/// in as the widest orbit grows from 4 to 34 points. Out again once it spans the screen, as the web's depth
-/// fade does when the camera passes through a system, so a star flown through does not fill the sky.
-public func flybyAlpha(radius: Double, side: Double) -> Double {
-    max(0, min(1, (radius - 4) / 30, (2 * side - radius) / side))
+/// in as the widest orbit grows from 4 to 34 points. Out again once the narrowest one (`inner`) spans the screen,
+/// so a star flown through does not fill the sky, but inner planets stay while their orbits are still in view.
+public func flybyAlpha(radius: Double, inner: Double, side: Double) -> Double {
+    max(0, min(1, (radius - 4) / 30, (2 * side - inner) / side))
 }
 
 public enum TapResult: Equatable, Sendable {
@@ -390,13 +390,22 @@ public struct Galaxy: Sendable {
             if (off * off).sum() > cutoff * cutoff { continue }
             guard let p = pose.project(at, width: vp.width, height: vp.height, near: Pose.near),
                   p.x > 0, p.x < vp.width, p.y > 0, p.y < vp.height else { continue }
-            let radius = reach * Scale.au * focal / p.z, alpha = flybyAlpha(radius: radius, side: side)
+            let radius = reach * Scale.au * focal / p.z
+            let narrowest = catalog.stars[i].orbits.map(\.orbit.axis).min() ?? reach
+            let alpha = flybyAlpha(radius: radius, inner: radius * narrowest / reach, side: side)
             if alpha > 0 { found.append((p.z, catalog.stars[i], SIMD2(p.x, p.y), radius, alpha)) }
         }
-        // The orbit plane lies level in the galaxy, so it turns and tilts with the eye, as in the locked view.
+        // The orbit plane lies level in the galaxy, so it is seen from the direction the star is in, not the one the eye
+        // faces: turning in place moves a system across the screen without tilting or spinning it.
         return found.sorted { $0.depth < $1.depth }.prefix(2).map { near in
+            let at = near.star.place(.real)!, to = at - pose.position, away = (to * to).sum().squareRoot()
+            let yaw = atan2(to.x, to.z), pitch = asin(to.y / away)
+            // The screen turns by however the eye shows the level line across the sight, its own roll included.
+            let across = at + SIMD3(cos(yaw), 0, -sin(yaw)) * away * 1e-6
+            let side = pose.project(across, width: vp.width, height: vp.height, near: Pose.near)
+            let roll = side.map { atan2(near.center.y - $0.y, $0.x - near.center.x) } ?? pose.roll
             let warp = Warp(star: near.star, center: near.center, radius: near.radius,
-                            squash: -sin(pose.pitch), lift: cos(pose.pitch), spin: pose.yaw, power: 1, roll: pose.roll)
+                            squash: -sin(pitch), lift: cos(pitch), spin: yaw, power: 1, roll: roll)
             let label = FocusLayout.label(center: near.center, radius: near.radius, squash: warp.squash,
                                           name: near.star.name, viewport: vp)
             return FocusLayout(star: near.star, center: near.center, radius: near.radius, alpha: near.alpha,
@@ -551,6 +560,27 @@ public struct Galaxy: Sendable {
         case .roam:
             return nil
         }
+    }
+
+    /// How far you are from what you are looking at, such as "0.12 AU", for the control bar. In the locked view, from
+    /// the eye to the circled object; in a system, how far off the eye would be to see the orbits this big. nil where
+    /// no drawn distance is real: compressed, and the planet view's log-spaced moons. Free roam names it on the sky.
+    public func awayText(_ snap: Snapshot, _ vp: Viewport) -> String? {
+        guard snap.place.scale == .real else { return nil }
+        let units: Double
+        switch snap.place {
+        case .locked(let id, let camera):
+            guard let at = star(id)?.place(.real) else { return nil }
+            let off = at - camera.pose.position
+            units = (off * off).sum().squareRoot()
+        case .system:
+            guard let system = system(snap, vp), !system.marks.isEmpty else { return nil }
+            units = min(vp.width, vp.height) * 0.95 * system.warp.reach / system.warp.radius * Scale.au
+        case .roam:
+            return nil
+        }
+        return countdownText(parsecs: units * Scale.parsecs, speed: 0)
+            .replacingOccurrences(of: " light years", with: " ly")
     }
 
     /// How strongly the flat heart left of a circled star's name on the sky shows, 0 to 1 (#55): it is for

@@ -15,18 +15,20 @@ func eyeNear(_ star: Star, radius: Double) -> Pose {
 
 @Test func flybyFadeIsTheWebsTrueScaleFade() {
     // (radius - 4) / 30, clamped: the expression drawFocus() uses at true scale.
-    #expect(flybyAlpha(radius: 0, side: phone.width) == 0)
-    #expect(flybyAlpha(radius: 4, side: phone.width) == 0)
-    #expect(flybyAlpha(radius: 19, side: phone.width) == 0.5)
-    #expect(flybyAlpha(radius: 34, side: phone.width) == 1)
-    #expect(flybyAlpha(radius: 100, side: phone.width) == 1)
+    #expect(flybyAlpha(radius: 0, inner: 0, side: phone.width) == 0)
+    #expect(flybyAlpha(radius: 4, inner: 4, side: phone.width) == 0)
+    #expect(flybyAlpha(radius: 19, inner: 19, side: phone.width) == 0.5)
+    #expect(flybyAlpha(radius: 34, inner: 34, side: phone.width) == 1)
+    #expect(flybyAlpha(radius: 100, inner: 100, side: phone.width) == 1)
 }
 
 @Test func flybyOrbitsFadeOutOnceTheyOutgrowTheScreen() {
-    #expect(flybyAlpha(radius: phone.width, side: phone.width) == 1)
-    #expect(flybyAlpha(radius: phone.width * 1.5, side: phone.width) == 0.5)
-    #expect(flybyAlpha(radius: phone.width * 2, side: phone.width) == 0)
-    #expect(flybyAlpha(radius: phone.width * 3, side: phone.width) == 0)
+    #expect(flybyAlpha(radius: phone.width, inner: phone.width, side: phone.width) == 1)
+    #expect(flybyAlpha(radius: phone.width * 1.5, inner: phone.width * 1.5, side: phone.width) == 0.5)
+    #expect(flybyAlpha(radius: phone.width * 2, inner: phone.width * 2, side: phone.width) == 0)
+    #expect(flybyAlpha(radius: phone.width * 3, inner: phone.width * 3, side: phone.width) == 0)
+    // A wide system stays while its narrowest orbit is still in view.
+    #expect(flybyAlpha(radius: phone.width * 3, inner: phone.width / 2, side: phone.width) == 1)
 }
 
 @Test func passingCloseToAHostShowsItsOrbitsFadingInAndOut() throws {
@@ -43,6 +45,30 @@ func eyeNear(_ star: Star, radius: Double) -> Pose {
     #expect(small.flybys(snap(.roam(eyeNear(host, radius: 1))), phone).isEmpty)
     // Through the system and out the other side of the fade: the orbit outgrows the screen.
     #expect(small.flybys(snap(.roam(eyeNear(host, radius: phone.width * 2))), phone).isEmpty)
+}
+
+@Test func flyingIntoAWideSystemKeepsItsInnerPlanets() throws {
+    // Kepler-90 from 0.4 AU: the outer orbit is far off screen, the inner ones are not.
+    let star = star("Kepler-90")
+    let eye = Pose(position: star.place(.real)! - [0, 0, 0.4 * Scale.au], yaw: 0, pitch: 0)
+    let layout = try #require(galaxy.flybys(snap(.roam(eye)), phone).first { $0.star.id == star.id })
+    #expect(layout.alpha == 1 && layout.radius > 2 * phone.width)
+}
+
+// Turning in place moves a system across the screen; it must not tilt or spin it.
+@Test(arguments: [(0.0, 0.35, 0.0), (0.3, 0, 0), (-0.25, -0.3, 0), (0.2, 0.35, 0.5)])
+func turningAwayFromAStarKeepsItsOrbitsAsTheyLie(_ yaw: Double, _ pitch: Double, _ roll: Double) throws {
+    // Level with the orbit plane, so the orbits are edge on however the eye is turned.
+    var eye = eyeNear(.sun, radius: 20)
+    eye.yaw = yaw; eye.pitch = pitch; eye.roll = roll
+    let layout = try #require(small.flybys(snap(.roam(eye)), phone).first { $0.star.id == "Sun" })
+    #expect(abs(layout.warp.squash) < 1e-9)
+    // Points round the widest orbit land where the eye really sees them.
+    let sun = Star.sun.place(.real)!, reach = Star.sun.reach!
+    for p in [SIMD3(reach, 0, 0), SIMD3(0, reach, 0), SIMD3(0, 0, reach)] {
+        let real = try #require(eye.project(sun + SIMD3(p.x, p.z, p.y) * Scale.au, width: phone.width, height: phone.height, near: Pose.near))
+        #expect(gap(layout.warp(p), SIMD2(real.x, real.y)) < 3) // the flat drawing leaves out a little perspective
+    }
 }
 
 @Test func theSunShowsItsOrbitsOnAClosePassToo() throws {

@@ -154,6 +154,21 @@ func crowded(_ star: Star = host, at point: SIMD2<Double>, _ camera: Camera) -> 
     #expect(crowded(at: inGap, camera).tap(at: inGap, s, phone) == .open("Host", planet: nil))
 }
 
+@Test func theDistanceIsReadInTheLockedAndSystemViewsAtTrueScaleOnly() throws {
+    var camera = circling(.real)
+    camera.dist = 0.12 * Scale.au
+    #expect(small.awayText(snap(.locked("Host", camera)), phone) == "0.12 AU")
+    #expect(small.awayText(snap(.locked("Host", circling(.compressed))), phone) == nil)
+    #expect(small.awayText(snap(.roam(camera.pose)), phone) == nil)
+    // In a system: the distance at which the locked view would draw the orbits the same size.
+    let system = snap(.system("Host", planet: nil, camera: overview(.real)))
+    let warp = try #require(small.system(system, phone)).warp
+    var same = circling(.real)
+    same.dist = phone.width * 0.95 * warp.reach / warp.radius * Scale.au
+    #expect(small.awayText(system, phone) == small.awayText(snap(.locked("Host", same)), phone))
+    #expect(small.awayText(snap(.system("Host", planet: nil, camera: overview(.compressed))), phone) == nil)
+}
+
 @Test func tappingTapToOpenOn61VirAtTrueScaleOpensIt() throws {
     // The reported case: 61 Vir at true scale, its orbits fitted to the phone, over a field of background stars.
     let target = try #require(galaxy.place(of: "61 Vir", .real))

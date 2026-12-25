@@ -2,7 +2,7 @@ import OrreryKit
 import SwiftUI
 
 // The travel HUD (docs/superpowers/specs/2026-12-23-travel-hud-design.md): free roam's corner readout, and the cockpit
-// HUD drawn round it when that setting is on. Both show only while `Sky.readout` does.
+// HUD when that setting is on. The readout hides while floating idle; the HUD stays.
 
 /// Where to, how far and how soon, in plain text at the top left of free roam. It takes no touches and no room of its
 /// own. The range line carries the identifiers and the words the Navigate panel's distance line had, so VoiceOver hears
@@ -73,7 +73,7 @@ struct CockpitHUD: View {
             let t = timeline.date.timeIntervalSinceReferenceDate
             Canvas { ctx, size in
                 let place = sky.snapshot(at: t).place
-                guard let readout = sky.readout(at: t), case .roam(let pose) = place else { return }
+                guard let readout = sky.readout(at: t, idle: true), case .roam(let pose) = place else { return }
                 let mid = CGPoint(x: size.width / 2, y: size.height / 2)
                 if tapes {
                     headingTape(ctx, yaw: pose.yaw, mid: mid)

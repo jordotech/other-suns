@@ -250,10 +250,11 @@ struct Renderer {
         drawPlanetLabels(&ctx, view)
     }
 
-    /// The planet's name and the largest moons' names, placed together so none
+    /// The largest moons' names, placed together so none
     /// prints over another name or over any body's dot: a name moves to another
-    /// side of its dot or hides. The picked moon reads first, then the planet's
-    /// name, then larger moons. Sides are remembered between frames
+    /// side of its dot or hides. The picked moon reads first, then larger moons.
+    /// The planet has none: the place switch names it, and its label jumped about
+    /// to dodge the inner moons. Sides are remembered between frames
     /// (LabelHistoryMemory) so names do not flicker or jump sides while the
     /// clock runs. Unlike the system view's planet labels, these do not dim:
     /// with nine names around one planet, dimmed names were still unreadable.
@@ -261,23 +262,18 @@ struct Renderer {
     private func drawPlanetLabels(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout) {
         let named = view.marks.filter(\.labelled)
         let colors = planetLabelColors(named.map(\.moon.name))
-        var texts = [ctx.resolve(Text(view.planet.name).font(.caption.weight(.medium))
-            .foregroundStyle(Theme.ink))]
-        texts += named.enumerated().map { index, mark in
+        let texts = named.enumerated().map { index, mark in
             ctx.resolve(Text(mark.moon.name).font(.caption.weight(.medium))
                 .foregroundStyle(Color(hex: colors[index])))
         }
         let sizes = texts.map { $0.measure(in: CGSize(width: 400, height: 100)) }
-        var requests = [LabelRequest(dot: LabelDot(center: view.center, radius: view.planetRadius),
-                                     size: [sizes[0].width, sizes[0].height],
-                                     priority: .infinity, preferred: .above, gap: 6, mustShow: true)]
-        requests += named.enumerated().map { index, mark in
+        let requests = named.enumerated().map { index, mark in
             LabelRequest(dot: LabelDot(center: mark.at, radius: mark.radius),
-                         size: [sizes[index + 1].width, sizes[index + 1].height],
+                         size: [sizes[index].width, sizes[index].height],
                          priority: mark.moon.radiusKm ?? 0,
                          mustShow: mark.moon.code == snap.selectedMoon)
         }
-        let keys = ["planet:\(view.planet.name)"] + named.map { "moon:\($0.moon.code)" }
+        let keys = named.map { "moon:\($0.moon.code)" }
         let previous = keys.map { labelMemory?.history[$0] ?? .unseen }
         let dots = [LabelDot(center: view.center, radius: view.planetRadius)]
             + view.marks.map { LabelDot(center: $0.at, radius: $0.radius) }
@@ -285,7 +281,7 @@ struct Renderer {
         let top = viewport.top + 56
         let bounds = LabelRect(x: viewport.left + 4, y: top, width: viewport.width - viewport.left - 8,
                                height: max(0, viewport.height - viewport.bottom - 4 - top))
-        let selected = named.firstIndex { $0.moon.code == snap.selectedMoon }.map { $0 + 1 }
+        let selected = named.firstIndex { $0.moon.code == snap.selectedMoon }
         let placed = placeLabels(requests, selected: selected, dots: dots, bounds: bounds, previous: previous)
         for (key, label) in zip(keys, placed) { labelMemory?.history[key] = label.history }
         for (text, label) in zip(texts, placed) {

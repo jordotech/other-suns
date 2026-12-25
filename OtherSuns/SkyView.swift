@@ -231,7 +231,7 @@ struct SkyView: View {
             // Nothing to animate around a star with no planets.
             if case .system(let id, _, _) = sky.place {
                 if sky.galaxy.star(id)?.planets.isEmpty == false {
-                    TimeBar(sky: sky).drawerWide(drawerWidth)
+                    TimeBar(sky: sky, viewport: viewport).drawerWide(drawerWidth)
                 } else {
                     HStack(spacing: 4) { ViewTools(sky: sky); ViewModeSwitch(sky: sky) }.drawerWide(drawerWidth)
                 }
@@ -401,7 +401,7 @@ private struct CenterCross: View {
         TimelineView(.animation) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let tag = sky.galaxy.tagged(sky.snapshot(at: t), realism: realism)
-            let mark = CenterMark(cross: cross, cockpit: cockpit, traveling: sky.readout(at: t) != nil)
+            let mark = CenterMark(cross: cross, cockpit: cockpit)
             ZStack(alignment: .top) {
                 if mark != .none {
                     Path { path in
@@ -592,12 +592,17 @@ private struct MenuBar: View {
 /// slider and the rate in words, pinned at the foot of the sky where the facts sheet cannot scroll it away (#31).
 private struct TimeBar: View {
     let sky: Sky
+    let viewport: Viewport
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 playPause
                 if positionsKnown { today }
+                Spacer(minLength: 0)
+                TimelineView(.periodic(from: .now, by: 0.1)) { timeline in // zoom has no change to watch for
+                    AwayReadout(sky: sky, viewport: viewport, t: timeline.date.timeIntervalSinceReferenceDate)
+                }
                 Spacer(minLength: 0)
                 ViewTools(sky: sky)
             }
@@ -1015,6 +1020,25 @@ private struct PoseReadout: View {
     }
 }
 
+/// How far you are from what you are looking at, in the gap each control bar has, where no sky label can reach it.
+private struct AwayReadout: View {
+    let sky: Sky
+    let viewport: Viewport
+    let t: TimeInterval
+
+    var body: some View {
+        if let away = sky.galaxy.awayText(sky.snapshot(at: t), viewport) {
+            VStack(spacing: 0) {
+                Text(away).font(.headline).monospacedDigit().foregroundStyle(Theme.ink)
+                Text("away").font(.caption).foregroundStyle(Theme.dim)
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("away")
+        }
+    }
+}
+
 /// The galaxy's foot: what an inch of screen spans, a slider across the whole zoom range, and the switch between scales.
 private struct ZoomBar: View {
     let sky: Sky
@@ -1038,7 +1062,9 @@ private struct ZoomBar: View {
                                 .accessibilityIdentifier("ruler")
                             if !ruler.note.isEmpty { Text(ruler.note).font(.caption).foregroundStyle(Theme.dim) }
                         }
-                        Spacer()
+                        Spacer(minLength: 0)
+                        AwayReadout(sky: sky, viewport: viewport, t: timeline.date.timeIntervalSinceReferenceDate)
+                        Spacer(minLength: 0)
                         ViewTools(sky: sky)
                     }
                     HStack {

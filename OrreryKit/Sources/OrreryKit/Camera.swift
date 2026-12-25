@@ -49,6 +49,9 @@ public struct Pose: Sendable, Equatable {
         self.position = position; self.yaw = yaw; self.pitch = pitch; self.roll = roll
     }
 
+    /// Every part of it a real number. One that is not would trap the cockpit's tapes.
+    public var isFinite: Bool { [position.x, position.y, position.z, yaw, pitch, roll].allSatisfy(\.isFinite) }
+
     /// The way it faces, one unit long: what lies along it is drawn in the middle of the screen.
     public var forward: SIMD3<Double> { SIMD3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw)) }
 

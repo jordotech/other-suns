@@ -21,9 +21,25 @@ import Testing
 /// An eye `top` from home, which is not the destination, so the two distances read apart.
 let homeForReadout: SIMD3<Double> = [0, 0, -top]
 
+@Test func aPoseWithAnyPartNotANumberIsNotFinite() {
+    var pose = farOff
+    #expect(pose.isFinite)
+    pose.yaw = .nan
+    #expect(!pose.isFinite)
+    pose = farOff
+    pose.position.z = .infinity
+    #expect(!pose.isFinite)
+}
+
 @Test func floatingIdleShowsNoReadout() {
     #expect(TravelReadout(.idle, eye: farOff, home: homeForReadout) == nil)
     #expect(TravelReadout(.stopped(nil, remembered: 0), eye: farOff, home: homeForReadout) == nil)
+}
+
+@Test func theCockpitGetsAReadoutWhileFloatingIdle() throws {
+    let readout = try #require(TravelReadout(.idle, eye: farOff, home: homeForReadout, idle: true))
+    #expect(readout.target == nil && readout.speed == 0 && readout.eta == nil)
+    #expect(close(readout.distance, top, 1e-12))
 }
 
 @Test func cruisingEitherWayReadsTheDistanceFromHomeWithNoETA() throws {
@@ -79,14 +95,11 @@ let homeForReadout: SIMD3<Double> = [0, 0, -top]
     #expect(TravelReadout(halted.trip, eye: halted.pose, home: homeForReadout) == nil)
 }
 
-@Test func theCenterCrossSettingDecidesTheMarkAndTheCockpitSwapsItWhileTraveling() {
-    #expect(CenterMark(cross: true, cockpit: false, traveling: true) == .cross)
-    #expect(CenterMark(cross: false, cockpit: false, traveling: true) == .none)
-    #expect(CenterMark(cross: true, cockpit: true, traveling: true) == .flightPath)
-    #expect(CenterMark(cross: false, cockpit: true, traveling: true) == .none)
-    // Floating idle the cockpit is not drawn, so the cross is as it would be without it.
-    #expect(CenterMark(cross: true, cockpit: true, traveling: false) == .cross)
-    #expect(CenterMark(cross: false, cockpit: true, traveling: false) == .none)
+@Test func theCenterCrossSettingDecidesTheMarkAndTheCockpitSwapsIt() {
+    #expect(CenterMark(cross: true, cockpit: false) == .cross)
+    #expect(CenterMark(cross: false, cockpit: false) == .none)
+    #expect(CenterMark(cross: true, cockpit: true) == .flightPath)
+    #expect(CenterMark(cross: false, cockpit: true) == .none)
 }
 
 @Test func theTapesSwitchBetweenAUAndLightYearsWhereTheRulerDoes() {

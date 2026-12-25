@@ -923,7 +923,7 @@ final class OtherSunsUITests: XCTestCase {
     }
 
     /// The Cockpit HUD and Center cross switches decide what marks the middle of free roam: the cross, the HUD's
-    /// flight path marker while the travel readout shows, or nothing with the cross off. `-debug` shows the mark.
+    /// flight path marker while the HUD is on, or nothing with the cross off. `-debug` shows the mark.
     func testTheCockpitHUDSwitchAndTheCenterCrossDecideTheCenterMark() {
         var app = launch("-forget", "-debug", "-head", "TRAPPIST-1") // a destination, so the travel readout shows
         XCTAssertTrue(app.staticTexts["destination"].waitForExistence(timeout: 5))
@@ -954,12 +954,15 @@ final class OtherSunsUITests: XCTestCase {
             }
         }
         setCross("1")
-        // Floating idle there is no readout, so even with the HUD on the cross marks the middle.
+        // The HUD shows floating idle too, with no travel readout.
         app.terminate()
         app = launch("-forget", "-debug")
         XCTAssertTrue(hud().waitForExistence(timeout: 5))
-        XCTAssertEqual(mark().label, "cross")
+        setHUD(true)
+        XCTAssertEqual(mark().label, "flight path")
         XCTAssertFalse(app.staticTexts["destination"].exists)
+        setHUD(false)
+        XCTAssertEqual(mark().label, "cross")
         setHUD(was)
     }
 
@@ -977,6 +980,14 @@ final class OtherSunsUITests: XCTestCase {
             let frame = app.windows.firstMatch.frame
             XCTAssertEqual(frame.width < frame.height, upright, "\(arguments)")
         }
+    }
+
+    /// A heading that is not a number once crashed the cockpit's heading tape (Sentry OTHER-SUNS-IOS-3).
+    func testAHeadingThatIsNotANumberDoesNotCrashTheCockpit() {
+        let app = launch("-forget", "-cockpit", "YES", "-pose", "0,0,0,nan,0")
+        sleep(2) // long enough to draw the cockpit
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(app.buttons["cockpit-hud"].exists)
     }
 
     /// A pinch that turned too little to be a twist used to leave every later drag and pinch dead.
