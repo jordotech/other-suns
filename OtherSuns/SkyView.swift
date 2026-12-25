@@ -15,6 +15,7 @@ struct SkyView: View {
     /// The Realism preference (#20), set in Preferences.swift; read here so toggling it redraws the sky at once.
     @AppStorage("realism") private var realism = false
     @AppStorage("look") private var look = Look.calm
+    @AppStorage("mix") private var mix = -1
     var meter: FrameMeter?
     /// The sky options, set in Preferences.swift and kept on the device; read here so changing them redraws the sky
     /// at once, and handed to Sky for the snapshots the renderer and the tap handler read.
@@ -63,7 +64,7 @@ struct SkyView: View {
                     Canvas { ctx, _ in
                         let start = CACurrentMediaTime()
                         let drawn = Renderer(galaxy: sky.galaxy, snap: snap, viewport: viewport, realism: realism,
-                                             party: snap.party ? Party(still: reduceMotion, t: timeline.date.timeIntervalSinceReferenceDate) : nil,
+                                             party: sky.effects.isEmpty ? nil : Party(sky.effects, still: reduceMotion, t: timeline.date.timeIntervalSinceReferenceDate),
                                              labelMemory: labelMemory).draw(&ctx)
                         meter?.record(work: CACurrentMediaTime() - start, drawn: drawn)
                     }
@@ -180,7 +181,7 @@ struct SkyView: View {
         .onChange(of: reduceMotion, initial: true) { sky.reduceMotion = reduceMotion }
         .onChange(of: show, initial: true) { sky.show = show }
         .onChange(of: tint, initial: true) { sky.tint = tint }
-        .onChange(of: sky.trying ?? look, initial: true) { _, look in sky.party = look == .party }
+        .onChange(of: sky.trying.map { Effects($0, mix: -1) } ?? Effects(look, mix: mix), initial: true) { _, effects in sky.effects = effects }
         .onChange(of: roaming && cockpit, initial: true) { _, upright in
             Orientations.upright = upright // then ask again which way up the screen may be, so it turns at once
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {

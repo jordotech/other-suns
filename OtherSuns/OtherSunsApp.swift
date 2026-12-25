@@ -131,7 +131,7 @@ struct OtherSunsApp: App {
 
     /// Nobody has chosen a sky, saved or visited anything, or changed a setting on this device.
     private static func isNew(_ sky: Sky) -> Bool {
-        let settings = ["look", "show", "tint", "realism", "cross", "trueScale", "cockpit", "backgroundStars", "menuOpen", "confetti", "twinkle", "flare"]
+        let settings = ["look", "mix", "show", "tint", "realism", "cross", "trueScale", "cockpit", "backgroundStars", "menuOpen", "confetti", "twinkle", "flare"]
         return settings.allSatisfy { UserDefaults.standard.object(forKey: $0) == nil }
             && [sky.favorites, sky.pins, sky.recents].allSatisfy(\.all.isEmpty)
     }

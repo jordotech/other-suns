@@ -26,6 +26,7 @@ struct LookChoice: View {
     let sky: Sky
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("look") private var look = Look.calm
+    @AppStorage("mix") private var mix = -1
     @AppStorage("tint") private var tint = false
 
     var body: some View {
@@ -52,6 +53,7 @@ struct LookChoice: View {
                 .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
                 Button {
                     look = trying
+                    mix = -1
                     sky.trying = nil
                     if look == .party { tint = false } // which would paint over the confetti
                     sky.openGuide(at: Date.timeIntervalSinceReferenceDate)

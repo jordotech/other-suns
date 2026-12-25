@@ -9,7 +9,7 @@ struct Renderer {
     let viewport: Viewport
     /// The Realism preference: real brightness and size at true scale, instead of the classic dots.
     var realism = false
-    /// The party look; nil for the calm one.
+    /// The party look, whole or in part; nil for the calm one.
     var party: Party?
     /// Last frame's planet-view label sides, so names keep their side instead of
     /// jumping about as the clock runs. Held by SkyView across frames.
@@ -50,19 +50,21 @@ struct Renderer {
         var brightest: [(magnitude: Double, at: CGPoint, color: UInt32, group: Int)] = []
         galaxy.forEachDot(snap, viewport, skipping: circling.flatMap { galaxy.index(of: $0.id) }) { i, p in
             if clouds.contains(i) { return }
-            let confetti = party == nil ? nil : Party.star(i)
-            var group = confetti?.group ?? 0
+            let scrambled = party == nil ? nil : Party.star(i), confetti = party?.effects.contains(.confetti) == true ? scrambled : nil
+            var group = scrambled?.group ?? 0
             var color = snap.tint ? lightColor(stars[i]) : confetti?.color ?? lightColor(stars[i])
             // Realism off: main's classic dot, unchanged. On: brightness and size from the eye (#20).
             let x = (p.x - viewport.width / 2) / focal, y = (p.y - viewport.height / 2) / focal
             let dot = galaxyDot(stars[i], depth: p.z, offset: x * x + y * y, focal: focal, scale: scale, realism: realism)
             var diameter = dot.diameter, opacity = dot.opacity
-            if scale == .real, party != nil {
+            if scale == .real, let party {
                 let light = real ? dot : starDot(stars[i], distance: p.z * (1 + x * x + y * y).squareRoot() * Scale.parsecs, focal: focal), m = light.magnitude
-                diameter = light.isDisk ? light.diameter : min(7, max(1.8, 5.6 - 0.42 * m)) // every star shows, the brighter ones bigger
-                opacity = m > 8 ? 0.55 : 1
-                if light.isDisk { (color, group) = (lightColor(stars[i]), Party.steady) } // a sun up close, no longer confetti
-                if m < 2.2, m > -12 { // nearer than that it has its own burst
+                if confetti != nil {
+                    diameter = min(7, max(1.8, 5.6 - 0.42 * m)) // every star shows, the brighter ones bigger
+                    opacity = m > 8 ? 0.55 : 1
+                }
+                if light.isDisk { (color, group, diameter, opacity) = (lightColor(stars[i]), Party.steady, light.diameter, 1) } // a sun up close
+                if party.effects.contains(.flares), m < 2.2, m > -12 { // nearer than that it has its own burst
                     brightest.append((m, CGPoint(x: p.x, y: p.y), color, group)) }
             }
             if real, diameter >= 4.5 { glows.append((dot.magnitude, CGPoint(x: p.x, y: p.y), diameter, color, opacity)) }
@@ -74,7 +76,7 @@ struct Renderer {
         }
         drawAndromeda(&ctx)
         var sky = ctx
-        sky.opacity = circling == nil ? 1 : party != nil ? 0.8 : 0.45 // the circled star stands out
+        sky.opacity = circling == nil ? 1 : party?.effects.contains(.confetti) == true ? 0.8 : 0.45 // the circled star stands out
         // Glows first, under the dots, brightest handful only.
         for glow in glows.sorted(by: { $0.magnitude < $1.magnitude }).prefix(Self.maxGlows) {
             halo(&sky, at: glow.at, diameter: glow.diameter, color: glow.color, opacity: glow.opacity)
@@ -128,7 +130,7 @@ struct Renderer {
 
     /// The party look's flare, from `distance` galaxy units. Drawn before the orbits, so planets and names are on top.
     private func flare(_ ctx: GraphicsContext, _ star: Star, at p: CGPoint, distance: Double) {
-        guard let party, star.kind == "star" else { return }
+        guard let party, party.effects.contains(.flares), star.kind == "star" else { return }
         var (reach, strength) = (110.0, 1.0) // squeezed distances say nothing about brightness
         if snap.place.scale == .real {
             (reach, strength) = starDot(star, distance: distance * Scale.parsecs, focal: min(viewport.width, viewport.height) * 0.95).flare
@@ -205,16 +207,18 @@ struct Renderer {
             let isBright = (galaxy.catalog.stars[star.index].vmag ?? 20) < 8
             let size = isBright ? 2.4 : 1.4
             let rect = CGRect(x: star.at.x - size / 2, y: star.at.y - size / 2, width: size, height: size)
-            if party != nil {
-                let (color, group) = Party.star(star.index), d = isBright ? 4.2 : 2.4
-                let key = UInt64(group) << 32 | UInt64(color)
+            if let party, !party.effects.isDisjoint(with: [.confetti, .twinkle]) {
+                let (hue, group) = Party.star(star.index), colored = party.effects.contains(.confetti)
+                let color = colored ? hue : 0xF4F0FF, d = colored ? isBright ? 4.2 : 2.4 : size
+                let key = UInt64(group) << 32 | (isBright ? 1 << 24 : 0) | UInt64(color)
                 confetti[key, default: Path()].addEllipse(in: CGRect(x: star.at.x - d / 2, y: star.at.y - d / 2, width: d, height: d))
                 continue
             }
             if isBright { bright.addEllipse(in: rect) } else { faint.addEllipse(in: rect) }
         }
         for (key, path) in confetti {
-            ctx.fill(path, with: .color(Color(hex: UInt32(key & 0xFFFFFF), opacity: 0.75 * (party?.shine(Int(key >> 32)) ?? 1))))
+            let level = party?.effects.contains(.confetti) == true ? 0.75 : key >> 24 & 1 == 1 ? 0.6 : 0.3
+            ctx.fill(path, with: .color(Color(hex: UInt32(key & 0xFFFFFF), opacity: level * (party?.shine(Int(key >> 32)) ?? 1))))
         }
         ctx.fill(bright, with: .color(Theme.ink.opacity(0.6)))
         ctx.fill(faint, with: .color(Theme.ink.opacity(0.3)))
@@ -285,12 +289,12 @@ struct Renderer {
             // A planet's moons on its far side go under its dot, the near ones over it.
             let own = moons.filter { $0.moon.parent == mark.planet.name }
             for moon in own where moon.depth < 0 { dot(&ctx, at: point(moon.at), diameter: moon.radius * 2, color: Theme.ink) }
-            if party != nil { ctx.globe(at: point(mark.at), radius: mark.drawn(party: true), color: mark.color, from: point(warp.center)) }
+            if snap.party { ctx.globe(at: point(mark.at), radius: mark.drawn(party: true), color: mark.color, from: point(warp.center)) }
             else { dot(&ctx, at: point(mark.at), diameter: mark.radius * 2, color: Color(hex: mark.color)) }
             for moon in own where moon.depth >= 0 { dot(&ctx, at: point(moon.at), diameter: moon.radius * 2, color: Theme.ink) }
             var labelCtx = ctx
             labelCtx.opacity *= opacities[index]
-            if party != nil { labelCtx.addFilter(.shadow(color: Theme.void, radius: 2)) } // legible over the flare
+            if party?.effects.contains(.flares) == true { labelCtx.addFilter(.shadow(color: Theme.void, radius: 2)) } // legible over the flare
             labelCtx.draw(labels[index].resolved, at: labels[index].at, anchor: labels[index].anchor)
         }
     }

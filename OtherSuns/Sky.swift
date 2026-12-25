@@ -62,7 +62,7 @@ final class Sky {
     var show = StarsToShow.all
     var tint = false
     var background = true
-    var party = false
+    var effects: Effects = []
     /// The True scale preference, which the locked view opens at.
     private(set) var trueScale = true
     private(set) var favorites: Favorites
@@ -129,7 +129,7 @@ final class Sky {
                             selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView, roll: roll)
         snap.pan = pan
         snap.background = background
-        snap.party = party
+        snap.party = effects.contains(.planets)
         return snap
     }
 
@@ -547,7 +547,7 @@ final class Sky {
     /// The card before, or from a first launch's first card the choice of sky, on the one chosen.
     func turnGuideBack(from card: Int, at t: TimeInterval) {
         if card > 0 { return turnGuide(to: card - 1, at: t) }
-        trying = party ? .party : .calm
+        trying = effects.isEmpty ? .calm : .party
         greet(at: t)
     }
 

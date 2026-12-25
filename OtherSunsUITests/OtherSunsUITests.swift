@@ -605,6 +605,26 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
     }
 
+    func testCalmAndPartySetTheirSwitchesAndASwitchMakesAMix() {
+        let app = launch("-forget")
+        app.buttons["Preferences"].tap()
+        let names = ["Confetti colors", "Twinkling stars", "Flares and sparkles", "Big, glowing planets"]
+        let calm = app.buttons["Calm"], party = app.buttons["Party"], flares = app.switches[names[2]]
+        XCTAssertTrue(calm.waitForExistence(timeout: 5))
+        party.tap()
+        for name in names { XCTAssertTrue(waitFor(app.switches[name], value: "1"), name) }
+        flares.switches.firstMatch.press(forDuration: 0.1) // an instant tap this near the sheet's top is sometimes lost; a finger's is not
+        XCTAssertTrue(waitFor(flares, value: "0"))
+        XCTAssertTrue(app.staticTexts["Your own mix."].waitForExistence(timeout: 5))
+        XCTAssertFalse(calm.isSelected || party.isSelected, "neither: a mix")
+        flares.switches.firstMatch.press(forDuration: 0.1)
+        XCTAssertTrue(waitFor(flares, value: "1"))
+        XCTAssertTrue(party.isSelected, "all four on is Party")
+        calm.tap()
+        for name in names { XCTAssertTrue(waitFor(app.switches[name], value: "0"), name) }
+        XCTAssertTrue(calm.isSelected)
+    }
+
     /// Opens Preferences with the gear and returns the Realism switch.
     private func openRealism(_ app: XCUIApplication) -> XCUIElement {
         app.buttons["Preferences"].tap()

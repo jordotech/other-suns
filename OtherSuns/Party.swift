@@ -11,13 +11,28 @@ enum Look: String, CaseIterable {
     }
 }
 
+/// What the party look is made of. Calm has none of it and Party all; Preferences switches each by itself.
+struct Effects: OptionSet {
+    let rawValue: Int
+    static let confetti = Effects(rawValue: 1), twinkle = Effects(rawValue: 2), flares = Effects(rawValue: 4), planets = Effects(rawValue: 8)
+    static let all: Effects = [.confetti, .twinkle, .flares, .planets]
+
+    /// `mix` is the viewer's own, or below zero while they have a whole look.
+    init(_ look: Look, mix: Int) { self = mix >= 0 ? Effects(rawValue: mix) : look == .party ? .all : [] }
+    init(rawValue: Int) { self.rawValue = rawValue }
+
+    /// The look this is, or nil for a mix.
+    var look: Look? { isEmpty ? .calm : self == .all ? .party : nil }
+}
+
 /// The party look: every star a color of confetti, twinkling, and flares on the bright ones. It says nothing true about a
 /// star, which is what the calm look is for. With Reduce Motion on, nothing twinkles or turns.
 struct Party {
+    let effects: Effects
     let still: Bool
     let t: Double
 
-    init(still: Bool, t: Double) { self.still = still; self.t = still ? 0 : t }
+    init(_ effects: Effects, still: Bool, t: Double) { self.effects = effects; self.still = still; self.t = still ? 0 : t }
 
     private static let palette: [UInt32] = [0xFF2E93, 0xFF93C6, 0xC4B5FD, 0x19E3D0, 0x8B5CF6]
     /// Stars breathe in a few groups, each at its own pace, so the dots still batch into a few dozen paths. Sixteen groups
@@ -37,7 +52,7 @@ struct Party {
 
     /// How bright a group is now, up to 1.
     func shine(_ group: Int) -> Double {
-        if still || group == Self.steady { return 1 }
+        if still || !effects.contains(.twinkle) || group == Self.steady { return 1 }
         let g = Double(group)
         return 0.68 + 0.32 * (sin(t * (1.3 + 0.23 * g) + g * 2.4) * 0.6 + sin(t * (2.9 + 0.31 * g) + g) * 0.4)
     }
