@@ -29,6 +29,7 @@ extension Warp {
 
     public func marks(for star: Star, at jd: Double) -> [PlanetMark] {
         star.orbits.map { planet, orbit in
+            let orbit = orbit.drifted(to: jd)
             let position = orbit.position(at: jd)
             return PlanetMark(planet: planet, path: (0...240).map { self(orbit.point(at: Double($0) / 240 * 2 * .pi)) },
                               at: self(position), depth: depth(of: position),

@@ -119,7 +119,7 @@ final class Sky {
 
     func snapshot(at t: TimeInterval) -> Snapshot {
         var snap = Snapshot(place: place(at: t), arrived: flight.map { max(0, (progress($0, t) - 0.6) / 0.4) } ?? 1,
-                            jd: clock.jd(at: t), tilt: tilt, zoom: planetView == nil ? zoom : planetZoom,
+                            jd: dynamicalDate(clock.jd(at: t)), tilt: tilt, zoom: planetView == nil ? zoom : planetZoom,
                             show: show, tint: tint, destination: trip.destination?.saved.star,
                             selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView, roll: roll)
         snap.pan = pan

@@ -67,6 +67,7 @@ extension Moon {
     /// moon (inclination over 90 degrees, Triton) moves the other way on its own:
     /// the sign is in the inclination, the period stays positive.
     public func positionKm(at jd: Double) -> SIMD3<Double> {
+        if code == 301 { return LunarSeries.positionKm(at: jd) }
         if let fit = MoonFit.byCode[code] {
             return fit.point(eccentricAnomaly: Orbit.eccentricAnomaly(mean: fit.anomaly(at: jd), e: fit.e), at: jd)
         }

@@ -250,6 +250,8 @@ struct PlacesSheet: View {
 struct AboutSheet: View {
     let sky: Sky
 
+    private static let astropyLicense = "Copyright (c) 2011-2016, Astropy Developers. All rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\n• Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n\n• Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n\n• Neither the name of the Astropy Team nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -258,7 +260,8 @@ struct AboutSheet: View {
                     heading("Where the data comes from")
                     Text("Other stars and their planets: the Planetary Systems Composite Parameters table of the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu), as of December 2026.")
                     Text("Stars without known planets: the Yale Bright Star Catalog, through [frostoven/BSC5P-JSON-XYZ](https://github.com/frostoven/BSC5P-JSON-XYZ), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and reduced here to name, position, distance, spectral type and visual magnitude.")
-                    Text("The Solar System: [NASA JPL's approximate orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html).")
+                    Text("The Solar System: [NASA JPL's approximate orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html), good from 3000 BC to AD 3000.")
+                    Text("Our Moon: the ELP2000-82 lunar theory, as shortened by Jean Meeus, with coefficients from [Astropy](https://www.astropy.org). Astropy's license is at the end.")
                     Text("Moons: NASA/JPL Solar System Dynamics. Data retrieved on 2026-12-17. [Planetary Satellite Mean Elements](https://ssd.jpl.nasa.gov/sats/elem/), Planetary Satellite Physical Parameters, and Planetary Satellite Discovery Circumstances. The larger moons' orbits are fitted to JPL Horizons positions for 2000-2050. https://ssd.jpl.nasa.gov — public domain, columns selected and joined. There are no confirmed exomoons.")
                     Text("The Andromeda Galaxy: images from WISE and GALEX, through [NASA SkyView](https://skyview.gsfc.nasa.gov). This publication makes use of data products from the Wide-field Infrared Survey Explorer, which is a joint project of the University of California, Los Angeles, and the Jet Propulsion Laboratory/California Institute of Technology, funded by NASA. Based on observations made with the NASA Galaxy Evolution Explorer, operated for NASA by the California Institute of Technology under contract NAS5-98034.")
                     heading("What is real")
@@ -270,6 +273,8 @@ struct AboutSheet: View {
                     Text("A dashed orbit means the planet's place along it is a guess.")
                     Text("The green band is a rough habitable zone, where water could be liquid. It does not mean a planet could support life.")
                     Text("This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.")
+                        .font(.footnote).foregroundStyle(Theme.dim).padding(.top, 8)
+                    Text(verbatim: Self.astropyLicense)
                         .font(.footnote).foregroundStyle(Theme.dim).padding(.top, 8)
                 }
                 .foregroundStyle(Theme.ink)
