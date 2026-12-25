@@ -1255,4 +1255,11 @@ final class OtherSunsUITests: XCTestCase {
             on.tap()
         }
     }
+
+    func testTheWelcomeLinkShowsTheFirstLaunchAgain() {
+        let app = launch("-focus", "TRAPPIST-1")
+        XCTAssertTrue(app.buttons["viewing"].waitForExistence(timeout: 20))
+        app.open(URL(string: "othersuns://welcome")!)
+        XCTAssertTrue(app.staticTexts["Pick your sky"].waitForExistence(timeout: 20))
+    }
 }
