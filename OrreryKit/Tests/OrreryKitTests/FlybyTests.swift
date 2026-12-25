@@ -74,6 +74,28 @@ func turningAwayFromAStarKeepsItsOrbitsAsTheyLie(_ yaw: Double, _ pitch: Double,
     }
 }
 
+// Its planets are still in view when the star itself slides off the edge.
+@Test func turningAwayFromTheSunNeverBlinksItsPlanetsOut() {
+    let start = Pose(position: [0, 0, -1.2 * Scale.au], yaw: 0, pitch: 0)
+    let alpha = { (eye: Pose) in small.flybys(snap(.roam(eye)), phone).first { $0.star.id == "Sun" }?.alpha ?? 0 }
+    for (yaw, pitch) in [(1.0, 0.0), (-1, 0), (0, 0.9), (0, -0.9)] {
+        var eye = start, last = alpha(start)
+        #expect(last == 1)
+        for step in 1...320 {
+            eye.yaw = yaw * Double(step) * 0.005; eye.pitch = pitch * Double(step) * 0.005
+            let now = alpha(eye)
+            #expect(abs(now - last) < 0.1, "\(yaw), \(pitch), step \(step)")
+            last = now
+        }
+        eye.yaw = yaw * 0.9; eye.pitch = pitch * 0.9
+        #expect(alpha(eye) == 1) // 50 degrees off, well past the edge of the screen
+    }
+    // A system whose orbits are all off the screen is not drawn.
+    var beside = eyeNear(host, radius: 34)
+    beside.yaw = 0.8
+    #expect(small.flybys(snap(.roam(beside)), phone).isEmpty)
+}
+
 @Test func theSunShowsItsOrbitsOnAClosePassToo() throws {
     let layouts = small.flybys(snap(.roam(eyeNear(.sun, radius: 19))), phone)
     #expect(layouts.map(\.star.id) == ["Sun"] && close(layouts[0].alpha, 0.5))

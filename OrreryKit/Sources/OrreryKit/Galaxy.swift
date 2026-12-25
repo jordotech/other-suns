@@ -375,23 +375,24 @@ public struct Galaxy: Sendable {
     }
 
     /// Stars whose orbits show because the eye is passing close to them in free roam, nearest first: the web's
-    /// drawFlyby() choice (planet hosts with their centre on screen, the two nearest by depth), drawn at true
-    /// size with `flybyAlpha`. Empty outside free roam, where the locked view already draws its star's orbits.
+    /// drawFlyby() choice (the two planet hosts nearest by depth), drawn at true size with `flybyAlpha`, while any of
+    /// their orbits can reach the screen: a star just off its edge still has planets in view. Empty outside free roam, where the locked view already draws its star's orbits.
     public func flybys(_ snap: Snapshot, _ vp: Viewport) -> [FocusLayout] {
         guard case .roam(let pose) = snap.place, widestReach > 0 else { return [] }
         let side = min(vp.width, vp.height), focal = side * 0.95
-        // Nothing can show from farther than this: even the widest orbit spans 4 points at `maxDepth`, and a
-        // centre on screen is at most the screen's half-diagonal over the focal length farther than its depth.
+        // Nothing can show from farther than this: even the widest orbit spans 4 points at `maxDepth`, a point on screen
+        // is at most the screen's half-diagonal over the focal length farther than its depth, and the star is at most
+        // its orbits' reach, across and down, from one.
         let maxDepth = widestReach * Scale.au * focal / 4
-        let cutoff = maxDepth * (1 + pow(vp.width / 2 / focal, 2) + pow(vp.height / 2 / focal, 2)).squareRoot()
+        let cutoff = maxDepth * (1 + pow(vp.width / 2 / focal, 2) + pow(vp.height / 2 / focal, 2)).squareRoot() + 1.5 * widestReach * Scale.au
         var found: [(depth: Double, star: Star, center: SIMD2<Double>, radius: Double, alpha: Double)] = []
         for (i, at) in real.enumerated() {
             guard let at, let reach = reaches[i], shown(catalog.stars[i], snap) else { continue }
             let off = pose.off(to: at)
             if (off * off).sum() > cutoff * cutoff { continue }
-            guard let p = pose.project(at, width: vp.width, height: vp.height, near: Pose.near),
-                  p.x > 0, p.x < vp.width, p.y > 0, p.y < vp.height else { continue }
+            guard let p = pose.project(at, width: vp.width, height: vp.height, near: Pose.near) else { continue }
             let radius = reach * Scale.au * focal / p.z
+            guard p.x > -radius, p.x < vp.width + radius, p.y > -radius, p.y < vp.height + radius else { continue }
             let narrowest = catalog.stars[i].orbits.map(\.orbit.axis).min() ?? reach
             let alpha = flybyAlpha(radius: radius, inner: radius * narrowest / reach, side: side)
             if alpha > 0 { found.append((p.z, catalog.stars[i], SIMD2(p.x, p.y), radius, alpha)) }
