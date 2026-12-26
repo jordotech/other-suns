@@ -14,8 +14,8 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     # just release rewrites these two lines after each upload; keep them here at this indent.
-    MARKETING_VERSION: "0.13.1"
-    CURRENT_PROJECT_VERSION: "68"
+    MARKETING_VERSION: "0.14.0"
+    CURRENT_PROJECT_VERSION: "70"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: WJQ29B32ZT
 targets:
