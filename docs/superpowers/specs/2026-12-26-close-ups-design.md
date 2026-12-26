@@ -1,6 +1,6 @@
 # Close-ups of planets and stars: design
 
-Status: approved by Jordan on 2026-12-26. Not built yet.
+Status: approved by Jordan on 2026-12-26. Step 1, the Solar System close-ups, is built; generic planets and stars are not.
 
 ## Intent
 Coming close to a planet or a star should show a place, not a dot. The look is cartoon, drawn by us. Worlds nobody has mapped get a look chosen by fixed rules from the data we do have.
@@ -21,7 +21,7 @@ Decided by Jordan: our own art, non-realistic; generic looks for unknown worlds;
 
 ## How a planet is drawn
 - A flat map wrapped round a ball: three flat tones of light from the star's direction, a thin rim and a soft glow.
-- Solar System bodies turn on their real axis at their real rate, by the app's clock. Past one turn every 4 seconds the turning is held at that rate; the light stays correct.
+- Solar System bodies turn on their real axis at their real rate, by the app's clock. Past one turn every 4 seconds the turning is held at that rate. So is the sunlight, which would otherwise flash between day and night at fast speeds.
 - Exoplanets have no known spin. Those with orbits under 10 days keep one face to their star; the rest turn slowly.
 - System view and galaxy dots are unchanged.
 
