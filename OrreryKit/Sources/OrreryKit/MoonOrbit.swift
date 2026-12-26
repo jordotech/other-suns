@@ -153,7 +153,19 @@ public struct MoonMark: Sendable {
 
 /// The most of its nearest moon's distance a planet's dot may fill where moon orbits are drawn, which is its own view.
 /// Planets are drawn far too big, and this keeps them clear of that orbit.
-public let planetShare = 0.6
+/// Saturn's is smaller, to leave room for its rings.
+public func planetShare(of planet: String) -> Double { planet == "Saturn" ? 0.4 : 0.6 }
+
+/// Where Saturn's rings start and end, in Saturn's radii: the C ring's inner edge to the A ring's outer one.
+public let saturnRings = 1.24...2.27
+
+/// How far out the nearest moon's orbit is drawn in a planet's own view, as a share of the farthest one's.
+public let nearestOrbit = 0.18
+
+/// The zoom a planet's own view opens at: the planet, or Saturn's rings, filling the space a system's orbits do.
+public func openingZoom(of planet: String) -> Double {
+    (planet == "Saturn" ? 1.2 / saturnRings.upperBound : 1) / (planetShare(of: planet) * nearestOrbit)
+}
 
 /// Lay a planet's moons out around it. Real distances are invisible at system
 /// scale (the Moon's orbit is 0.26% of Earth's), so distances are enlarged onto a log
@@ -166,7 +178,7 @@ public let planetShare = 0.6
 /// for the big swarms, while smaller systems draw every orbit.
 public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2<Double>,
                       maxRadius: Double, squash: Double, lift: Double, spin: Double = 0, roll: Double = 0,
-                      dotScale: Double = 1, inner: Double = 0.18, paths: Bool = true,
+                      dotScale: Double = 1, inner: Double = nearestOrbit, paths: Bool = true,
                       selectedCode: Int?, at jd: Double) -> [MoonMark] {
     let moons = systemMoons(all, star: star, parent: parent)
     guard let innermost = moons.first?.aKm, let outermost = moons.last?.aKm else { return [] }

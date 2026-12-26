@@ -340,7 +340,7 @@ struct Renderer {
     /// with nine names around one planet, dimmed names were still unreadable.
     @MainActor
     private func drawPlanetLabels(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout) {
-        let named = view.marks.filter(\.labelled)
+        let named = view.marks.filter { $0.labelled && !view.hides($0) }
         let colors = planetLabelColors(named.map(\.moon.name))
         let texts = named.enumerated().map { index, mark in
             ctx.resolve(Text(mark.moon.name).font(.caption.weight(.medium))

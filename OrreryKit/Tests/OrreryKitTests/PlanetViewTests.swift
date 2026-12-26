@@ -4,8 +4,8 @@ import Testing
 
 // Jordan's planet view (#46 follow-up): tapping a planet that has moons opens a
 // view one level below its star's system — the planet centred, its moons enlarged
-// around it, no other planets' orbits. Planets without moons are just selected,
-// as before. A sideways drag yaws both the system and planet views.
+// around it, no other planets' orbits. Mercury and Venus open one too, for the
+// close-up; exoplanets are just selected. A sideways drag yaws both the system and planet views.
 
 let pvGalaxy = Galaxy(Catalog(stars: [.sun, host]), moons: moons)
 
@@ -21,19 +21,17 @@ private func pvSystem(_ planet: Planet.ID? = nil, jd: Double = 2461389.123, spin
            planetView: planetView, selectedMoon: selectedMoon)
 }
 
-@Test func onlyPlanetsWithMoonsOpenAPlanetView() {
-    for name in ["Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"] {
-        #expect(pvGalaxy.opensPlanetView(star: "Sun", planet: name), "\(name) has moons")
+@Test func onlyTheSunsPlanetsOpenAPlanetView() {
+    for name in ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"] {
+        #expect(pvGalaxy.opensPlanetView(star: "Sun", planet: name), "\(name)")
     }
-    // No moons, no view: Mercury and Venus stay plain selections.
-    #expect(!pvGalaxy.opensPlanetView(star: "Sun", planet: "Mercury"))
-    #expect(!pvGalaxy.opensPlanetView(star: "Sun", planet: "Venus"))
-    // No confirmed exomoons, whatever the planet is called.
+    #expect(!pvGalaxy.opensPlanetView(star: "Sun", planet: "Pluto"))
+    // No exoplanet, whatever it is called.
     #expect(!pvGalaxy.opensPlanetView(star: "Host", planet: "Host b"))
     #expect(!pvGalaxy.opensPlanetView(star: "TRAPPIST-1", planet: "Earth"))
 }
 
-@Test func tappingAPlanetWithMoonsOpensItsViewAndOthersJustSelect() throws {
+@Test func tappingOneOfTheSunsPlanetsOpensItsViewAndOthersJustSelect() throws {
     let s = pvSystem()
     let marks = try #require(pvGalaxy.system(s, phone)?.marks)
     let earth = try #require(marks.first { $0.planet.name == "Earth" })
@@ -41,7 +39,7 @@ private func pvSystem(_ planet: Planet.ID? = nil, jd: Double = 2461389.123, spin
     let mercury = try #require(marks.first { $0.planet.name == "Mercury" })
     #expect(pvGalaxy.tap(at: earth.at, s, phone) == .openPlanet("Earth"))
     #expect(pvGalaxy.tap(at: jupiter.at, s, phone) == .openPlanet("Jupiter"))
-    #expect(pvGalaxy.tap(at: mercury.at, s, phone) == .select("Mercury"))
+    #expect(pvGalaxy.tap(at: mercury.at, s, phone) == .openPlanet("Mercury"))
     // An exoplanet in its own system is selected, never opened.
     let hostSnap = pvSnap(.system("Host", planet: nil, camera: overview(.real)))
     let hostB = try #require(pvGalaxy.system(hostSnap, phone)?.marks.first)
@@ -86,10 +84,9 @@ private func pvSystem(_ planet: Planet.ID? = nil, jd: Double = 2461389.123, spin
     #expect(hypot(ioLater.at.x - ioNow.at.x, ioLater.at.y - ioNow.at.y) > 1)
 }
 
-@Test func planetViewNeedsAMoonPlanetActuallyPicked() {
-    // Mercury has no moons to centre on, and a view of a planet that is not the
-    // picked one is not a place the viewer can be.
-    #expect(pvGalaxy.planetView(pvSystem("Mercury", planetView: "Mercury"), phone) == nil)
+@Test func planetViewNeedsItsPlanetActuallyPicked() {
+    // A view of a planet that is not the picked one is not a place the viewer can be.
+    #expect(pvGalaxy.planetView(pvSystem("Mercury", planetView: "Mercury"), phone)?.marks.isEmpty == true)
     #expect(pvGalaxy.planetView(pvSystem("Earth", planetView: "Jupiter"), phone) == nil)
     #expect(pvGalaxy.planetView(pvSystem(nil, planetView: "Earth"), phone) == nil)
 }
@@ -287,6 +284,7 @@ private let axes: [SIMD3<Double>] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
               !view.marks.contains(where: { $0.moon.code != io.moon.code && $0.depth >= 0 && gap($0) <= $0.radius + 4 })
         else { continue }
         if io.depth >= 0 { crossed = true } else { hidden = true }
+        #expect(view.hides(io) == (io.depth < 0))
         #expect(pvGalaxy.tap(at: io.at, s, phone) == (io.depth >= 0 ? .selectMoon(io.moon.code) : .nothing))
     }
     #expect(crossed && hidden)
@@ -306,9 +304,64 @@ func aPlanetStaysWellInsideItsNearestMoonsOrbitAtEveryZoom(_ name: String) throw
         let view = try #require(pvGalaxy.planetView(s, phone))
         for moon in view.marks {
             let out = shownDistance(moon, from: view.center, at: s.jd)
-            #expect(view.planetRadius <= planetShare * out + 1e-9, "\(moon.moon.name) at zoom \(zoom)")
+            #expect(view.planetRadius <= planetShare(of: name) * out + 1e-9, "\(moon.moon.name) at zoom \(zoom)")
             #expect(view.planetRadius + moon.radius < out, "\(moon.moon.name) touches \(name) at zoom \(zoom)")
             #expect(moon.radius < view.planetRadius, "\(moon.moon.name) is drawn bigger than \(name)")
         }
     }
+}
+
+/// A planet's own view at a zoom, or as it opens.
+private func opened(_ name: String, zoom: Double? = nil, jd: Double = 2461389.123, tilt: Double = 0) -> Snapshot {
+    Snapshot(place: .system("Sun", planet: name, camera: overview(.real)), arrived: 1, jd: jd,
+             tilt: tilt, zoom: zoom ?? openingZoom(of: name), planetView: name)
+}
+
+@Test(arguments: [phone, Viewport(width: 1024, height: 1366, top: 24, bottom: 150),
+                  Viewport(width: 844, height: 390, top: 0, bottom: 21)])
+func aPlanetOpensFillingTheView(_ vp: Viewport) throws {
+    for name in ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Uranus", "Neptune"] {
+        let view = try #require(pvGalaxy.planetView(opened(name), vp))
+        #expect(abs(view.planetRadius - vp.systemRadius) < 0.5, "\(name)")
+    }
+    // Saturn is smaller, so that its rings fit.
+    let saturn = try #require(pvGalaxy.planetView(opened("Saturn"), vp))
+    #expect(abs(saturn.planetRadius * saturnRings.upperBound - 1.2 * vp.systemRadius) < 0.5)
+    #expect(saturn.planetRadius * saturnRings.upperBound < min(vp.width, vp.height) / 2)
+}
+
+@Test func zoomedOutAPlanetIsAsBigAsItsOrbitAllows() throws {
+    let view = try #require(pvGalaxy.planetView(opened("Earth", zoom: 1), phone))
+    #expect(abs(view.planetRadius - 0.6 * 0.18 * phone.systemRadius) < 1e-9)
+}
+
+@Test func moonDotsDoNotGrowWithTheCloseUp() throws {
+    let far = try #require(pvGalaxy.planetView(opened("Jupiter", zoom: 2), phone))
+    let near = try #require(pvGalaxy.planetView(opened("Jupiter"), phone))
+    for (a, b) in zip(far.marks, near.marks) { #expect(b.radius <= a.radius) }
+}
+
+@Test func aTapBesideAPlanetDoesNotPickAMoonBehindIt() throws {
+    // Seen from near the orbit's plane, the Moon passes behind Earth.
+    var tried = false
+    for hour in 0..<720 {
+        let s = opened("Earth", zoom: 1, jd: 2461389.123 + Double(hour) / 24, tilt: 1.5)
+        let view = try #require(pvGalaxy.planetView(s, phone)), mark = try #require(view.marks.first)
+        guard view.hides(mark) else { continue }
+        for beside in [mark.at + [0, 18], mark.at - [0, 18]] {
+            // Clear of the planet, and of the orbit line, which may still be tapped.
+            guard hypot(beside.x - view.center.x, beside.y - view.center.y) > view.planetRadius + 4,
+                  mark.path.allSatisfy({ hypot($0.x - beside.x, $0.y - beside.y) > 12 }) else { continue }
+            tried = true
+            #expect(pvGalaxy.tap(at: beside, s, phone) == .nothing)
+        }
+    }
+    #expect(tried)
+}
+
+@Test func aPlanetWithNoMoonsStillSaysHowFarOffTheEyeWouldBe() throws {
+    let view = try #require(pvGalaxy.planetView(opened("Mercury"), phone)), radius = try #require(view.planet.radius)
+    let au = radius * 6371 / 149_597_870.7
+    let parsecs = min(phone.width, phone.height) * 0.95 * au / view.planetRadius / 206265
+    #expect(pvGalaxy.awayText(opened("Mercury"), phone) == lengthText(parsecs: parsecs))
 }

@@ -239,15 +239,15 @@ func savedEuropa(on day: Date = monday) -> SavedLocation? {
     #expect(landing.tilt == 0.8 && landing.spin == 1.2 && landing.zoom == 2.5)
 }
 
-@Test func aSavedPlanetWithMoonsLandsInItsPlanetViewAndOneWithoutInItsSystem() throws {
+@Test func aSavedPlanetOfTheSunLandsInItsPlanetViewAndAnExoplanetInItsSystem() throws {
     let jupiter = try #require(saved(.system("Sun", planet: "Jupiter", camera: overview(.real)),
                                      tilt: 0.8, zoom: 2.5, spin: 1.2))
     let landing = try #require(jupiter.landing(in: moonGalaxy))
     #expect(landing.planetView == "Jupiter" && landing.selectedMoon == nil)
     #expect(landing.tilt == 0.8 && landing.spin == 1.2 && landing.zoom == 2.5)
-    let mercury = try #require(saved(.system("Sun", planet: "Mercury", camera: overview(.real))))
-    let plain = try #require(mercury.landing(in: moonGalaxy))
-    guard case .system("Sun", planet: "Mercury", _) = plain.place else {
+    let hostB = try #require(saved(.system("Host", planet: "Host b", camera: overview(.real))))
+    let plain = try #require(hostB.landing(in: moonGalaxy))
+    guard case .system("Host", planet: "Host b", _) = plain.place else {
         Issue.record("\(plain.place)")
         return
     }
