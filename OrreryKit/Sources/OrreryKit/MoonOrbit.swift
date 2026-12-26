@@ -151,6 +151,10 @@ public struct MoonMark: Sendable {
     public let showsOrbit: Bool
 }
 
+/// The most of its nearest moon's distance a planet's dot may fill where moon orbits are drawn, which is its own view.
+/// Planets are drawn far too big, and this keeps them clear of that orbit.
+public let planetShare = 0.6
+
 /// Lay a planet's moons out around it. Real distances are invisible at system
 /// scale (the Moon's orbit is 0.26% of Earth's), so distances are enlarged onto a log
 /// scale: the innermost moon sits at 18% of `maxRadius`, the outermost at `maxRadius`,

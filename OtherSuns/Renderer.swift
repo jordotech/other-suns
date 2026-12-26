@@ -311,18 +311,23 @@ struct Renderer {
             ctx.stroke(line, with: .color(picked ? Theme.pink : Theme.orbit.opacity(0.55)),
                        style: StrokeStyle(lineWidth: picked ? 1.5 : 1))
         }
-        for mark in view.marks {
-            dot(&ctx, at: CGPoint(x: mark.at.x, y: mark.at.y), diameter: mark.radius * 2,
-                color: mark.labelled ? Theme.ink : Theme.dim.opacity(0.7))
-            if mark.moon.code == snap.selectedMoon {
-                let r = mark.radius + 4
-                ctx.stroke(Path(ellipseIn: CGRect(x: mark.at.x - r, y: mark.at.y - r, width: r * 2, height: r * 2)),
-                           with: .color(Theme.pink), style: StrokeStyle(lineWidth: 1.5))
-            }
-        }
+        // The moons on the far side go under the planet, the near ones over it, as in the system view.
+        for mark in view.marks where mark.depth < 0 { moon(&ctx, mark) }
         let center = CGPoint(x: view.center.x, y: view.center.y)
         dot(&ctx, at: center, diameter: view.planetRadius * 2, color: Color(hex: view.color))
+        for mark in view.marks where mark.depth >= 0 { moon(&ctx, mark) }
         drawPlanetLabels(&ctx, view)
+    }
+
+    /// A moon in its planet's view, ringed when it is the picked one.
+    private func moon(_ ctx: inout GraphicsContext, _ mark: MoonMark) {
+        dot(&ctx, at: CGPoint(x: mark.at.x, y: mark.at.y), diameter: mark.radius * 2,
+            color: mark.labelled ? Theme.ink : Theme.dim.opacity(0.7))
+        if mark.moon.code == snap.selectedMoon {
+            let r = mark.radius + 4
+            ctx.stroke(Path(ellipseIn: CGRect(x: mark.at.x - r, y: mark.at.y - r, width: r * 2, height: r * 2)),
+                       with: .color(Theme.pink), style: StrokeStyle(lineWidth: 1.5))
+        }
     }
 
     /// The largest moons' names, placed together so none

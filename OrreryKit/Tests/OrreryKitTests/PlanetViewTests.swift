@@ -272,3 +272,43 @@ private let axes: [SIMD3<Double>] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
     #expect(pvGalaxy.awayText(zoomed("Earth"), phone) == lengthText(parsecs: off / 206265))
     #expect(pvGalaxy.awayText(zoomed("Earth"), phone) != pvGalaxy.awayText(zoomed(nil), phone))
 }
+
+@Test func aMoonCrossingThePlanetsFaceIsTappedAndOneBehindItIsNot() throws {
+    // Seen from near the orbits' plane, Io crosses Jupiter's face and then passes behind it.
+    var crossed = false, hidden = false
+    for hour in 0..<96 {
+        let s = pvSnap(.system("Sun", planet: "Jupiter", camera: overview(.real)), jd: 2461389.123 + Double(hour) / 24,
+                       tilt: 1.4, planetView: "Jupiter")
+        let view = try #require(pvGalaxy.planetView(s, phone))
+        let io = try #require(view.marks.first { $0.moon.name == "Io" })
+        let gap = { (mark: MoonMark) in hypot(mark.at.x - io.at.x, mark.at.y - io.at.y) }
+        guard hypot(io.at.x - view.center.x, io.at.y - view.center.y) < view.planetRadius,
+              // Only when no other near moon is under the finger.
+              !view.marks.contains(where: { $0.moon.code != io.moon.code && $0.depth >= 0 && gap($0) <= $0.radius + 4 })
+        else { continue }
+        if io.depth >= 0 { crossed = true } else { hidden = true }
+        #expect(pvGalaxy.tap(at: io.at, s, phone) == (io.depth >= 0 ? .selectMoon(io.moon.code) : .nothing))
+    }
+    #expect(crossed && hidden)
+}
+
+/// How far out a moon is drawn before the view foreshortens it, for a view that is face-on and unturned.
+private func shownDistance(_ mark: MoonMark, from center: SIMD2<Double>, at jd: Double) -> Double {
+    let km = mark.moon.positionKm(at: jd), length = (km * km).sum().squareRoot()
+    return hypot(mark.at.x - center.x, mark.at.y - center.y) * length / hypot(km.x, km.y)
+}
+
+@Test(arguments: ["Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"])
+func aPlanetStaysWellInsideItsNearestMoonsOrbitAtEveryZoom(_ name: String) throws {
+    for zoom in [0.29, 0.5, 1, 4, 20] { // as far as a pinch goes
+        let s = Snapshot(place: .system("Sun", planet: name, camera: overview(.real)), arrived: 1, jd: 2461389.123,
+                         tilt: 0, zoom: zoom, selectedMoon: nil, spin: 0, planetView: name)
+        let view = try #require(pvGalaxy.planetView(s, phone))
+        for moon in view.marks {
+            let out = shownDistance(moon, from: view.center, at: s.jd)
+            #expect(view.planetRadius <= planetShare * out + 1e-9, "\(moon.moon.name) at zoom \(zoom)")
+            #expect(view.planetRadius + moon.radius < out, "\(moon.moon.name) touches \(name) at zoom \(zoom)")
+            #expect(moon.radius < view.planetRadius, "\(moon.moon.name) is drawn bigger than \(name)")
+        }
+    }
+}
