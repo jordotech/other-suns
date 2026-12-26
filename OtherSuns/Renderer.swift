@@ -313,10 +313,48 @@ struct Renderer {
         }
         // The moons on the far side go under the planet, the near ones over it, as in the system view.
         for mark in view.marks where mark.depth < 0 { moon(&ctx, mark) }
-        let center = CGPoint(x: view.center.x, y: view.center.y)
-        dot(&ctx, at: center, diameter: view.planetRadius * 2, color: Color(hex: view.color))
+        globe(&ctx, view)
         for mark in view.marks where mark.depth >= 0 { moon(&ctx, mark) }
         drawPlanetLabels(&ctx, view)
+    }
+
+    /// The light at each planet's rim and around it.
+    private static let glows: [String: UInt32] = [
+        "Mercury": 0xD8CCC8, "Venus": 0xFFF0B8, "Earth": 0x8CC8FF, "Mars": 0xFFB48A,
+        "Jupiter": 0xFFE0B8, "Saturn": 0xFFEBB8, "Uranus": 0xC8FAFA, "Neptune": 0x8CB4FF,
+    ]
+    /// Saturn's rings in its radii, from the inside out: C, B, and A past the dark Cassini Division.
+    private static let rings: [(ClosedRange<Double>, UInt32)] = [
+        (saturnRings.lowerBound...1.53, 0x8F7B5E), (1.53...1.95, 0xE8D3A2), (2.03...saturnRings.upperBound, 0xC4AC7C),
+    ]
+
+    /// The planet as a cartoon ball: its flat map wrapped round it, turned as it is at this date and lit by the Sun.
+    @MainActor private func globe(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout) {
+        let center = CGPoint(x: view.center.x, y: view.center.y), r = view.planetRadius, name = view.planet.name
+        let angles = SystemAngles(tilt: snap.tilt, spin: snap.spin, roll: snap.roll)
+        guard let glow = Self.glows[name], let sun = galaxy.sunward(from: name, at: snap.jd).map(angles.apply),
+              let axes = globeAxes(of: name, at: snap.jd, pace: snap.pace, seconds: snap.seconds)?.seen(at: angles)
+        else { return dot(&ctx, at: center, diameter: r * 2, color: Color(hex: view.color)) }
+        let circle = { (r: Double) in Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)) }
+        let float3 = { (v: SIMD3<Double>) in Shader.Argument.float3(v.x, v.y, v.z) }
+        ctx.fill(circle(r * 1.35), with: .radialGradient(Gradient(colors: [Color(hex: glow, opacity: 0.35), Color(hex: glow, opacity: 0)]),
+                                                         center: center, startRadius: r * 0.98, endRadius: r * 1.35))
+        if name == "Saturn" { rings(&ctx, center, r, axes, near: false) }
+        ctx.fill(circle(r + 1), with: .shader(ShaderLibrary.globe(
+            .float2(center), .float(r), .float(1 / ctx.environment.displayScale), float3(axes.prime), float3(axes.east), float3(axes.north),
+            float3(sun), .color(Color(hex: glow)), .image(Image("Planets/\(name)")))))
+        if name == "Saturn" { rings(&ctx, center, r, axes, near: true) }
+    }
+
+    private func rings(_ ctx: inout GraphicsContext, _ center: CGPoint, _ r: Double, _ axes: GlobeAxes, near: Bool) {
+        let half = axes.ring(near: near)
+        for (band, color) in Self.rings {
+            let edge = { (out: Double) in half.map { CGPoint(x: center.x + $0.x * out * r, y: center.y - $0.y * out * r) } }
+            var path = Path()
+            path.addLines(edge(band.lowerBound) + edge(band.upperBound).reversed())
+            path.closeSubpath()
+            ctx.fill(path, with: .color(Color(hex: color)))
+        }
     }
 
     /// A moon in its planet's view, ringed when it is the picked one.

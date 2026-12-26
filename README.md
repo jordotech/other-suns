@@ -26,7 +26,7 @@ A native SwiftUI version of the web star map for iPhone and iPad. It reads the s
 
 ### Run it
 
-You need Xcode 27 with an iOS 18 or later simulator, [XcodeGen](https://github.com/yonaskolb/XcodeGen), [just](https://github.com/casey/just), and Node.js 22 for the fixture tool. Run `just` to list every recipe.
+You need Xcode 27 with an iOS 18 or later simulator, [XcodeGen](https://github.com/yonaskolb/XcodeGen), [just](https://github.com/casey/just), and Node.js 22 for the fixture tool. Xcode also needs its Metal toolchain, a separate 839 MB download: `xcodebuild -downloadComponent MetalToolchain`. Run `just` to list every recipe.
 
 ```sh
 just generate   # writes OtherSuns.xcodeproj from project.yml; the project is not checked in

@@ -59,3 +59,17 @@ private func jupiter(_ pace: Double, _ seconds: Double) throws -> GlobeAxes {
 @Test func aPausedClockHoldsAPlanetStill() throws {
     #expect(abs(turn(try jupiter(0, 0), try jupiter(0, 1000))) < 1e-9)
 }
+
+@Test func aRingIsDrawnHalfBehindItsPlanetAndHalfInFront() throws {
+    let angles = try #require(pvGalaxy.daySide(of: "Saturn", at: 2461401))
+    let axes = try #require(globeAxes(of: "Saturn", at: 2461401)).seen(at: angles)
+    for near in [true, false] {
+        let half = axes.ring(near: near)
+        // Every point is a unit from the middle, in the plane of the equator, and on its own side.
+        for p in half { #expect(abs(dot(p, p) - 1) < 1e-9 && abs(dot(p, axes.north)) < 1e-9) }
+        for p in half.dropFirst().dropLast() { #expect(near ? p.z > -0.05 : p.z < 0.05) }
+    }
+    // The far half runs a little past the near one at both ends, so no gap shows between them.
+    let far = axes.ring(near: false)
+    #expect(try #require(far.first).z > 0 && (try #require(far.last)).z > 0)
+}

@@ -4,6 +4,22 @@ import Foundation
 /// that, and its north pole. Unit vectors in ecliptic axes, as the planet view has its moons.
 public struct GlobeAxes: Sendable {
     public let prime, east, north: SIMD3<Double>
+
+    /// The same axes as the screen shows them: x right, y up, z toward the viewer.
+    public func seen(at angles: SystemAngles) -> GlobeAxes {
+        GlobeAxes(prime: angles.apply(prime), east: angles.apply(east), north: angles.apply(north))
+    }
+
+    /// Half of a ring over the equator, a unit out, as points on the screen's axes: the half nearer the viewer, or the
+    /// farther one, which runs a little past it at both ends so that no gap shows.
+    public func ring(near: Bool, segments: Int = 60) -> [SIMD3<Double>] {
+        let start = atan2(-prime.z, east.z) // where the ring comes toward the viewer
+        let from = near ? start : start + .pi - 0.02, length = near ? .pi : .pi + 0.04
+        return (0...segments).map { i in
+            let angle = from + length * Double(i) / Double(segments)
+            return prime * cos(angle) + east * sin(angle)
+        }
+    }
 }
 
 /// North pole (right ascension and declination, J2000) and prime meridian (at J2000, and its turn a day), in degrees:
