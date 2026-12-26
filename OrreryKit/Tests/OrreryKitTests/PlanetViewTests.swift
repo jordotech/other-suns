@@ -379,3 +379,31 @@ func aPlanetOpensOnItsDaySideNorthUp(_ name: String) throws {
 @Test func onlyTheSunsPlanetsHaveADaySide() {
     #expect(pvGalaxy.daySide(of: "Host b", at: 2461401) == nil)
 }
+
+@Test func theNearHalfOfAnOrbitPassesInFrontOfThePlanetAndTheFarHalfBehind() throws {
+    let s = opened("Jupiter", tilt: 1.3), view = try #require(pvGalaxy.planetView(s, phone))
+    let angles = SystemAngles(tilt: s.tilt, spin: s.spin, roll: s.roll)
+    for mark in view.marks where mark.showsOrbit {
+        let near = mark.orbit(near: true), far = mark.orbit(near: false)
+        // Between them they are the whole line, and nothing twice.
+        #expect((near + far).map { $0.count - 1 }.reduce(0, +) == mark.path.count - 1, "\(mark.moon.name)")
+        // Each point is on its own side, but for the ends, where the line crosses over.
+        let km = mark.moon.orbitPathKm(at: s.jd)
+        let depth = Dictionary(zip(mark.path, km).map { ($0, angles.apply($1).z) }, uniquingKeysWith: { a, _ in a })
+        #expect(near.allSatisfy { $0.dropFirst().dropLast().allSatisfy { depth[$0]! >= 0 } }, "\(mark.moon.name)")
+        #expect(far.allSatisfy { $0.dropFirst().dropLast().allSatisfy { depth[$0]! <= 0 } }, "\(mark.moon.name)")
+    }
+}
+
+@Test func anOrbitLineCrossingThePlanetsFaceCanBeTappedAndOneBehindItCannot() throws {
+    let s = opened("Earth", zoom: 4, tilt: .pi / 2), view = try #require(pvGalaxy.planetView(s, phone))
+    let mark = try #require(view.marks.first)
+    let gap = { (p: SIMD2<Double>, q: SIMD2<Double>) in hypot(p.x - q.x, p.y - q.y) }
+    let overFace = { (near: Bool) in
+        mark.orbit(near: near).joined().filter { gap($0, view.center) < view.planetRadius * 0.9 && gap($0, mark.at) > 30 }
+    }
+    let front = overFace(true), back = overFace(false)
+    #expect(!front.isEmpty && !back.isEmpty)
+    for p in front { #expect(pvGalaxy.tap(at: p, s, phone) == .selectMoon(mark.moon.code)) }
+    for p in back where front.allSatisfy({ gap($0, p) > 12 }) { #expect(pvGalaxy.tap(at: p, s, phone) == .nothing) }
+}

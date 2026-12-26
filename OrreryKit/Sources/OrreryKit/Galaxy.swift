@@ -255,9 +255,10 @@ public struct PlanetViewLayout: Sendable {
     public let marks: [MoonMark]
 
     /// Whether the planet covers this moon.
-    public func hides(_ mark: MoonMark) -> Bool {
-        mark.depth < 0 && hypot(mark.at.x - center.x, mark.at.y - center.y) < planetRadius
-    }
+    public func hides(_ mark: MoonMark) -> Bool { mark.depth < 0 && overlaps(mark) }
+    /// Whether this moon is in front of the planet's face.
+    public func crosses(_ mark: MoonMark) -> Bool { mark.depth >= 0 && overlaps(mark) }
+    private func overlaps(_ mark: MoonMark) -> Bool { hypot(mark.at.x - center.x, mark.at.y - center.y) < planetRadius }
 }
 
 /// The catalog placed in the galaxy. Built once; every frame reads it.
@@ -653,14 +654,18 @@ public struct Galaxy: Sendable {
         let dot = view.marks.filter { !view.hides($0) }.map { (code: $0.moon.code, gap: hypot($0.at.x - point.x, $0.at.y - point.y)) }
             .min { $0.gap < $1.gap }
         if let dot, dot.gap < near { return dot.code }
-        let line = view.marks.filter(\.showsOrbit)
-            .map { mark in
-                (code: mark.moon.code,
-                 gap: zip(mark.path, mark.path.dropFirst()).map { distance(from: point, to: $0, $1) }.min() ?? .infinity)
-            }
-            .min { $0.gap < $1.gap }
-        if let line, line.gap < near { return line.code }
+        if let line = line(at: point, in: view, within: near, { [$0.path] }) { return line }
         return dot.flatMap { $0.gap < reach ? $0.code : nil }
+    }
+
+    /// The moon whose orbit line, or the given part of it, runs nearest a tap.
+    private func line(at point: SIMD2<Double>, in view: PlanetViewLayout, within reach: Double,
+                      _ parts: (MoonMark) -> [[SIMD2<Double>]]) -> Int? {
+        view.marks.filter(\.showsOrbit).map { mark in
+            (code: mark.moon.code,
+             gap: parts(mark).flatMap { zip($0, $0.dropFirst()) }.map { distance(from: point, to: $0, $1) }.min() ?? .infinity)
+        }
+        .filter { $0.gap < reach }.min { $0.gap < $1.gap }?.code
     }
 
     private func distance(from p: SIMD2<Double>, to a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double {
@@ -686,6 +691,9 @@ public struct Galaxy: Sendable {
                     let gap = { (mark: MoonMark) in hypot(mark.at.x - point.x, mark.at.y - point.y) }
                     let crossing = view.marks.filter { $0.depth >= 0 && gap($0) <= $0.radius + 4 }.min { gap($0) < gap($1) }
                     if let crossing { return .selectMoon(crossing.moon.code) }
+                    // Nor over an orbit line in front of it. On a small planet the finger has to be nearer the line.
+                    let near = min(reach / 2, view.planetRadius / 8)
+                    if let line = line(at: point, in: view, within: near, { $0.orbit(near: true) }) { return .selectMoon(line) }
                     return snap.selectedMoon == nil ? .nothing : .selectMoon(nil)
                 }
                 if let moon = moon(at: point, in: view, within: reach) { return .selectMoon(moon) }

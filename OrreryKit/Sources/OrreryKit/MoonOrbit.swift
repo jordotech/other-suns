@@ -139,11 +139,24 @@ public struct MoonMark: Sendable {
     public let moon: Moon
     public let at: SIMD2<Double>
     public let path: [SIMD2<Double>]
+    /// How far toward the viewer each point of the path is.
+    let pathDepths: [Double]
     /// How far toward the viewer, for label dimming as with planets.
     public let depth: Double
     public let radius: Double
     public let labelled: Bool
     public let showsOrbit: Bool
+
+    /// The stretches of the orbit on the viewer's side of the planet, or on the far side.
+    public func orbit(near: Bool) -> [[SIMD2<Double>]] {
+        var runs: [[SIMD2<Double>]] = [], joined = false
+        for i in path.indices.dropLast() {
+            guard (pathDepths[i] + pathDepths[i + 1] >= 0) == near else { joined = false; continue }
+            if joined { runs[runs.count - 1].append(path[i + 1]) } else { runs.append([path[i], path[i + 1]]) }
+            joined = true
+        }
+        return runs
+    }
 }
 
 /// The most of its nearest moon's distance a planet's dot may fill where moon orbits are drawn, which is its own view.
@@ -196,13 +209,15 @@ public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2
     // The viewer's direction, as Warp.depth works it out, for label dimming.
     let viewer = SIMD3(-n * lift, -c * lift, squash)
     let viewerLength = (viewer * viewer).sum().squareRoot()
+    let depth = { (km: SIMD3<Double>) -> Double in
+        let length = (km * km).sum().squareRoot() * viewerLength
+        return length > 0 ? (km * viewer).sum() / length : 0
+    }
     return moons.map { moon in
-        let position = moon.positionKm(at: jd)
-        let distance = (position * position).sum().squareRoot()
-        let unit = distance > 0 ? position / distance : .zero
+        let position = moon.positionKm(at: jd), path = paths ? moon.orbitPathKm(at: jd) : []
         let selected = moon.code == selectedCode
-        return MoonMark(moon: moon, at: place(position), path: paths ? moon.orbitPathKm(at: jd).map(place) : [],
-                        depth: viewerLength == 0 ? 0 : (unit * viewer).sum() / viewerLength,
+        return MoonMark(moon: moon, at: place(position), path: path.map(place), pathDepths: path.map(depth),
+                        depth: depth(position),
                         radius: (moon.radiusKm.map { min(4.5, max(2, 1.2 * ($0 / 100).squareRoot())) } ?? 1.5) * dotScale,
                         labelled: labelled.contains(moon.code) || selected,
                         showsOrbit: moons.count <= 40 || moon.radiusKm != nil || selected)

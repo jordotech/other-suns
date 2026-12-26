@@ -115,9 +115,12 @@ public struct LabelRequest: Sendable {
     public let preferred: LabelSide
     public let gap: Double
     public let mustShow: Bool
+    /// A body this one is in front of, which its name may cover.
+    public let over: LabelDot?
 
     public init(dot: LabelDot, size: SIMD2<Double>, priority: Double,
-                preferred: LabelSide = .right, gap: Double = 3, mustShow: Bool = false) {
+                preferred: LabelSide = .right, gap: Double = 3, mustShow: Bool = false, over: LabelDot? = nil) {
+        self.over = over
         self.dot = dot; self.size = size; self.priority = priority
         self.preferred = preferred; self.gap = gap; self.mustShow = mustShow
     }
@@ -190,7 +193,7 @@ public func placeLabels(_ requests: [LabelRequest], selected: Int? = nil,
                 && rect.maxX <= bounds.maxX - clearance && rect.maxY <= bounds.maxY - clearance
                 && !taken.contains { rect.expanded(by: 2 + clearance).overlaps($0) }
                 // Not for its own dot, which is only `gap` away: the label could never come back.
-                && !dots.contains { rect.distance(to: $0.center) < $0.radius + 1 + ($0 == request.dot ? 0 : clearance) }
+                && !dots.contains { $0 != request.over && rect.distance(to: $0.center) < $0.radius + 1 + ($0 == request.dot ? 0 : clearance) }
         }
         var sides = request.preferred.order
         if case .side(let last) = history {
