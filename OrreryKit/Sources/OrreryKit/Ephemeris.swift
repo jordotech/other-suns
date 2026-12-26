@@ -117,3 +117,18 @@ extension Galaxy {
         }
     }
 }
+
+extension Galaxy {
+    /// Which way the Sun is from one of its planets: a unit vector in ecliptic axes, as the system view has them.
+    public func sunward(from planet: Planet.ID, at jd: Double) -> SIMD3<Double>? {
+        guard let orbit = star("Sun")?.orbits.first(where: { $0.0.id == planet })?.1 else { return nil }
+        let out = orbit.drifted(to: jd).position(at: jd), length = (out * out).sum().squareRoot()
+        return length > 0 ? -out / length : nil
+    }
+
+    /// The angles that show one of the Sun's planets north up and mostly lit, from a little above its orbit, with
+    /// the Sun off to the left so that some night shows.
+    public func daySide(of planet: Planet.ID, at jd: Double) -> SystemAngles? {
+        sunward(from: planet, at: jd).map { SystemAngles(tilt: .pi / 2 - 0.3, spin: -2 * .pi / 3 - atan2($0.y, $0.x)) }
+    }
+}

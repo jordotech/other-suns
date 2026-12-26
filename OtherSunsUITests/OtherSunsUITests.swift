@@ -322,6 +322,23 @@ final class OtherSunsUITests: XCTestCase {
         assertShowsTheSolarSystem(launch("-star", "Sun"))
     }
 
+    func testAPlanetOpensCloseUpAndZoomsOutToItsMoons() {
+        let app = launch("-forget", "-star", "Sun", "-planet", "Jupiter", "-close")
+        XCTAssertTrue(app.buttons["Back to the Sun system"].waitForExistence(timeout: 10))
+        let moonFacts = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'It circles Jupiter every'")).firstMatch
+        let map = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Star map'")).firstMatch
+        // Close up, Jupiter covers the middle of the sky: a tap there finds no moon.
+        let beside = map.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.44))
+        beside.tap()
+        XCTAssertFalse(moonFacts.waitForExistence(timeout: 1))
+        for _ in 0..<5 { app.buttons["Zoom out"].tap() }
+        // Zoomed out, the same spot is among the moons' orbits.
+        beside.tap()
+        XCTAssertTrue(moonFacts.waitForExistence(timeout: 5))
+        app.buttons["Back to the Sun system"].tap()
+        assertShowsTheSolarSystem(app)
+    }
+
     func testALaunchWithNoPositionShowsTheSolarSystem() {
         let app = XCUIApplication() // not launch(), which adds a free roam start
         app.launchArguments = ["-forget"]

@@ -47,12 +47,12 @@ public struct Snapshot: Sendable {
     /// How far a flight has come toward showing its star's orbits, 0 to 1.
     public let arrived: Double
     public let jd: Double
-    /// The system view's tilt and yaw (spin) in radians, and its zoom factor. The
-    /// planet view below shares the tilt and spin, so turning one turns the other.
+    /// The system view's tilt and yaw (spin) in radians, and its zoom factor,
+    /// or the planet view's when one is open.
     public let tilt, zoom, spin, roll: Double
     /// The planet whose own view is open, one level below its star's system: the
     /// planet centred, its moons enlarged around it. nil in the plain system view.
-    /// Only a Sun planet with known moons can be here, and it is the picked planet.
+    /// Only one of the Sun's planets can be here, and it is the picked planet.
     public let planetView: Planet.ID?
     /// The sky options from Preferences: which stars show, and whether they are coloured by planets.
     public let show: StarsToShow
@@ -67,6 +67,11 @@ public struct Snapshot: Sendable {
     public let selectedMoon: Int?
     /// How far the open system has slid from the middle of the screen by looking around.
     public var pan = SIMD2<Double>()
+    /// The dates the open planet's spin and sunlight are drawn for, which fall behind `jd` when time runs too fast to
+    /// show them; nil for `jd` itself.
+    public var spinDate, lightDate: Double?
+    /// Whether the open planet is still as `Galaxy.daySide` turned it.
+    public var onDaySide = false
 
     /// Where the open system or planet view is centred.
     func center(_ vp: Viewport) -> SIMD2<Double> { vp.systemCenter + pan }
@@ -164,7 +169,7 @@ public func flybyAlpha(radius: Double, inner: Double, side: Double) -> Double {
 public enum TapResult: Equatable, Sendable {
     case fly(Star.ID)
     case open(Star.ID, planet: Planet.ID?)
-    /// A planet with moons, tapped in its star's system: open its own view.
+    /// One of the Sun's planets, tapped in its system: open its own view.
     case openPlanet(Planet.ID)
     case select(Planet.ID?)
     /// A moon picked by its JPL code; nil puts the moon down, keeping its parent picked.
@@ -244,10 +249,16 @@ public struct PlanetViewLayout: Sendable {
     public let center: SIMD2<Double>
     /// How far the outermost moon's orbit reaches from the centre, in points.
     public let radius: Double
-    /// The centred planet's dot, bigger than its system-view dot.
+    /// The centred planet's, which grows and shrinks with the zoom.
     public let planetRadius: Double
     public let color: UInt32
     public let marks: [MoonMark]
+
+    /// Whether the planet covers this moon.
+    public func hides(_ mark: MoonMark) -> Bool { mark.depth < 0 && overlaps(mark) }
+    /// Whether this moon is in front of the planet's face.
+    public func crosses(_ mark: MoonMark) -> Bool { mark.depth >= 0 && overlaps(mark) }
+    private func overlaps(_ mark: MoonMark) -> Bool { hypot(mark.at.x - center.x, mark.at.y - center.y) < planetRadius }
 }
 
 /// The catalog placed in the galaxy. Built once; every frame reads it.
@@ -481,29 +492,28 @@ public struct Galaxy: Sendable {
         }
     }
 
-    /// Whether tapping this planet in its star's system opens its own view: only a
-    /// planet with known moons, which today means the Sun's planets but Mercury and
-    /// Venus. Every exoplanet is just selected, as before.
+    /// Whether tapping this planet in its star's system opens its own view: only the
+    /// Sun's planets do. Every exoplanet is just selected.
     public func opensPlanetView(star: Star.ID, planet: Planet.ID) -> Bool {
-        !systemMoons(moons, star: star, parent: planet).isEmpty
+        star == "Sun" && self.star(star)?.planets.contains { $0.id == planet } == true
     }
 
     /// The open planet view, or nil when none is open: the picked planet must be
-    /// the one whose view it is, with moons to show. The moons fill the sky above
+    /// the one whose view it is. The moons fill the sky above
     /// the sheet as a system does, enlarged on the log scale, turned by the same
     /// tilt and spin as the system behind it.
     public func planetView(_ snap: Snapshot, _ vp: Viewport) -> PlanetViewLayout? {
         guard case .system(let id, let picked?, _) = snap.place, snap.planetView == picked,
               opensPlanetView(star: id, planet: picked),
               let star = star(id), let planet = star.planets.first(where: { $0.id == picked }) else { return nil }
-        let radius = vp.systemRadius * snap.zoom, inner = 0.18
-        // The system-view dot (Warp.marks) grown for the centre, within bounds, and shrunk with its moons' dots when
-        // zooming out brings the nearest orbit in.
-        let dot = max(3, min(11, 2.2 * (planet.radius ?? 1.5).squareRoot()))
-        let full = max(9, min(20, dot * 2.5)), planetRadius = min(full, planetShare * inner * radius)
+        let radius = vp.systemRadius * snap.zoom
+        let planetRadius = planetShare(of: picked) * nearestOrbit * radius
+        // The moons' dots stop growing once the planet is `full` points in radius: the system-view dot (Warp.marks)
+        // grown for the centre, within bounds.
+        let dot = max(3, min(11, 2.2 * (planet.radius ?? 1.5).squareRoot())), full = max(9, min(20, dot * 2.5))
         let marks = OrreryKit.moonMarks(moons, star: id, parent: picked, center: snap.center(vp),
                                         maxRadius: radius, squash: cos(snap.tilt), lift: sin(snap.tilt),
-                                        spin: snap.spin, roll: snap.roll, dotScale: 1.6 * planetRadius / full, inner: inner,
+                                        spin: snap.spin, roll: snap.roll, dotScale: 1.6 * min(full, planetRadius) / full,
                                         selectedCode: snap.selectedMoon, at: snap.jd)
         return PlanetViewLayout(star: star, planet: planet, center: snap.center(vp), radius: radius,
                                 planetRadius: planetRadius,
@@ -585,10 +595,15 @@ public struct Galaxy: Sendable {
             let focal = min(vp.width, vp.height) * 0.95
             if let view = planetView(snap, vp) {
                 let orbits = view.marks.map(\.moon.aKm)
-                guard let outer = orbits.max(), let inner = orbits.min() else { return nil }
-                // Where `moonMarks` draws the outer orbit: a lone moon sits at 0.7 of the radius.
-                let drawn = view.radius * (outer > inner ? 1 : 0.7)
-                var km = focal * outer / drawn
+                var km: Double
+                if let outer = orbits.max(), let inner = orbits.min() {
+                    // Where `moonMarks` draws the outer orbit: a lone moon sits at 0.7 of the radius.
+                    km = focal * outer / (view.radius * (outer > inner ? 1 : 0.7))
+                } else {
+                    // With no moons, the planet itself is what is seen this big.
+                    guard let earths = view.planet.radius else { return nil }
+                    km = focal * earths * 6371 / view.planetRadius
+                }
                 if let mark = view.marks.first(where: { $0.moon.code == snap.selectedMoon }) {
                     // `depth` is the cosine between the moon's direction and the eye's.
                     let p = mark.moon.positionKm(at: snap.jd), r = (p * p).sum().squareRoot()
@@ -632,20 +647,25 @@ public struct Galaxy: Sendable {
 
     /// The moon a tap means: a dot under the finger, else the nearest orbit line
     /// drawn under it, else a dot within reach. Inner dots sit close enough to
-    /// other moons' lines that reach alone would swallow them.
-    private func moon(at point: SIMD2<Double>, in marks: [MoonMark], within reach: Double) -> Int? {
+    /// other moons' lines that reach alone would swallow them. A dot the planet
+    /// covers cannot be tapped, but the line it is on can.
+    private func moon(at point: SIMD2<Double>, in view: PlanetViewLayout, within reach: Double) -> Int? {
         let near = reach / 2
-        let dot = marks.map { (code: $0.moon.code, gap: hypot($0.at.x - point.x, $0.at.y - point.y)) }
+        let dot = view.marks.filter { !view.hides($0) }.map { (code: $0.moon.code, gap: hypot($0.at.x - point.x, $0.at.y - point.y)) }
             .min { $0.gap < $1.gap }
         if let dot, dot.gap < near { return dot.code }
-        let line = marks.filter(\.showsOrbit)
-            .map { mark in
-                (code: mark.moon.code,
-                 gap: zip(mark.path, mark.path.dropFirst()).map { distance(from: point, to: $0, $1) }.min() ?? .infinity)
-            }
-            .min { $0.gap < $1.gap }
-        if let line, line.gap < near { return line.code }
+        if let line = line(at: point, in: view, within: near, { [$0.path] }) { return line }
         return dot.flatMap { $0.gap < reach ? $0.code : nil }
+    }
+
+    /// The moon whose orbit line, or the given part of it, runs nearest a tap.
+    private func line(at point: SIMD2<Double>, in view: PlanetViewLayout, within reach: Double,
+                      _ parts: (MoonMark) -> [[SIMD2<Double>]]) -> Int? {
+        view.marks.filter(\.showsOrbit).map { mark in
+            (code: mark.moon.code,
+             gap: parts(mark).flatMap { zip($0, $0.dropFirst()) }.map { distance(from: point, to: $0, $1) }.min() ?? .infinity)
+        }
+        .filter { $0.gap < reach }.min { $0.gap < $1.gap }?.code
     }
 
     private func distance(from p: SIMD2<Double>, to a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double {
@@ -671,15 +691,17 @@ public struct Galaxy: Sendable {
                     let gap = { (mark: MoonMark) in hypot(mark.at.x - point.x, mark.at.y - point.y) }
                     let crossing = view.marks.filter { $0.depth >= 0 && gap($0) <= $0.radius + 4 }.min { gap($0) < gap($1) }
                     if let crossing { return .selectMoon(crossing.moon.code) }
+                    // Nor over an orbit line in front of it. On a small planet the finger has to be nearer the line.
+                    let near = min(reach / 2, view.planetRadius / 8)
+                    if let line = line(at: point, in: view, within: near, { $0.orbit(near: true) }) { return .selectMoon(line) }
                     return snap.selectedMoon == nil ? .nothing : .selectMoon(nil)
                 }
-                if let moon = moon(at: point, in: view.marks, within: reach) { return .selectMoon(moon) }
+                if let moon = moon(at: point, in: view, within: reach) { return .selectMoon(moon) }
                 return snap.selectedMoon == nil ? .nothing : .selectMoon(nil)
             }
             guard let system = system(snap, vp) else { return .select(nil) }
             guard case .planet(let p)? = hit(system.marks, star: snap.center(vp), at: point, within: reach)
             else { return .select(nil) }
-            // A planet with moons opens its own view; one without is just picked.
             return opensPlanetView(star: id, planet: p) ? .openPlanet(p) : .select(p)
         case .roam:
             // What you are passing is in front of every star, so its planets are tapped and never a star behind them.

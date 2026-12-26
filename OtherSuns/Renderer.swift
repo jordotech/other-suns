@@ -304,23 +304,68 @@ struct Renderer {
     /// runs — the view follows the planet — while the moons move around it.
     @MainActor
     private func drawPlanetView(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout) {
+        // The orbits and moons on the far side go under the planet, the near ones over it, as in the system view.
+        orbits(&ctx, view, near: false)
+        for mark in view.marks where mark.depth < 0 { moon(&ctx, mark) }
+        globe(&ctx, view)
+        orbits(&ctx, view, near: true)
+        for mark in view.marks where mark.depth >= 0 { moon(&ctx, mark, crossing: view.crosses(mark)) }
+        drawPlanetLabels(&ctx, view)
+    }
+
+    @MainActor private func orbits(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout, near: Bool) {
         for mark in view.marks where mark.showsOrbit {
             var line = Path()
-            line.addLines(mark.path.map { CGPoint(x: $0.x, y: $0.y) })
+            for run in mark.orbit(near: near) { line.addLines(run.map { CGPoint(x: $0.x, y: $0.y) }) }
             let picked = mark.moon.code == snap.selectedMoon
             ctx.stroke(line, with: .color(picked ? Theme.pink : Theme.orbit.opacity(0.55)),
                        style: StrokeStyle(lineWidth: picked ? 1.5 : 1))
         }
-        // The moons on the far side go under the planet, the near ones over it, as in the system view.
-        for mark in view.marks where mark.depth < 0 { moon(&ctx, mark) }
-        let center = CGPoint(x: view.center.x, y: view.center.y)
-        dot(&ctx, at: center, diameter: view.planetRadius * 2, color: Color(hex: view.color))
-        for mark in view.marks where mark.depth >= 0 { moon(&ctx, mark) }
-        drawPlanetLabels(&ctx, view)
     }
 
-    /// A moon in its planet's view, ringed when it is the picked one.
-    @MainActor private func moon(_ ctx: inout GraphicsContext, _ mark: MoonMark) {
+    /// The light at each planet's rim and around it.
+    private static let glows: [String: UInt32] = [
+        "Mercury": 0xD8CCC8, "Venus": 0xFFF0B8, "Earth": 0x8CC8FF, "Mars": 0xFFB48A,
+        "Jupiter": 0xFFE0B8, "Saturn": 0xFFEBB8, "Uranus": 0xC8FAFA, "Neptune": 0x8CB4FF,
+    ]
+    /// Saturn's rings in its radii, from the inside out: C, B, and A past the dark Cassini Division.
+    private static let rings: [(ClosedRange<Double>, UInt32)] = [
+        (saturnRings.lowerBound...1.53, 0x8F7B5E), (1.53...1.95, 0xE8D3A2), (2.03...saturnRings.upperBound, 0xC4AC7C),
+    ]
+
+    /// The planet as a cartoon ball: its flat map wrapped round it, turned as it is at this date and lit by the Sun.
+    @MainActor private func globe(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout) {
+        let center = CGPoint(x: view.center.x, y: view.center.y), r = view.planetRadius, name = view.planet.name
+        let angles = SystemAngles(tilt: snap.tilt, spin: snap.spin, roll: snap.roll)
+        guard let glow = Self.glows[name], let sun = galaxy.sunward(from: name, at: snap.lightDate ?? snap.jd).map(angles.apply),
+              let axes = globeAxes(of: name, at: snap.spinDate ?? snap.jd)?.seen(at: angles)
+        else { return dot(&ctx, at: center, diameter: r * 2, color: Color(hex: view.color)) }
+        let circle = { (r: Double) in Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)) }
+        let float3 = { (v: SIMD3<Double>) in Shader.Argument.float3(v.x, v.y, v.z) }
+        ctx.fill(circle(r * 1.35), with: .radialGradient(Gradient(colors: [Color(hex: glow, opacity: 0.35), Color(hex: glow, opacity: 0)]),
+                                                         center: center, startRadius: r * 0.98, endRadius: r * 1.35))
+        if name == "Saturn" { rings(&ctx, center, r, axes, near: false) }
+        ctx.fill(circle(r + 1), with: .shader(ShaderLibrary.globe(
+            .float2(center), .float(r), .float(1 / ctx.environment.displayScale), float3(axes.prime), float3(axes.east), float3(axes.north),
+            float3(sun), .color(Color(hex: glow)), .image(Image("Planets/\(name)")))))
+        if name == "Saturn" { rings(&ctx, center, r, axes, near: true) }
+    }
+
+    private func rings(_ ctx: inout GraphicsContext, _ center: CGPoint, _ r: Double, _ axes: GlobeAxes, near: Bool) {
+        let half = axes.ring(near: near)
+        for (band, color) in Self.rings {
+            let edge = { (out: Double) in half.map { CGPoint(x: center.x + $0.x * out * r, y: center.y - $0.y * out * r) } }
+            var path = Path()
+            path.addLines(edge(band.lowerBound) + edge(band.upperBound).reversed())
+            path.closeSubpath()
+            ctx.fill(path, with: .color(Color(hex: color)))
+        }
+    }
+
+    /// A moon in its planet's view, ringed when it is the picked one. Crossing the planet's face a named one gets a
+    /// dark rim, or it would be lost on pale clouds.
+    @MainActor private func moon(_ ctx: inout GraphicsContext, _ mark: MoonMark, crossing: Bool = false) {
+        if crossing, mark.labelled { dot(&ctx, at: CGPoint(x: mark.at.x, y: mark.at.y), diameter: mark.radius * 2 + 3, color: Theme.void) }
         dot(&ctx, at: CGPoint(x: mark.at.x, y: mark.at.y), diameter: mark.radius * 2,
             color: mark.labelled ? World.light : World.dim.opacity(0.7))
         if mark.moon.code == snap.selectedMoon {
@@ -340,23 +385,24 @@ struct Renderer {
     /// with nine names around one planet, dimmed names were still unreadable.
     @MainActor
     private func drawPlanetLabels(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout) {
-        let named = view.marks.filter(\.labelled)
+        let named = view.marks.filter { $0.labelled && !view.hides($0) }
         let colors = planetLabelColors(named.map(\.moon.name))
         let texts = named.enumerated().map { index, mark in
             ctx.resolve(Text(mark.moon.name).font(.caption.weight(.medium))
                 .foregroundStyle(Color(hex: colors[index])))
         }
         let sizes = texts.map { $0.measure(in: CGSize(width: 400, height: 100)) }
+        let planet = LabelDot(center: view.center, radius: view.planetRadius)
         let requests = named.enumerated().map { index, mark in
             LabelRequest(dot: LabelDot(center: mark.at, radius: mark.radius),
                          size: [sizes[index].width, sizes[index].height],
                          priority: mark.moon.radiusKm ?? 0,
-                         mustShow: mark.moon.code == snap.selectedMoon)
+                         mustShow: mark.moon.code == snap.selectedMoon,
+                         over: view.crosses(mark) ? planet : nil)
         }
         let keys = named.map { "moon:\($0.moon.code)" }
         let previous = keys.map { labelMemory?.history[$0] ?? .unseen }
-        let dots = [LabelDot(center: view.center, radius: view.planetRadius)]
-            + view.marks.map { LabelDot(center: $0.at, radius: $0.radius) }
+        let dots = [planet] + view.marks.map { LabelDot(center: $0.at, radius: $0.radius) }
         // The sky between the chrome row and the facts sheet.
         let top = viewport.top + 56
         let bounds = LabelRect(x: viewport.left + 4, y: top, width: viewport.width - viewport.left - 8,
@@ -364,8 +410,12 @@ struct Renderer {
         let selected = named.firstIndex { $0.moon.code == snap.selectedMoon }
         let placed = placeLabels(requests, selected: selected, dots: dots, bounds: bounds, previous: previous)
         for (key, label) in zip(keys, placed) { labelMemory?.history[key] = label.history }
-        for (text, label) in zip(texts, placed) {
+        for (index, (text, label)) in zip(texts, placed).enumerated() {
             guard let rect = label.rect else { continue }
+            if view.crosses(named[index]) { // legible over the planet
+                ctx.fill(Path(roundedRect: CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height).insetBy(dx: -3, dy: 0),
+                              cornerRadius: 4), with: .color(Theme.void.opacity(0.85)))
+            }
             ctx.draw(text, at: CGPoint(x: rect.x, y: rect.y), anchor: UnitPoint(x: 0, y: 0))
         }
     }

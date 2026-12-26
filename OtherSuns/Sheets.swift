@@ -70,7 +70,7 @@ struct FactsSheet: View {
                             Text("\(planetMoons.count) known moon\(planetMoons.count == 1 ? "" : "s") "
                                 + "orbit\(planetMoons.count == 1 ? "s" : "") \(planet.name). "
                                 + (sky.planetView == planet.id
-                                    ? "They are drawn enlarged around it. Tap one for its facts."
+                                    ? "Zoom out, then tap a moon for its facts."
                                     : "Tap \(planet.name) to see them enlarged around it."))
                                 .font(.body).foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -328,13 +328,15 @@ struct AboutSheet: View {
                     linked("Stars without known planets: the Yale Bright Star Catalog, through [frostoven/BSC5P-JSON-XYZ](https://github.com/frostoven/BSC5P-JSON-XYZ), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and reduced here to name, position, distance, spectral type and visual magnitude.")
                     linked("The Solar System: [NASA JPL's approximate orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html), good from 3000 BC to AD 3000.")
                     linked("Our Moon: the ELP2000-82 lunar theory, as shortened by Jean Meeus, with coefficients from [Astropy](https://www.astropy.org). Astropy's license is at the end.")
+                    linked("Planet close-ups: cartoon maps, simplified by us. Mercury, Earth, Mars and Jupiter are traced from images by [NASA/Johns Hopkins APL/Carnegie Institution](https://science.nasa.gov/photojournal/enhanced-color-mercury-map/), [NASA Earth Observatory](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/), [USGS Astrogeology](https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m) and [NASA/JPL/Space Science Institute](https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/). The other four show cloud and are drawn from their colors.")
                     linked("Moons: NASA/JPL Solar System Dynamics. Data retrieved on 2026-12-17. [Planetary Satellite Mean Elements](https://ssd.jpl.nasa.gov/sats/elem/), Planetary Satellite Physical Parameters, and Planetary Satellite Discovery Circumstances. The larger moons' orbits are fitted to JPL Horizons positions for 2000-2050. https://ssd.jpl.nasa.gov — public domain, columns selected and joined. There are no confirmed exomoons.")
                     linked("Constellations: the International Astronomical Union's boundaries of 1930, from CDS catalog [VI/49](https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/49), by Davenhall and Leggett.")
                     linked("The Andromeda Galaxy: images from WISE and GALEX, through [NASA SkyView](https://skyview.gsfc.nasa.gov). This publication makes use of data products from the Wide-field Infrared Survey Explorer, which is a joint project of the University of California, Los Angeles, and the Jet Propulsion Laboratory/California Institute of Technology, funded by NASA. Based on observations made with the NASA Galaxy Evolution Explorer, operated for NASA by the California Institute of Technology under contract NAS5-98034.")
                     heading("What is real")
                     Text("The direction of each star from the Sun, and each planet's year, orbit size and orbit shape where they have been measured.")
                     heading("What is not")
-                    Text("Stars and planets are drawn as dots, far bigger than they are. Distances and orbit sizes are true to scale until you switch True scale off; then distances between stars are squeezed and orbits hugely enlarged.")
+                    Text("Stars and planets are drawn as dots, far bigger than they are, until you open one of the Sun's planets close up. Distances and orbit sizes are true to scale until you switch True scale off; then distances between stars are squeezed and orbits hugely enlarged.")
+                    Text("Close up, a planet is a cartoon: its map is simplified, and the bands and swirls of Venus, Saturn, Uranus and Neptune are only a likeness. Its sunlit side and the way it is turned are right for the date, unless time runs so fast that they would go round in under four seconds. Then they are slowed to that, and catch up when you pause.")
                     Text("The Party sky's star colors, twinkling and flares are made up, and it draws giant planets and moons bigger. The Calm sky has true star colors.")
                     Text("The dots that draw the Andromeda Galaxy are not stars. They are placed where infrared and ultraviolet light was seen, on a flat tilted disc. Its depth, thickness and central bulge are invented.")
                     Text("Orbits around other stars are drawn flat. How they tilt is mostly unmeasured.")

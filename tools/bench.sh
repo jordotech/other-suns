@@ -4,7 +4,8 @@
 # A case is a camera distance, for the locked view of the Sun at that distance, "roam", for free
 # roam from where it starts, or "lever:P", for free roam with the speed lever at P (-1 full
 # backwards, 0 the center zero, 1 full forwards at 40 light years a second), so the eye travels
-# the way it faces, or backs up, as it looks. The default lever:1 case is full forwards. Each run launches the app with -bench 8,
+# the way it faces, or backs up, as it looks, or "planet:NAME", for one of the Sun's planets close up, which
+# only its own spin moves. The default lever:1 case is full forwards. Each run launches the app with -bench 8,
 # which turns the locked view round the Sun at 0.5 rad/s, or turns free roam half a radian side to
 # side with 125 drags a second, and prints frame intervals and Canvas draw times after a one-second
 # warm-up. The heart shows only close to the Sun, as at 1.5e-5 where a flight there ends, so that
@@ -23,6 +24,7 @@ for run in $(seq "$runs"); do
     case $case in
       roam) set -- -dist 70; label="free roam" ;;
       lever:*) set -- -dist 70 -lever "${case#lever:}"; label="free roam, lever at ${case#lever:}" ;;
+      planet:*) set -- -star Sun -planet "${case#planet:}" -close; label="${case#planet:} close up" ;;
       *) set -- -focus Sun -dist "$case" -scale "${SCALE:-real}"; label="${SCALE:-real} scale, locked on the Sun at $case" ;;
     esac
     xcrun simctl launch --console-pty --terminate-running-process "$udid" com.jordotech.othersuns -bench 8 "$@" > "$out" 2>&1 &

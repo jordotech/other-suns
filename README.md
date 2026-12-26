@@ -26,7 +26,7 @@ A native SwiftUI version of the web star map for iPhone and iPad. It reads the s
 
 ### Run it
 
-You need Xcode 27 with an iOS 18 or later simulator, [XcodeGen](https://github.com/yonaskolb/XcodeGen), [just](https://github.com/casey/just), and Node.js 22 for the fixture tool. Run `just` to list every recipe.
+You need Xcode 27 with an iOS 18 or later simulator, [XcodeGen](https://github.com/yonaskolb/XcodeGen), [just](https://github.com/casey/just), and Node.js 22 for the fixture tool. Xcode also needs its Metal toolchain, a separate 839 MB download: `xcodebuild -downloadComponent MetalToolchain`. Run `just` to list every recipe.
 
 ```sh
 just generate   # writes OtherSuns.xcodeproj from project.yml; the project is not checked in
@@ -44,6 +44,7 @@ After that, the app opens on the solar system, with its planets moving. Tap **Ga
 - Drag with one finger to look around. The sky moves with your finger and never spins under it, so after a long look about you may be tilted; twist two fingers to level out.
 - Spread two fingers to move the way you face, and pinch to move back. Each step is a share of the distance to the nearest star, so you slow down beside a star and speed up in the empty space between them.
 - Tap a star or the Sun's ring to fly there, or find a star, planet or moon in Search and choose Warp or Fly. A star more than 100 light years away asks first, as in "Go to TOI-2025?". Tapping a planet you are passing, or one of its moons, opens its system on it, never a star behind it, and the tag under the center cross names that planet too. The view then locks on that star: a banner says which star you are viewing, the view circles it, pinching zooms, and the ruler, zoom slider and scale switch appear. Tap the star again, its orbits, or **Tap to open** under it to open its system; a tap there never flies to a background star behind the orbits.
+- Tap one of the Sun's planets in its system to see it close up, on its day side. Zoom out for its moons, and tap one for its facts. Going back leaves the system turned and zoomed as it was.
 - Tap **Roam**, the pink outlined button beside the banner, to float free again from exactly where you are. Back from a system returns to the locked view of its star.
 - The bar at the foot of the screen holds **Saved locations** (the heart), **Home**, **Preferences** (the gear), the guide (**?**), and in free roam **Navigate**. Home flies to the Sun and locks the view on it, from wherever you are. Preferences holds the choice of Calm or Party, and a switch for each thing Party adds (confetti colors, twinkling stars, flares and sparkles, big glowing planets): picking Calm or Party sets all four, and changing one makes your own mix. Confetti colors and Color by planets turn each other off. It also holds the web app's sky options: **Stars to show** (all stars, with planets, or no known planets) and **Color by planets** (turquoise for stars with planets, purple for none known, with a legend). They apply to the galaxy and to free roam, and are kept on the device. **Controls** picks Midnight or Mono, which changes only the colors of the buttons, menus, bars, orbit lines and the sky's background. The Sun, a trip's destination, and the star you are viewing always show, whatever the filter says.
 
@@ -55,7 +56,7 @@ Pinching walks. The speed lever is the train.
 - The **speed lever** runs from -40 light years a second at the left, through a dead zone at the center zero marker for stopped, to +40 at the right. Just outside the dead zone it is 1 AU a second. It is logarithmic each way, so each part of its length speeds up by the same ratio. The speed is written above it, as in "3 light years per second" or "3 light years per second, backwards". With no destination, pushing the lever forward moves you the way you face, and pulling it below center backs you up, away from where you face. You can still look around while moving either way.
 - **Where to?** lists your saved locations, with how far each is from here. Choose one and the view turns to face it. Push the lever forward and the trip starts. The panel shows how far there is still to go, with enough decimals that the number visibly counts down at any speed. You can still look around, and pinch to walk, while you travel. The trip keeps heading for the destination. Pulling the lever below center cancels the destination and backs you up instead.
 - **Stop here** shows above the bottom bar whenever you are moving, with or without a destination, and with the panel open or closed. It halts in half a second while the lever slides back to center zero. On a trip, **Resume trip** then turns you back toward the destination at the speed you had, and **Cancel trip** leaves you floating where you are. Moving the lever after stopping also cancels the trip. With no destination there is nothing to resume: you just stop, and can push the lever either way.
-- Near the destination the trip slows down, so it never overshoots. It ends where the view you saved is, then turns to that view in the locked view, with the "Viewing" banner and Roam. A saved planet opens its system.
+- Near the destination the trip slows down, so it never overshoots. It ends where the view you saved is, then turns to that view in the locked view, with the "Viewing" banner and Roam. A saved planet of the Sun opens close up; one of another star opens its system.
 
 ### Save a place
 
@@ -73,6 +74,7 @@ Launch arguments skip the taps, so a screenshot can show any state:
 | --- | --- |
 | `-star TRAPPIST-1` | That star's system. |
 | `-planet "TRAPPIST-1 e"` | With `-star`, that planet selected. |
+| `-close` | With `-star Sun -planet Earth`, that planet close up. Only the Sun's planets have a close-up. |
 | `-focus TRAPPIST-1` | Flying to that star, then the locked view of it. |
 | `-dist 250` | Free roam starting that far from the Sun, or with `-focus`, the locked view at that distance. |
 | `-scale compressed` | With `-focus` or `-star`, compressed scale once the flight is over. The default is true scale (`-scale real`). |
@@ -127,6 +129,7 @@ To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then cir
 - `OtherSuns/Preferences.swift` is the Preferences sheet behind the gear: the sky options, kept on the device.
 - `OtherSuns/Welcome.swift` holds the first launch: the choice of sky, and the guide's cards.
 - `OtherSuns/Theme.swift` holds the colors: `Theme` for the controls, Midnight or Mono, and `World` for what is in the sky.
+- `OrreryKit/Sources/OrreryKit/Globe.swift` works out which way each of the Sun's planets faces, and `OtherSuns/Globe.metal` wraps its flat map round a ball.
 - `OtherSuns/Party.swift` holds the party look and the effects it is made of: confetti colors, twinkling, flares and big planets.
 - `OtherSuns/Sky.swift` is the one view model. It owns the place, the trip, the clock, the saved places and the sheets.
 - `OtherSuns/Heart.swift` is the flat save heart left of an object's name.
@@ -158,6 +161,12 @@ python3 -I tools/fit-moons.py OrreryKit/Sources/OrreryKit/MoonFits.swift
 ```
 
 NASA/JPL Solar System Dynamics. Data retrieved on 2026-12-17. Planetary Satellite Mean Elements, Planetary Satellite Physical Parameters, and Planetary Satellite Discovery Circumstances. https://ssd.jpl.nasa.gov — public domain; columns selected and joined, as noted in the file header. Mean elements describe an orbit's shape and orientation, not an ephemeris. There are no confirmed exomoons, so these are all the known moons there are.
+
+The close-up maps in `OtherSuns/Assets.xcassets/Planets` are cartoons made by one script. Mercury, Earth, Mars and Jupiter are traced from NASA and USGS images, which are named in the script and not kept here; the other four are drawn from their colors. To remake them, put the four images in a folder and run:
+
+```bash
+uv run tools/build-planet-maps.py FOLDER
+```
 
 The composite table mixes values from different studies, some of them calculated, so do not cite them as research figures.
 

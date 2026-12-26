@@ -102,6 +102,10 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <figcaption><h4><a href="#screen-planet">System · Planet Picked</a></h4><p class="note">The picked orbit turns pink and the drawer shows the planet.</p><p class="note"><code>-star TRAPPIST-1 -planet "TRAPPIST-1 e"</code></p></figcaption>
 <a class="screen-image" href="screens/planet.png"><img src="screens/planet.png" alt="TRAPPIST-1 e’s orbit highlighted pink, with its facts." width="603" height="1311" loading="lazy"></a>
 </figure>
+<figure class="panel screen-card" id="screen-close-up">
+<figcaption><h4><a href="#screen-close-up">Planet Close-up</a></h4><p class="note">Tap one of the Sun’s planets. It opens on its day side; zooming out brings in its moons.</p><p class="note"><code>-star Sun -planet Earth -close</code></p></figcaption>
+<a class="screen-image" href="screens/close-up.png"><img src="screens/close-up.png" alt="Earth as a cartoon ball filling the sky, part of it in night, with a soft blue glow." width="603" height="1311" loading="lazy"></a>
+</figure>
 <figure class="panel screen-card" id="screen-mono">
 <figcaption><h4><a href="#screen-mono">System · Mono Controls</a></h4><p class="note">Black and white controls over the Party sky, which keeps its colors.</p><p class="note"><code>-star TRAPPIST-1 -planet "TRAPPIST-1 e" -look party -controls mono</code></p></figcaption>
 <a class="screen-image" href="screens/mono.png"><img src="screens/mono.png" alt="TRAPPIST-1’s system with white and gray controls on black, and colored stars and planets." width="603" height="1311" loading="lazy"></a>
@@ -197,7 +201,7 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <div class="panel"><h3>Save pin</h3><div class="row"><span class="pill" style="background:none;border:1px solid var(--dim);color:var(--dim)">Save</span><span class="pill" style="background:var(--turquoise);color:var(--void)">Saved</span></div><p class="note">A map pin with “Save”, in the Navigate panel’s bottom left corner, across from the HUD switch and the same size. Turquoise “Saved” for 1.5 seconds. In the saved list a pink pin stands where the heart does. A ⋯ menu before Warp holds Share and Remove for every row; a pin’s also has Rename, and asks before it removes. A friend’s link shows a bar over the panel: the name, “Shared with you”, a filled Save and a dim ✕.</p></div>
 <div class="panel"><h3>Sliders</h3><p class="note">Pink tint. Zoom bar (− / +), time speed (turtle / hare) with the rate in pink above the date, and the Navigate lever with a center zero and notch labels. All logarithmic.</p></div>
 <div class="panel"><h3>Sheets and drawer</h3><p class="note">Background <code>Theme.surface</code>, clear list rows, plain list style, inline title with Done. The facts drawer has closed (30), short (150, or 110 landscape), medium and large heights; bars ride above it at its width. On a wide, regular window (Mac, iPad sideways) there is no drawer: facts and bars stand in a 360-wide column on the left, and the facts fold.</p></div>
-<div class="panel"><h3>Sky marks</h3><p class="note">Picked orbit pink, others <code>Theme.orbit</code>; a dashed orbit means the planet’s position is a guess. The Sun has a pink ring and “Sun (you)”. Labels on busy sky get a void 85% backing.</p></div>
+<div class="panel"><h3>Sky marks</h3><p class="note">Picked orbit pink, others <code>Theme.orbit</code>; a dashed orbit means the planet’s position is a guess. The Sun has a pink ring and “Sun (you)”. A planet close up is a flat-colored map on a ball: three flat tones of light, a thin rim and a soft glow, with no gradients or photographic texture on the surface. Labels on busy sky get a void 85% backing.</p></div>
 </div>
 </section>
 

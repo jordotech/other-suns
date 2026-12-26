@@ -118,16 +118,11 @@ extension Moon {
     private static func frameBasis(parent: String) -> (x: SIMD3<Double>, y: SIMD3<Double>, z: SIMD3<Double>)? {
         guard let pole = spinPoles[parent] else { return nil }
         let (ra, dec) = (pole.ra * .pi / 180, pole.dec * .pi / 180)
-        let equatorial = SIMD3(cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec))
-        // Equatorial to ecliptic: turn about the vernal-equinox axis by the obliquity.
-        let obliquity = 23.43928 * .pi / 180
-        let z = SIMD3(equatorial.x,
-                      cos(obliquity) * equatorial.y + sin(obliquity) * equatorial.z,
-                      -sin(obliquity) * equatorial.y + cos(obliquity) * equatorial.z)
+        let z = ecliptic(SIMD3(cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec)))
         var x = SIMD3(-z.y, z.x, 0)
         let length = (x * x).sum().squareRoot()
         x = length < 1e-9 ? SIMD3(1, 0, 0) : x / length
-        let y = SIMD3(z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x)
+        let y = cross(z, x)
         return (x, y, z)
     }
 }
@@ -144,16 +139,41 @@ public struct MoonMark: Sendable {
     public let moon: Moon
     public let at: SIMD2<Double>
     public let path: [SIMD2<Double>]
+    /// How far toward the viewer each point of the path is.
+    let pathDepths: [Double]
     /// How far toward the viewer, for label dimming as with planets.
     public let depth: Double
     public let radius: Double
     public let labelled: Bool
     public let showsOrbit: Bool
+
+    /// The stretches of the orbit on the viewer's side of the planet, or on the far side.
+    public func orbit(near: Bool) -> [[SIMD2<Double>]] {
+        var runs: [[SIMD2<Double>]] = [], joined = false
+        for i in path.indices.dropLast() {
+            guard (pathDepths[i] + pathDepths[i + 1] >= 0) == near else { joined = false; continue }
+            if joined { runs[runs.count - 1].append(path[i + 1]) } else { runs.append([path[i], path[i + 1]]) }
+            joined = true
+        }
+        return runs
+    }
 }
 
 /// The most of its nearest moon's distance a planet's dot may fill where moon orbits are drawn, which is its own view.
 /// Planets are drawn far too big, and this keeps them clear of that orbit.
-public let planetShare = 0.6
+/// Saturn's is smaller, to leave room for its rings.
+public func planetShare(of planet: String) -> Double { planet == "Saturn" ? 0.4 : 0.6 }
+
+/// Where Saturn's rings start and end, in Saturn's radii: the C ring's inner edge to the A ring's outer one.
+public let saturnRings = 1.24...2.27
+
+/// How far out the nearest moon's orbit is drawn in a planet's own view, as a share of the farthest one's.
+public let nearestOrbit = 0.18
+
+/// The zoom a planet's own view opens at: the planet, or Saturn's rings, filling the space a system's orbits do.
+public func openingZoom(of planet: String) -> Double {
+    (planet == "Saturn" ? 1.2 / saturnRings.upperBound : 1) / (planetShare(of: planet) * nearestOrbit)
+}
 
 /// Lay a planet's moons out around it. Real distances are invisible at system
 /// scale (the Moon's orbit is 0.26% of Earth's), so distances are enlarged onto a log
@@ -166,7 +186,7 @@ public let planetShare = 0.6
 /// for the big swarms, while smaller systems draw every orbit.
 public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2<Double>,
                       maxRadius: Double, squash: Double, lift: Double, spin: Double = 0, roll: Double = 0,
-                      dotScale: Double = 1, inner: Double = 0.18, paths: Bool = true,
+                      dotScale: Double = 1, inner: Double = nearestOrbit, paths: Bool = true,
                       selectedCode: Int?, at jd: Double) -> [MoonMark] {
     let moons = systemMoons(all, star: star, parent: parent)
     guard let innermost = moons.first?.aKm, let outermost = moons.last?.aKm else { return [] }
@@ -189,13 +209,15 @@ public func moonMarks(_ all: [Moon], star: String, parent: String, center: SIMD2
     // The viewer's direction, as Warp.depth works it out, for label dimming.
     let viewer = SIMD3(-n * lift, -c * lift, squash)
     let viewerLength = (viewer * viewer).sum().squareRoot()
+    let depth = { (km: SIMD3<Double>) -> Double in
+        let length = (km * km).sum().squareRoot() * viewerLength
+        return length > 0 ? (km * viewer).sum() / length : 0
+    }
     return moons.map { moon in
-        let position = moon.positionKm(at: jd)
-        let distance = (position * position).sum().squareRoot()
-        let unit = distance > 0 ? position / distance : .zero
+        let position = moon.positionKm(at: jd), path = paths ? moon.orbitPathKm(at: jd) : []
         let selected = moon.code == selectedCode
-        return MoonMark(moon: moon, at: place(position), path: paths ? moon.orbitPathKm(at: jd).map(place) : [],
-                        depth: viewerLength == 0 ? 0 : (unit * viewer).sum() / viewerLength,
+        return MoonMark(moon: moon, at: place(position), path: path.map(place), pathDepths: path.map(depth),
+                        depth: depth(position),
                         radius: (moon.radiusKm.map { min(4.5, max(2, 1.2 * ($0 / 100).squareRoot())) } ?? 1.5) * dotScale,
                         labelled: labelled.contains(moon.code) || selected,
                         showsOrbit: moons.count <= 40 || moon.radiusKm != nil || selected)

@@ -234,3 +234,16 @@ private func request(_ x: Double, _ y: Double, priority: Double = 1, width: Doub
         }
     }
 }
+
+@Test func aMoonCrossingAPlanetsFaceKeepsItsNameThere() {
+    // The planet is so big that no side of the moon is clear of it.
+    let planet = LabelDot(center: [200, 200], radius: 150), moon = LabelDot(center: [200, 200], radius: 4)
+    let bounds = LabelRect(x: 0, y: 0, width: 400, height: 400)
+    let behind = LabelRequest(dot: moon, size: [40, 14], priority: 1)
+    let front = LabelRequest(dot: moon, size: [40, 14], priority: 1, over: planet)
+    #expect(placeLabels([behind], dots: [planet, moon], bounds: bounds)[0].rect == nil)
+    #expect(placeLabels([front], dots: [planet, moon], bounds: bounds)[0].side == .right)
+    // It still keeps off another moon.
+    let other = LabelDot(center: [220, 200], radius: 4)
+    #expect(placeLabels([front], dots: [planet, moon, other], bounds: bounds)[0].side != .right)
+}
