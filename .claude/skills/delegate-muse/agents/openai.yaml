@@ -1,0 +1,4 @@
+interface:
+  display_name: "Delegate to Muse"
+  short_description: "Hand off a coding issue to Muse for a draft PR"
+  default_prompt: "Use $delegate-muse to delegate this issue to Muse and prepare it for review."
