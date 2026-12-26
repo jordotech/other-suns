@@ -47,12 +47,12 @@ public struct Snapshot: Sendable {
     /// How far a flight has come toward showing its star's orbits, 0 to 1.
     public let arrived: Double
     public let jd: Double
-    /// The system view's tilt and yaw (spin) in radians, and its zoom factor. The
-    /// planet view below shares the tilt and spin, so turning one turns the other.
+    /// The system view's tilt and yaw (spin) in radians, and its zoom factor,
+    /// or the planet view's when one is open.
     public let tilt, zoom, spin, roll: Double
     /// The planet whose own view is open, one level below its star's system: the
     /// planet centred, its moons enlarged around it. nil in the plain system view.
-    /// Only a Sun planet with known moons can be here, and it is the picked planet.
+    /// Only one of the Sun's planets can be here, and it is the picked planet.
     public let planetView: Planet.ID?
     /// The sky options from Preferences: which stars show, and whether they are coloured by planets.
     public let show: StarsToShow
@@ -67,6 +67,8 @@ public struct Snapshot: Sendable {
     public let selectedMoon: Int?
     /// How far the open system has slid from the middle of the screen by looking around.
     public var pan = SIMD2<Double>()
+    /// How many days a second the clock runs, 0 when paused, and how long it has run since it was last set.
+    public var pace = 0.0, seconds = 0.0
 
     /// Where the open system or planet view is centred.
     func center(_ vp: Viewport) -> SIMD2<Double> { vp.systemCenter + pan }

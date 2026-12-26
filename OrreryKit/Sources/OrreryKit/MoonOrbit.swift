@@ -118,16 +118,11 @@ extension Moon {
     private static func frameBasis(parent: String) -> (x: SIMD3<Double>, y: SIMD3<Double>, z: SIMD3<Double>)? {
         guard let pole = spinPoles[parent] else { return nil }
         let (ra, dec) = (pole.ra * .pi / 180, pole.dec * .pi / 180)
-        let equatorial = SIMD3(cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec))
-        // Equatorial to ecliptic: turn about the vernal-equinox axis by the obliquity.
-        let obliquity = 23.43928 * .pi / 180
-        let z = SIMD3(equatorial.x,
-                      cos(obliquity) * equatorial.y + sin(obliquity) * equatorial.z,
-                      -sin(obliquity) * equatorial.y + cos(obliquity) * equatorial.z)
+        let z = ecliptic(SIMD3(cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec)))
         var x = SIMD3(-z.y, z.x, 0)
         let length = (x * x).sum().squareRoot()
         x = length < 1e-9 ? SIMD3(1, 0, 0) : x / length
-        let y = SIMD3(z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x)
+        let y = cross(z, x)
         return (x, y, z)
     }
 }

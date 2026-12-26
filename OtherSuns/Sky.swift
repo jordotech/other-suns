@@ -129,6 +129,8 @@ final class Sky {
                             show: show, tint: tint, destination: trip.destination?.saved.star,
                             selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView, roll: roll)
         snap.pan = pan
+        snap.pace = clock.playing ? Clock.daysPerSecond(speed: clock.speed) : 0
+        snap.seconds = t - clock.since
         snap.background = background
         snap.party = effects.contains(.planets)
         return snap
