@@ -67,8 +67,11 @@ public struct Snapshot: Sendable {
     public let selectedMoon: Int?
     /// How far the open system has slid from the middle of the screen by looking around.
     public var pan = SIMD2<Double>()
-    /// How many days a second the clock runs, 0 when paused, and how long it has run since it was last set.
-    public var pace = 0.0, seconds = 0.0
+    /// The dates the open planet's spin and sunlight are drawn for, which fall behind `jd` when time runs too fast to
+    /// show them; nil for `jd` itself.
+    public var spinDate, lightDate: Double?
+    /// Whether the open planet is still as `Galaxy.daySide` turned it.
+    public var onDaySide = false
 
     /// Where the open system or planet view is centred.
     func center(_ vp: Viewport) -> SIMD2<Double> { vp.systemCenter + pan }
@@ -166,7 +169,7 @@ public func flybyAlpha(radius: Double, inner: Double, side: Double) -> Double {
 public enum TapResult: Equatable, Sendable {
     case fly(Star.ID)
     case open(Star.ID, planet: Planet.ID?)
-    /// A planet with moons, tapped in its star's system: open its own view.
+    /// One of the Sun's planets, tapped in its system: open its own view.
     case openPlanet(Planet.ID)
     case select(Planet.ID?)
     /// A moon picked by its JPL code; nil puts the moon down, keeping its parent picked.

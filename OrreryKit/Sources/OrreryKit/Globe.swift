@@ -35,17 +35,13 @@ private let spins: [String: (ra: Double, dec: Double, w: Double, rate: Double)] 
     "Neptune": (299.36, 43.46, 249.978, 541.1397757),
 ]
 
-/// How one of the Sun's planets is turned at a date. `pace` is how many days a second the clock runs, 0 when paused,
-/// and `seconds` how long it has run since it was last set. A clock that would turn the planet faster than once every
-/// 4 seconds turns it at that rate instead, or it would only flicker.
-/// shortcut: a held planet jumps to its true angle when the clock is paused or slowed; keep the drawn angle between
-/// frames if that shows.
-public func globeAxes(of planet: String, at jd: Double, pace: Double = 0, seconds: Double = 0) -> GlobeAxes? {
+/// How many days one of the Sun's planets takes to turn once against the stars.
+public func dayLength(of planet: String) -> Double? { spins[planet].map { 360 / abs($0.rate) } }
+
+/// How one of the Sun's planets is turned at a date.
+public func globeAxes(of planet: String, at jd: Double) -> GlobeAxes? {
     guard let spin = spins[planet] else { return nil }
-    let held = abs(pace * spin.rate) > 90
-    let from = held ? jd - pace * seconds : jd
-    let degrees = spin.w + (spin.rate * (from - 2_451_545)).remainder(dividingBy: 360)
-        + (held ? (pace * spin.rate > 0 ? 90 : -90) * seconds : 0)
+    let degrees = spin.w + (spin.rate * (jd - 2_451_545)).remainder(dividingBy: 360)
     let ra = spin.ra * .pi / 180, dec = spin.dec * .pi / 180, w = degrees * .pi / 180
     // The meridian is measured along the equator from where it rises through the J2000 equator, 90 degrees past the pole.
     let north = SIMD3(cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec)), node = SIMD3(-sin(ra), cos(ra), 0)
@@ -61,4 +57,31 @@ func ecliptic(_ p: SIMD3<Double>) -> SIMD3<Double> {
 
 func cross(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> {
     SIMD3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+}
+
+/// The date to draw something that goes round once in `days` for. Time can run so fast that a planet's spin, or the
+/// Sun going round it, would flicker; past one turn in 4 seconds this date runs slower than the clock, at that rate.
+public struct SteadyTurn: Sendable {
+    public let days: Double
+    /// How far the drawn turn is from the clock's own, in turns, so that a change of speed never makes it jump.
+    /// It is let go over `glide` seconds once the clock is slow enough to follow.
+    private var slip = 0.0
+    private static let glide = 2.0
+
+    public init(days: Double) { self.days = days }
+
+    private func held(_ clock: Clock) -> Bool { clock.playing && Clock.daysPerSecond(speed: clock.speed) > days / 4 }
+
+    public func date(_ clock: Clock, at t: TimeInterval) -> Double {
+        let run = max(0, t - clock.since)
+        if held(clock) { return clock.jd + (run / 4 + slip) * days }
+        let left = max(0, 1 - run / Self.glide)
+        return clock.jd(at: t) + slip * days * left * left * (3 - 2 * left)
+    }
+
+    /// Keeps the drawn turn where it is when the clock is set.
+    public mutating func change(from old: Clock, to new: Clock) {
+        let drawn = date(old, at: new.since)
+        slip = ((drawn - new.jd) / days).remainder(dividingBy: 1)
+    }
 }

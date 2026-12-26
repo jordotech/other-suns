@@ -189,7 +189,7 @@ func lockedOnHost(_ scale: Scale, arrivals: Double) -> Snapshot {
 }
 
 // Moons (#52): with a moon picked in a planet view the heart keeps that moon, not its planet, and going back to it
-// reopens the planet view with the moon picked. A saved planet with moons opens its planet view too.
+// reopens the planet view with the moon picked. A saved planet of the Sun opens its planet view too.
 
 let moonGalaxy = Galaxy(Catalog(stars: [.sun, host]), moons: moons)
 let europa = moons.first { $0.code == 502 }!
@@ -468,4 +468,23 @@ func savedEuropa(on day: Date = monday) -> SavedLocation? {
     let save = SavedLocation(view: .planet(name: "Jupiter", star: "Sun", tilt: 0.8, zoom: 1), scale: .real, name: "Jupiter", created: monday, spin: 0.2)
     let landing = try #require(save.landing(in: moonGalaxy))
     #expect(landing.zoom == 1 && landing.tilt == 0.8 && landing.spin == 0.2)
+}
+
+@Test func aSavedPlanetWithNoMoonsNeverOpensSmallInAnEmptySky() throws {
+    // Saved from the system, or before Mercury had a view of its own.
+    let save = SavedLocation(view: .planet(name: "Mercury", star: "Sun", tilt: 0, zoom: 1), scale: .real, name: "Mercury", created: monday)
+    #expect(try #require(save.landing(in: moonGalaxy)).zoom == openingZoom(of: "Mercury"))
+    let near = SavedLocation(view: .planet(name: "Mercury", star: "Sun", tilt: 0, zoom: 15), scale: .real, name: "Mercury", created: monday)
+    #expect(try #require(near.landing(in: moonGalaxy)).zoom == 15)
+}
+
+@Test func aPlanetSavedOnItsDaySideIsSavedToOpenThere() throws {
+    // The day side is elsewhere by the time the viewer comes back, so its angles are not kept.
+    var snap = Snapshot(place: .system("Sun", planet: "Earth", camera: overview(.real)), arrived: 1, jd: 2461389,
+                        tilt: 1.27, zoom: 5, spin: 2, planetView: "Earth", roll: 0.1)
+    #expect(SavedLocation(snap, created: monday)?.spin == 2)
+    snap.onDaySide = true
+    let save = try #require(SavedLocation(snap, created: monday)), landing = try #require(save.landing(in: moonGalaxy))
+    #expect(save.view == .planet(name: "Earth", star: "Sun", tilt: 0, zoom: 5) && save.spin == nil && save.roll == nil)
+    #expect(landing.showsDaySide && landing.zoom == 5)
 }

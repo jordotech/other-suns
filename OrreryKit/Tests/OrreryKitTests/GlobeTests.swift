@@ -10,11 +10,6 @@ private func turn(_ from: GlobeAxes, _ to: GlobeAxes) -> Double {
     atan2(dot(to.prime, from.east), dot(to.prime, from.prime)) * 180 / .pi
 }
 
-/// Jupiter `seconds` after the clock was last set, running at `pace` days a second.
-private func jupiter(_ pace: Double, _ seconds: Double) throws -> GlobeAxes {
-    try #require(globeAxes(of: "Jupiter", at: 2461401 + pace * seconds, pace: pace, seconds: seconds))
-}
-
 @Test func theSunIsOverTheRightPlaceOnEarth() throws {
     // 2026-12-26 16:18 UTC: over 23.3 S, 64.3 W.
     let jd = 2461401.1798, axes = try #require(globeAxes(of: "Earth", at: jd))
@@ -36,28 +31,59 @@ private func jupiter(_ pace: Double, _ seconds: Double) throws -> GlobeAxes {
     #expect(globeAxes(of: "Host b", at: 2461401) == nil)
 }
 
-@Test func aSlowClockTurnsAPlanetAtItsRealRate() throws {
-    // An hour of Jupiter's day is 36.3 degrees.
-    let pace = 1.0 / 24
-    #expect(abs(turn(try jupiter(pace, 0), try jupiter(pace, 1)) - 870.536 / 24) < 1e-3)
+private func running(_ daysPerSecond: Double, playing: Bool = true) -> Clock {
+    Clock(jd: 2461401, since: 0, playing: playing, speed: Clock.speed(daysPerSecond: daysPerSecond))
+}
+private let jupiterDay = 360 / 870.536
+
+/// How far apart two dates are in turns, ignoring whole ones: -0.5 to 0.5.
+private func apart(_ a: Double, _ b: Double, _ days: Double) -> Double { ((b - a) / days).remainder(dividingBy: 1) }
+
+@Test func aSlowClockTurnsAPlanetAtItsRealRate() {
+    let clock = running(1.0 / 24), turn = SteadyTurn(days: jupiterDay)
+    for t in [0.0, 1, 50] { #expect(abs(turn.date(clock, at: t) - clock.jd(at: t)) < 1e-6) }
 }
 
-@Test func aFastClockTurnsAPlanetOnceEveryFourSeconds() throws {
-    #expect(abs(turn(try jupiter(100, 0), try jupiter(100, 1)) - 90) < 1e-3)
-    #expect(abs(turn(try jupiter(100, 0), try jupiter(100, 4))) < 1e-3)
+@Test func aFastClockTurnsAPlanetOnceEveryFourSeconds() {
+    let clock = running(100), turn = SteadyTurn(days: jupiterDay), start = turn.date(clock, at: 0)
+    #expect(abs(turn.date(clock, at: 1) - start - jupiterDay / 4) < 1e-6)
+    #expect(abs(turn.date(clock, at: 4) - start - jupiterDay) < 1e-6)
 }
 
-@Test func aFastClockBackwardsTurnsItBackwards() throws {
-    #expect(abs(turn(try jupiter(-100, 0), try jupiter(-100, 1)) + 90) < 1e-3)
+@Test(arguments: [0.2, 260, 10_000.0]) func theLightNeverGoesRoundFasterThanOnceInFourSeconds(_ pace: Double) {
+    for year in [88.0, 365.25, 60_190] {
+        let clock = running(pace), turn = SteadyTurn(days: year)
+        for frame in 0..<600 {
+            let t = Double(frame) / 60, step = turn.date(clock, at: t + 1.0 / 60) - turn.date(clock, at: t)
+            #expect(step >= 0 && step / year <= 0.25 / 60 + 1e-6)
+        }
+    }
 }
 
-@Test func pressingPlayDoesNotMakeAPlanetJump() throws {
-    let paused = try #require(globeAxes(of: "Jupiter", at: 2461401))
-    #expect(abs(turn(paused, try jupiter(100, 0))) < 1e-6)
+@Test func pausingAHeldPlanetTurnsItSmoothlyToItsTrueFace() {
+    let fast = running(100)
+    var turn = SteadyTurn(days: jupiterDay), paused = fast
+    let before = turn.date(fast, at: 2.7)
+    paused.set(playing: false, at: 2.7)
+    turn.change(from: fast, to: paused)
+    #expect(abs(apart(before, turn.date(paused, at: 2.7), jupiterDay)) < 1e-6) // no jump
+    for frame in 0..<120 {
+        let t = 2.7 + Double(frame) / 60
+        #expect(abs(apart(turn.date(paused, at: t), turn.date(paused, at: t + 1.0 / 60), jupiterDay)) < 0.02)
+    }
+    #expect(abs(turn.date(paused, at: 4.8) - paused.jd) < 1e-6) // true, and still
 }
 
-@Test func aPausedClockHoldsAPlanetStill() throws {
-    #expect(abs(turn(try jupiter(0, 0), try jupiter(0, 1000))) < 1e-9)
+@Test func draggingTheSpeedSliderNeverMakesAPlanetJump() {
+    var clock = running(100), turn = SteadyTurn(days: jupiterDay)
+    for step in 1...40 {
+        let t = Double(step) / 30, before = turn.date(clock, at: t)
+        var next = clock
+        next.set(speed: Clock.speed(daysPerSecond: 100 + 7.3 * Double(step)), at: t)
+        turn.change(from: clock, to: next)
+        clock = next
+        #expect(abs(apart(before, turn.date(clock, at: t), jupiterDay)) < 1e-6)
+    }
 }
 
 @Test func aRingIsDrawnHalfBehindItsPlanetAndHalfInFront() throws {

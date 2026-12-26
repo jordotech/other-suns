@@ -336,7 +336,7 @@ struct AboutSheet: View {
                     Text("The direction of each star from the Sun, and each planet's year, orbit size and orbit shape where they have been measured.")
                     heading("What is not")
                     Text("Stars and planets are drawn as dots, far bigger than they are, until you open one of the Sun's planets close up. Distances and orbit sizes are true to scale until you switch True scale off; then distances between stars are squeezed and orbits hugely enlarged.")
-                    Text("Close up, a planet is a cartoon: its map is simplified, and the bands and swirls of Venus, Saturn, Uranus and Neptune are only a likeness. The side facing the Sun is right for the date, and so is the way it is turned, except when time runs fast: then it turns once every four seconds.")
+                    Text("Close up, a planet is a cartoon: its map is simplified, and the bands and swirls of Venus, Saturn, Uranus and Neptune are only a likeness. Its sunlit side and the way it is turned are right for the date, unless time runs so fast that they would go round in under four seconds. Then they are slowed to that, and catch up when you pause.")
                     Text("The Party sky's star colors, twinkling and flares are made up, and it draws giant planets and moons bigger. The Calm sky has true star colors.")
                     Text("The dots that draw the Andromeda Galaxy are not stars. They are placed where infrared and ultraviolet light was seen, on a flat tilted disc. Its depth, thickness and central bulge are invented.")
                     Text("Orbits around other stars are drawn flat. How they tilt is mostly unmeasured.")

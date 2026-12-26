@@ -332,8 +332,8 @@ struct Renderer {
     @MainActor private func globe(_ ctx: inout GraphicsContext, _ view: PlanetViewLayout) {
         let center = CGPoint(x: view.center.x, y: view.center.y), r = view.planetRadius, name = view.planet.name
         let angles = SystemAngles(tilt: snap.tilt, spin: snap.spin, roll: snap.roll)
-        guard let glow = Self.glows[name], let sun = galaxy.sunward(from: name, at: snap.jd).map(angles.apply),
-              let axes = globeAxes(of: name, at: snap.jd, pace: snap.pace, seconds: snap.seconds)?.seen(at: angles)
+        guard let glow = Self.glows[name], let sun = galaxy.sunward(from: name, at: snap.lightDate ?? snap.jd).map(angles.apply),
+              let axes = globeAxes(of: name, at: snap.spinDate ?? snap.jd)?.seen(at: angles)
         else { return dot(&ctx, at: center, diameter: r * 2, color: Color(hex: view.color)) }
         let circle = { (r: Double) in Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)) }
         let float3 = { (v: SIMD3<Double>) in Shader.Argument.float3(v.x, v.y, v.z) }

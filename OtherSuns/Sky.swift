@@ -54,8 +54,19 @@ final class Sky {
     /// The planet whose own view is open, one level below its star's system (#46);
     /// nil in the plain system view. It is always the picked planet.
     private(set) var planetView: Planet.ID? {
-        didSet { if planetView != oldValue { pan = .zero } }
+        didSet {
+            guard planetView != oldValue else { return }
+            pan = .zero
+            onDaySide = false
+            spinning = planetView.flatMap(dayLength).map(SteadyTurn.init)
+            sunlight = planetView.flatMap { id in galaxy.star(Self.home)?.planets.first { $0.id == id }?.period }.map(SteadyTurn.init)
+        }
     }
+    /// The open planet's spin and its way round the Sun, slowed where they would flicker.
+    @ObservationIgnored private var spinning: SteadyTurn?
+    @ObservationIgnored private var sunlight: SteadyTurn?
+    /// Whether the open planet is still as it was turned on opening, with its day side to the viewer.
+    @ObservationIgnored private var onDaySide = false
     /// Home, for the saved list's distances and the way back. The Sun for now; override home (#12) changes this one value.
     static let home: Star.ID = "Sun"
     /// The sky options from Preferences, kept on the device by SkyView and read into every snapshot.
@@ -70,7 +81,12 @@ final class Sky {
     private(set) var pins: Favorites
     /// Where the viewer has been, newest first.
     private(set) var recents: Favorites
-    private(set) var clock: Clock
+    private(set) var clock: Clock {
+        didSet {
+            spinning?.change(from: oldValue, to: clock)
+            sunlight?.change(from: oldValue, to: clock)
+        }
+    }
     var reduceMotion = false
     /// Radians a second the locked view circles its star by itself once left alone for `driftDelay` seconds. Free roam
     /// stays still.
@@ -129,8 +145,9 @@ final class Sky {
                             show: show, tint: tint, destination: trip.destination?.saved.star,
                             selectedMoon: selectedMoon?.code, spin: spin, planetView: planetView, roll: roll)
         snap.pan = pan
-        snap.pace = clock.playing ? Clock.daysPerSecond(speed: clock.speed) : 0
-        snap.seconds = t - clock.since
+        snap.spinDate = spinning?.date(clock, at: t)
+        snap.lightDate = sunlight?.date(clock, at: t)
+        snap.onDaySide = onDaySide
         snap.background = background
         snap.party = effects.contains(.planets)
         return snap
@@ -231,6 +248,7 @@ final class Sky {
             place = .locked(id, camera.rolled(by: -radians))
         case .system:
             roll -= radians
+            onDaySide = false
         }
     }
 
@@ -249,6 +267,7 @@ final class Sky {
         case .system:
             // Sideways yaws, vertical tilts, in the planet view as in the system.
             let angles = SystemAngles(tilt: tilt, spin: spin, roll: roll).turned(dx: dx, dy: dy)
+            onDaySide = false
             turn(to: angles)
         }
     }
@@ -389,7 +408,10 @@ final class Sky {
     private func turn(to angles: SystemAngles) { (tilt, spin, roll) = (angles.tilt, angles.spin, angles.roll) }
 
     private func showDaySide(of planet: Planet.ID, at t: TimeInterval) {
-        if let angles = galaxy.daySide(of: planet, at: dynamicalDate(clock.jd(at: t))) { turn(to: angles) }
+        let date = sunlight?.date(clock, at: t) ?? clock.jd(at: t)
+        guard let angles = galaxy.daySide(of: planet, at: date) else { return }
+        turn(to: angles)
+        onDaySide = true
     }
 
     func open(_ id: Star.ID, planet: Planet.ID? = nil, at t: TimeInterval) {
@@ -726,7 +748,7 @@ final class Sky {
         planetZoom = landing.zoom
         systemAngles = nil
         place = landing.place
-        if let planetView, selectedMoon == nil, saved.spin == nil, landing.tilt == 0 {
+        if let planetView, landing.showsDaySide {
             showDaySide(of: planetView, at: Date.timeIntervalSinceReferenceDate)
         }
     }

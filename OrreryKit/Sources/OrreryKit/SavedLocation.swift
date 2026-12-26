@@ -90,6 +90,9 @@ public struct SavedLocation: Codable, Equatable, Sendable {
                 guard let moon, moon.code == code, moon.parent == planet else { return nil }
                 self.init(view: .moon(name: moon.name, code: code, planet: planet, star: id, tilt: snap.tilt, zoom: snap.zoom),
                           scale: c.scale, name: "\(moon.name), moon of \(planet)", created: created, spin: snap.spin, roll: snap.roll)
+            } else if snap.planetView == planet, snap.onDaySide {
+                // Where the day side is depends on the date, so it is found again on coming back.
+                self.init(view: .planet(name: planet, star: id, tilt: 0, zoom: snap.zoom), scale: c.scale, name: planet, created: created)
             } else {
                 self.init(view: .planet(name: planet, star: id, tilt: snap.tilt, zoom: snap.zoom),
                           scale: c.scale, name: planet, created: created, spin: snap.spin, roll: snap.roll)
@@ -189,6 +192,8 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         public let selectedMoon: Int?
         public let tilt, spin, zoom: Double
         public var roll = 0.0
+        /// A planet close up that nobody has turned, to be shown on its day side.
+        public var showsDaySide = false
     }
 
     public func landing(in galaxy: Galaxy) -> Landing? {
@@ -197,9 +202,12 @@ public struct SavedLocation: Codable, Equatable, Sendable {
         case .star, .position:
             return Landing(place: place, planetView: nil, selectedMoon: nil, tilt: 0, spin: 0, zoom: 1)
         case .planet(let planet, let id, let tilt, let zoom):
-            return Landing(place: place,
-                           planetView: galaxy.opensPlanetView(star: id, planet: planet) ? planet : nil,
-                           selectedMoon: nil, tilt: tilt, spin: spin ?? 0, zoom: zoom, roll: roll ?? 0)
+            let opens = galaxy.opensPlanetView(star: id, planet: planet)
+            // With no moons to see, zoomed out is only a small ball in an empty sky.
+            let alone = opens && systemMoons(galaxy.moons, star: id, parent: planet).isEmpty
+            return Landing(place: place, planetView: opens ? planet : nil, selectedMoon: nil, tilt: tilt, spin: spin ?? 0,
+                           zoom: alone ? max(zoom, openingZoom(of: planet)) : zoom, roll: roll ?? 0,
+                           showsDaySide: opens && spin == nil && tilt == 0)
         case .moon(_, let code, let planet, _, let tilt, let zoom):
             return Landing(place: place, planetView: planet, selectedMoon: code,
                            tilt: tilt, spin: spin ?? 0, zoom: zoom, roll: roll ?? 0)
