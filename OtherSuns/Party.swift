@@ -82,7 +82,7 @@ extension GraphicsContext {
         let r = size * (1 + 0.04 * sin(t * 0.9))
         light.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)),
                    with: .radialGradient(Gradient(stops: [.init(color: .white.opacity(0.95), location: 0), .init(color: color.opacity(0.75), location: 0.07),
-                                                          .init(color: Theme.pink.opacity(0.28), location: 0.2), .init(color: Theme.purple.opacity(0.12), location: 0.5),
+                                                          .init(color: World.pink.opacity(0.28), location: 0.2), .init(color: World.purple.opacity(0.12), location: 0.5),
                                                           .init(color: .clear, location: 1)]), center: p, startRadius: 0, endRadius: r))
         for k in 0..<12 {
             let a = Double(k) * .pi / 6 + t * 0.03, long = r * (k % 3 == 0 ? 1.0 : 0.5) * (0.85 + 0.15 * sin(t * 0.7 + Double(k) * 1.9))
@@ -96,7 +96,7 @@ extension GraphicsContext {
     }
 
     /// A planet lit from its star's side, with a faint glow.
-    func globe(at p: CGPoint, radius r: Double, color: UInt32, from sun: CGPoint) {
+    @MainActor func globe(at p: CGPoint, radius r: Double, color: UInt32, from sun: CGPoint) {
         let hue = Color(hex: color), d = max(hypot(sun.x - p.x, sun.y - p.y), 1)
         fill(Path(ellipseIn: CGRect(x: p.x - r * 2.2, y: p.y - r * 2.2, width: r * 4.4, height: r * 4.4)),
              with: .radialGradient(Gradient(colors: [hue.opacity(0.4), .clear]), center: p, startRadius: r * 0.8, endRadius: r * 2.2))

@@ -25,6 +25,7 @@ struct Guide {
 struct LookChoice: View {
     let sky: Sky
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var verticalSize
     @AppStorage("look") private var look = Look.calm
     @AppStorage("mix") private var mix = -1
     @AppStorage("tint") private var tint = false
@@ -41,16 +42,9 @@ struct LookChoice: View {
             Spacer(minLength: 16)
             VStack(spacing: 16) {
                 Text(trying.blurb).font(.title3).foregroundStyle(Theme.ink)
-                HStack(spacing: 0) {
-                    ForEach(Look.allCases, id: \.self) { choice in
-                        Button { sky.trying = choice } label: {
-                            Text(choice.label).frame(maxWidth: .infinity).segment(selected: trying == choice)
-                        }
-                        .accessibilityAddTraits(trying == choice ? .isSelected : [])
-                    }
-                }
-                .background(Theme.surface.opacity(0.85), in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
+                // Side by side where the screen is short.
+                let layout = verticalSize == .compact ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 16))
+                layout { switches(trying) }
                 Button {
                     look = trying
                     mix = -1
@@ -63,6 +57,7 @@ struct LookChoice: View {
                 }
             }
             .frame(maxWidth: 420)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .multilineTextAlignment(.center)
         .buttonStyle(.plain)
@@ -76,6 +71,29 @@ struct LookChoice: View {
                 .ignoresSafeArea().allowsHitTesting(false)
         }
         .onAppear { if sky.trying == nil { sky.trying = reduceMotion ? .calm : .party } }
+    }
+
+    /// The sky, kept once it is used, and the controls, which change at once.
+    @ViewBuilder private func switches(_ trying: Look) -> some View {
+        choice("Sky", Look.allCases, picked: trying, label: \.label) { sky.trying = $0 }
+        choice("Buttons and menus", Controls.allCases, picked: Theme.choice.controls, label: \.label) { Theme.choice.controls = $0 }
+    }
+
+    private func choice<Option: Hashable>(_ title: String, _ options: [Option], picked: Option,
+                                          label: @escaping (Option) -> String, pick: @escaping (Option) -> Void) -> some View {
+        VStack(spacing: 6) {
+            Text(title).font(.subheadline).foregroundStyle(Theme.dim)
+            HStack(spacing: 0) {
+                ForEach(options, id: \.self) { option in
+                    Button { pick(option) } label: {
+                        Text(label(option)).frame(maxWidth: .infinity).segment(selected: picked == option)
+                    }
+                    .accessibilityAddTraits(picked == option ? .isSelected : [])
+                }
+            }
+            .background(Theme.surface.opacity(0.85), in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.pink, lineWidth: 1.5))
+        }
     }
 }
 

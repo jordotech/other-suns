@@ -40,6 +40,20 @@ struct PreferencesSheet: View {
                     effect("Big, glowing planets", .planets)
                 }
                 .foregroundStyle(Theme.ink)
+                Section("Controls") {
+                    @Bindable var choice = Theme.choice
+                    Picker("Controls", selection: $choice.controls) {
+                        ForEach(Controls.allCases, id: \.self) { Text($0.label) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .listRowBackground(Color.clear)
+                    Text(choice.controls.blurb)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.dim)
+                        .listRowBackground(Color.clear)
+                }
+                .foregroundStyle(Theme.ink)
                 Section("Stars to show") {
                     Picker("Stars to show", selection: $show) {
                         ForEach(StarsToShow.allCases, id: \.self) { option in
@@ -53,14 +67,12 @@ struct PreferencesSheet: View {
                 Section {
                     Toggle("Color by planets", isOn: $tint)
                         .onChange(of: tint) { if tint { choose(effects.subtracting(.confetti)) } } // one coloring at a time
-                        .tint(Theme.pink)
                         .listRowBackground(Color.clear)
                     if tint { legend }
                 }
                 .foregroundStyle(Theme.ink)
                 Section {
                     Toggle("Realism", isOn: $realism)
-                        .tint(Theme.pink)
                         .listRowBackground(Color.clear)
                     Text("Real star brightness and size: most stars are very dim from home, and brighten as you fly close. Off keeps the classic dots.")
                         .font(.subheadline)
@@ -70,7 +82,6 @@ struct PreferencesSheet: View {
                 .foregroundStyle(Theme.ink)
                 Section {
                     Toggle("True scale", isOn: $trueScale)
-                        .tint(Theme.pink)
                         .listRowBackground(Color.clear)
                     Text("Distances as they really are. Off squeezes them, so far and near fit on one screen.")
                         .font(.subheadline)
@@ -80,7 +91,6 @@ struct PreferencesSheet: View {
                 .foregroundStyle(Theme.ink)
                 Section {
                     Toggle("Center cross", isOn: $cross)
-                        .tint(Theme.pink)
                         .listRowBackground(Color.clear)
                     Text("A small cross at the middle of free roam, to point at a star. The star it points at is named either way.")
                         .font(.subheadline)
@@ -90,6 +100,7 @@ struct PreferencesSheet: View {
                 .foregroundStyle(Theme.ink)
             }
             .listStyle(.plain)
+            .toggleStyle(ControlsToggle())
             .scrollContentBackground(.hidden)
             .navigationTitle("Preferences")
             .navigationBarTitleDisplayMode(.inline)
@@ -107,16 +118,15 @@ struct PreferencesSheet: View {
     private func effect(_ label: String, _ effect: Effects) -> some View {
         Toggle(label, isOn: Binding(get: { effects.contains(effect) },
                                     set: { choose($0 ? effects.union(effect) : effects.subtracting(effect)) }))
-            .tint(Theme.pink)
             .listRowBackground(Color.clear)
     }
 
     /// The web app's legend, shown while the colouring is on.
     private var legend: some View {
         HStack(spacing: 6) {
-            dot(Theme.turquoise)
+            dot(World.turquoise)
             Text("has planets")
-            dot(Theme.purple).padding(.leading, 8)
+            dot(World.purple).padding(.leading, 8)
             Text("none known")
         }
         .font(.subheadline)

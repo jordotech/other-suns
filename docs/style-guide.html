@@ -72,8 +72,8 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <h3 class="screen-group">First launch</h3>
 <div class="screen-grid">
 <figure class="panel screen-card" id="screen-welcome">
-<figcaption><h4><a href="#screen-welcome">Pick Your Sky</a></h4><p class="note">The whole sky previews Calm or Party. Nothing else shows.</p><p class="note"><code>-welcome</code></p></figcaption>
-<a class="screen-image" href="screens/welcome.png"><img src="screens/welcome.png" alt="The solar system in party colors with a Calm and Party switch and a Use this sky button." width="603" height="1311" loading="lazy"></a>
+<figcaption><h4><a href="#screen-welcome">Pick Your Sky</a></h4><p class="note">The whole sky previews Calm or Party, and the controls Midnight or Mono. Nothing else shows.</p><p class="note"><code>-welcome</code></p></figcaption>
+<a class="screen-image" href="screens/welcome.png"><img src="screens/welcome.png" alt="The solar system in party colors with a Calm and Party switch, a Midnight and Mono switch, and a Use this sky button." width="603" height="1311" loading="lazy"></a>
 </figure>
 <figure class="panel screen-card" id="screen-guide">
 <figcaption><h4><a href="#screen-guide">Guide</a></h4><p class="note">Six cards over the live sky. The control each is about glows pink.</p><p class="note"><code>-guide 5 -look party</code></p></figcaption>
@@ -102,6 +102,10 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <figcaption><h4><a href="#screen-planet">System · Planet Picked</a></h4><p class="note">The picked orbit turns pink and the drawer shows the planet.</p><p class="note"><code>-star TRAPPIST-1 -planet "TRAPPIST-1 e"</code></p></figcaption>
 <a class="screen-image" href="screens/planet.png"><img src="screens/planet.png" alt="TRAPPIST-1 e’s orbit highlighted pink, with its facts." width="603" height="1311" loading="lazy"></a>
 </figure>
+<figure class="panel screen-card" id="screen-mono">
+<figcaption><h4><a href="#screen-mono">System · Mono Controls</a></h4><p class="note">Black and white controls over the Party sky, which keeps its colors.</p><p class="note"><code>-star TRAPPIST-1 -planet "TRAPPIST-1 e" -look party -controls mono</code></p></figcaption>
+<a class="screen-image" href="screens/mono.png"><img src="screens/mono.png" alt="TRAPPIST-1’s system with white and gray controls on black, and colored stars and planets." width="603" height="1311" loading="lazy"></a>
+</figure>
 </div>
 <h3 class="screen-group">Sheets</h3>
 <div class="screen-grid">
@@ -118,7 +122,7 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <a class="screen-image" href="screens/recents.png"><img src="screens/recents.png" alt="Recent locations listing TRAPPIST-1 with Warp and Fly buttons." width="603" height="1311" loading="lazy"></a>
 </figure>
 <figure class="panel screen-card" id="screen-preferences">
-<figcaption><h4><a href="#screen-preferences">Preferences</a></h4><p class="note">Inline choices and pink switches. Calm or Party sets the four switches under it; with your own mix, neither is selected.</p><p class="note"><code>-sheet preferences</code></p></figcaption>
+<figcaption><h4><a href="#screen-preferences">Preferences</a></h4><p class="note">Inline choices and pink switches. Calm or Party sets the four switches under it; with your own mix, neither is selected. Controls picks Midnight or Mono.</p><p class="note"><code>-sheet preferences</code></p></figcaption>
 <a class="screen-image" href="screens/preferences.png"><img src="screens/preferences.png" alt="The Preferences sheet." width="603" height="1311" loading="lazy"></a>
 </figure>
 <figure class="panel screen-card" id="screen-about">
@@ -131,7 +135,7 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <section id="palette">
 <h2>Color palette</h2>
 <p class="intro">Colors are fixed sRGB values in code. Pink means “you are here”, “on”, or “go”. Never rely on color alone: selected states also carry the VoiceOver selected trait.</p>
-<table><caption>Theme.swift — “Midnight Neon”</caption><thead><tr><th scope="col">Name</th><th scope="col">Hex</th><th scope="col">Use</th></tr></thead><tbody>
+<table><caption>Theme.swift — controls, “Midnight” (the default)</caption><thead><tr><th scope="col">Name</th><th scope="col">Hex</th><th scope="col">Use</th></tr></thead><tbody>
 <tr><th scope="row"><code>Theme.void</code></th><td><span class="sample"><span class="swatch" style="--swatch:#0E0A1F"></span>#0E0A1F</span></td><td>Sky background; text on pink. Asset: Void.</td></tr>
 <tr><th scope="row"><code>Theme.surface</code></th><td><span class="sample"><span class="swatch" style="--swatch:#181230"></span>#181230</span></td><td>Sheets; at 85% for bars and buttons over the sky.</td></tr>
 <tr><th scope="row"><code>Theme.ink</code></th><td><span class="sample"><span class="swatch" style="--swatch:#F4F0FF"></span>#F4F0FF</span></td><td>Primary text and icons.</td></tr>
@@ -140,9 +144,21 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <tr><th scope="row"><code>Theme.turquoise</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D0"></span>#19E3D0</span></td><td>“Has planets” in the tint legend; end of the menu border.</td></tr>
 <tr><th scope="row"><code>Theme.purple</code></th><td><span class="sample"><span class="swatch" style="--swatch:#8B5CF6"></span>#8B5CF6</span></td><td>“None known” in the tint legend; middle of the menu border; at 45%, the menu’s selected item.</td></tr>
 <tr><th scope="row"><code>Theme.orbit</code></th><td><span class="sample"><span class="swatch" style="--swatch:#4A3A8C"></span>#4A3A8C</span></td><td>Orbit lines.</td></tr>
-<tr><th scope="row"><code>Theme.zone</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D022"></span>#19E3D0 · 13%</span></td><td>Habitable zone band.</td></tr>
+<tr><th scope="row"><code>World.zone</code></th><td><span class="sample"><span class="swatch" style="--swatch:#19E3D022"></span>#19E3D0 · 13%</span></td><td>Habitable zone band.</td></tr>
 <tr><th scope="row"><code>Theme.button</code></th><td><span class="sample"><span class="swatch" style="--swatch:#8B5CF626"></span>#8B5CF6 · 15%</span></td><td>Quiet buttons over the sky and in lists.</td></tr>
 </tbody></table>
+<table><caption>Theme.swift — controls, “Mono”</caption><thead><tr><th scope="col">Name</th><th scope="col">Hex</th></tr></thead><tbody>
+<tr><th scope="row"><code>Theme.void</code></th><td><span class="sample"><span class="swatch" style="--swatch:#000000"></span>#000000</span></td></tr>
+<tr><th scope="row"><code>Theme.surface</code></th><td><span class="sample"><span class="swatch" style="--swatch:#111111"></span>#111111</span></td></tr>
+<tr><th scope="row"><code>Theme.ink</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FFFFFF"></span>#FFFFFF</span></td></tr>
+<tr><th scope="row"><code>Theme.dim</code></th><td><span class="sample"><span class="swatch" style="--swatch:#C5C5C5"></span>#C5C5C5</span></td></tr>
+<tr><th scope="row"><code>Theme.pink</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FFFFFF"></span>#FFFFFF</span></td></tr>
+<tr><th scope="row"><code>Theme.turquoise</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FFFFFF"></span>#FFFFFF</span></td></tr>
+<tr><th scope="row"><code>Theme.purple</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FFFFFF"></span>#FFFFFF</span></td></tr>
+<tr><th scope="row"><code>Theme.orbit</code></th><td><span class="sample"><span class="swatch" style="--swatch:#7C7C7C"></span>#7C7C7C</span></td></tr>
+<tr><th scope="row"><code>Theme.button</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FFFFFF26"></span>#FFFFFF · 15%</span></td></tr>
+</tbody></table>
+<p class="note">Controls and world are chosen apart. <code>Theme</code> is everything drawn over the sky, with orbit lines, the picked orbit and the background; it follows the Controls preference. <code>World</code> is what is in the sky and never changes with it. Only colors differ between controls: same shapes, borders and type. In Mono a switch that is on has a black knob (<code>ControlsToggle</code>), and links in text are underlined.</p>
 <table><caption>Star dots by temperature — starColor in Catalog.swift</caption><thead><tr><th scope="col">Name</th><th scope="col">Hex</th><th scope="col">Use</th></tr></thead><tbody>
 <tr><th scope="row"><code>< 5000 K</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FF2E93"></span>#FF2E93</span></td><td>Cool stars</td></tr>
 <tr><th scope="row"><code>< 5600 K</code></th><td><span class="sample"><span class="swatch" style="--swatch:#FF93C6"></span>#FF93C6</span></td><td>Also used when unknown (5500 K)</td></tr>
@@ -176,7 +192,7 @@ footer{border-top:1px solid var(--line);padding-block:1.25rem 2rem;color:var(--d
 <div class="panel"><h3>Zoom control</h3><div class="row"><span class="pill over" aria-label="Zoom in">+</span><span class="pill over" aria-label="Zoom out">−</span></div><p class="note">A capsule under the menu in every view: + and − with a spring-loaded thumb between. The scroll wheel zooms too.</p></div>
 <div class="panel"><h3>Over the sky</h3><div class="row"><span class="pill over">Sun · 8 planets</span></div><p class="note"><code>Theme.surface</code> at 85%: capsules for tags and controls, radius 18 panels for bars. When a raised drawer leaves no room for the menu, a round Search button stands in.</p></div>
 <div class="panel"><h3>Notes</h3><div class="row"><span class="pill over">Go to TOI-2025?</span><span class="pill filled">Go</span><span class="pill" style="background:none;color:var(--dim)">✕</span></div><p class="note"><code>NoteBar</code>, above the bars: a headline, a dim line under it, perhaps one filled button, and a dim ✕. It stays until it is put away. Used to ask before going more than 100 light years, for a friend’s link, and to say where the guide is.</p></div>
-<div class="panel"><h3>Calm and Party</h3><p class="note">Party gives each star one of the five star colors at random, lets it twinkle, and lights giants and the Sun with a glow. Preferences switches each effect by itself. Controls look the same in both. With Reduce Motion nothing twinkles or turns.</p></div>
+<div class="panel"><h3>Calm and Party</h3><p class="note">Party gives each star one of the five star colors at random, lets it twinkle, and lights giants and the Sun with a glow. Preferences switches each effect by itself. These are world themes; the controls are chosen apart. With Reduce Motion nothing twinkles or turns.</p></div>
 <div class="panel"><h3>Save heart</h3><div class="row"><span class="pill over" style="color:var(--dim)" aria-label="Not saved">♡</span><span class="pill over" style="color:var(--pink)" aria-label="Saved">♥</span></div><p class="note">Dim outline, then pink fill, with a light haptic. Sits immediately left of the name.</p></div>
 <div class="panel"><h3>Save pin</h3><div class="row"><span class="pill" style="background:none;border:1px solid var(--dim);color:var(--dim)">Save</span><span class="pill" style="background:var(--turquoise);color:var(--void)">Saved</span></div><p class="note">A map pin with “Save”, in the Navigate panel’s bottom left corner, across from the HUD switch and the same size. Turquoise “Saved” for 1.5 seconds. In the saved list a pink pin stands where the heart does. A ⋯ menu before Warp holds Share and Remove for every row; a pin’s also has Rename, and asks before it removes. A friend’s link shows a bar over the panel: the name, “Shared with you”, a filled Save and a dim ✕.</p></div>
 <div class="panel"><h3>Sliders</h3><p class="note">Pink tint. Zoom bar (− / +), time speed (turtle / hare) with the rate in pink above the date, and the Navigate lever with a center zero and notch labels. All logarithmic.</p></div>
