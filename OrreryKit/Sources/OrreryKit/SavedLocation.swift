@@ -110,7 +110,7 @@ public struct SavedLocation: Codable, Equatable, Sendable {
             let dist = galaxy.star(id).flatMap(c.scale.arrival(at:)) ?? c.dist
             self.init(view: .star(name: id, yaw: c.yaw, pitch: c.pitch, dist: dist), scale: c.scale, name: id, created: created, roll: c.roll)
         case .system(let id, let planet?, let c):
-            self.init(view: .planet(name: planet, star: id, tilt: 0, zoom: 1), scale: c.scale, name: planet, created: created)
+            self.init(view: .planet(name: planet, star: id, tilt: 0, zoom: galaxy.landingZoom(star: id, planet: planet)), scale: c.scale, name: planet, created: created)
         case .system(let id, nil, let c):
             self.init(view: .system(name: id, tilt: 0, zoom: 1), scale: c.scale, name: id, created: created)
         case .roam:
@@ -180,7 +180,7 @@ public struct SavedLocation: Codable, Equatable, Sendable {
     }
 
     /// Where going to this save puts the viewer, inside its place: a saved moon opens its planet's view with the
-    /// moon picked, a saved planet with moons opens its planet view, a planet without moons opens in its
+    /// moon picked, a saved planet of the Sun opens its planet view, an exoplanet opens in its
     /// system as before (#52), and a star saved from its system opens that system with nothing picked (#55).
     /// The tilt, spin and zoom are the saved ones; a save from before spin was kept lands unturned.
     public struct Landing: Equatable, Sendable {
@@ -228,6 +228,11 @@ extension Galaxy {
         return ranked.joined().prefix(limit).compactMap { arriving(at: $0, scale: scale, created: created) }
     }
 
+    /// The zoom to land on a planet with: its own view's opening one, or 1 where it is only picked in its system.
+    func landingZoom(star: Star.ID, planet: Planet.ID) -> Double {
+        opensPlanetView(star: star, planet: planet) ? openingZoom(of: planet) : 1
+    }
+
     /// An object nobody has saved, as warping to it shows it. A star with no measured distance has only its system.
     public func arriving(at object: SavedLocation.Object, scale: Scale = .real, created: Date = .now) -> SavedLocation? {
         let view: SavedLocation.View, start = Camera.overview
@@ -236,7 +241,7 @@ extension Galaxy {
         case .star(let id) where place(of: id, scale) == nil: view = .system(name: id, tilt: 0, zoom: 1)
         case .star(let id):
             view = .star(name: id, yaw: start.yaw, pitch: start.pitch, dist: star(id).flatMap(scale.arrival(at:)) ?? start.dist)
-        case .planet(let id, let star): view = .planet(name: id, star: star, tilt: 0, zoom: 1)
+        case .planet(let id, let star): view = .planet(name: id, star: star, tilt: 0, zoom: landingZoom(star: star, planet: id))
         case .moon(let moon, let code, let planet, let star):
             view = .moon(name: moon, code: code, planet: planet, star: star, tilt: 0, zoom: 1)
             name = "\(moon), moon of \(planet)"

@@ -70,7 +70,7 @@ struct FactsSheet: View {
                             Text("\(planetMoons.count) known moon\(planetMoons.count == 1 ? "" : "s") "
                                 + "orbit\(planetMoons.count == 1 ? "s" : "") \(planet.name). "
                                 + (sky.planetView == planet.id
-                                    ? "They are drawn enlarged around it. Tap one for its facts."
+                                    ? "Zoom out, then tap a moon for its facts."
                                     : "Tap \(planet.name) to see them enlarged around it."))
                                 .font(.body).foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)

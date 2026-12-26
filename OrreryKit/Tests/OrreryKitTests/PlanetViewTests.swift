@@ -365,3 +365,17 @@ func aPlanetOpensFillingTheView(_ vp: Viewport) throws {
     let parsecs = min(phone.width, phone.height) * 0.95 * au / view.planetRadius / 206265
     #expect(pvGalaxy.awayText(opened("Mercury"), phone) == lengthText(parsecs: parsecs))
 }
+
+@Test(arguments: ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"])
+func aPlanetOpensOnItsDaySideNorthUp(_ name: String) throws {
+    for day in stride(from: 0.0, to: 400, by: 40) {
+        let jd = 2461401 + day, angles = try #require(pvGalaxy.daySide(of: name, at: jd))
+        let sun = angles.apply(try #require(pvGalaxy.sunward(from: name, at: jd)))
+        #expect(sun.z > 0.7 && sun.z < 0.95) // lit, with some night showing
+        #expect(angles.apply([0, 0, 1]).y > 0.9) // ecliptic north is up
+    }
+}
+
+@Test func onlyTheSunsPlanetsHaveADaySide() {
+    #expect(pvGalaxy.daySide(of: "Host b", at: 2461401) == nil)
+}

@@ -446,3 +446,26 @@ func savedEuropa(on day: Date = monday) -> SavedLocation? {
     #expect(query(.moon(name: "Moon", code: 301, planet: "Earth", star: "Sun")) == "Moon")
     #expect(SavedLocation.Object.star("BD+20 2457").wikipedia.absoluteString.contains("BD%2B20"))
 }
+
+@Test func aPlanetFromSearchLandsCloseUpAndAMoonFromSearchWithTheMoonInSight() throws {
+    let zoom = { (object: SavedLocation.Object) in try #require(moonGalaxy.arriving(at: object)?.landing(in: moonGalaxy)).zoom }
+    #expect(try zoom(.planet("Earth", star: "Sun")) == openingZoom(of: "Earth"))
+    #expect(try zoom(.moon(name: "Io", code: 501, planet: "Jupiter", star: "Sun")) == 1)
+    // An exoplanet lands in its system, which must not open zoomed in.
+    #expect(try zoom(.planet("Host b", star: "Host")) == 1)
+}
+
+@Test func aPlanetInTheRecentsListLandsCloseUp() throws {
+    let recent = { (star: String, planet: String) in
+        try #require(SavedLocation(visit: .system(star, planet: planet, camera: overview(.real)), in: moonGalaxy, created: monday)?
+            .landing(in: moonGalaxy)).zoom
+    }
+    #expect(try recent("Sun", "Saturn") == openingZoom(of: "Saturn"))
+    #expect(try recent("Host", "Host b") == 1)
+}
+
+@Test func aPlanetSavedBeforeCloseUpsKeepsItsZoom() throws {
+    let save = SavedLocation(view: .planet(name: "Jupiter", star: "Sun", tilt: 0.8, zoom: 1), scale: .real, name: "Jupiter", created: monday, spin: 0.2)
+    let landing = try #require(save.landing(in: moonGalaxy))
+    #expect(landing.zoom == 1 && landing.tilt == 0.8 && landing.spin == 0.2)
+}

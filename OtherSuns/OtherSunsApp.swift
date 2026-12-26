@@ -70,7 +70,7 @@ struct OtherSunsApp: App {
                           andromeda: try! Data(contentsOf: Bundle.main.url(forResource: "andromeda", withExtension: "bin")!))
         }.value
         let now = Date.timeIntervalSinceReferenceDate, args = UserDefaults.standard, dist = args.double(forKey: "dist")
-        // -star NAME [-planet NAME] opens a system; -focus NAME flies to a star and locks the view on it; -dist N sets
+        // -star NAME [-planet NAME] opens a system, and -close with them that planet's own view; -focus NAME flies to a star and locks the view on it; -dist N sets
         // the locked camera's distance, or how far from the Sun free roam starts; -scale compressed squeezes a locked
         // view once its flight is over.
         // -pose x,y,z,yaw,pitch starts free roam there: parsecs from the Sun and degrees, as `-debug` shows them.
@@ -88,6 +88,7 @@ struct OtherSunsApp: App {
         if let view, sky.go(to: view, at: now) {
         } else if let name = args.string(forKey: "star"), galaxy.star(name) != nil {
             sky.open(name, planet: args.string(forKey: "planet"), at: now)
+            if raw.contains("-close"), let planet = args.string(forKey: "planet") { sky.openPlanetView(planet, at: now) }
         } else if let name = args.string(forKey: "focus"), galaxy.star(name) != nil {
             sky.fly(to: name, at: now)
         } else if !["-star", "-focus", "-pose", "-dist", "-lever", "-bench"].contains(where: raw.contains) {
