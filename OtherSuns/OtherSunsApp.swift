@@ -50,6 +50,7 @@ struct OtherSunsApp: App {
                 if let sky { SkyView(sky: sky, meter: meter) }
             }
             .preferredColorScheme(.dark)
+            .tint(Theme.mono ? Theme.pink : nil) // links, checkmarks and the text cursor; AccentColor is pink already
             .task {
                 sky = await Self.load(benching: meter != nil)
                 if let link { sky?.open(link: link, at: Date.timeIntervalSinceReferenceDate) }
@@ -129,7 +130,8 @@ struct OtherSunsApp: App {
         return sky
     }
 
-    /// Nobody has chosen a sky, saved or visited anything, or changed a setting on this device.
+    /// Nobody has chosen a sky, saved or visited anything, or changed a setting on this device. The controls do not count:
+    /// they are kept as soon as they are tried on, and quitting before the sky is chosen asks again.
     private static func isNew(_ sky: Sky) -> Bool {
         let settings = ["look", "mix", "show", "tint", "realism", "cross", "trueScale", "cockpit", "backgroundStars", "menuOpen", "confetti", "twinkle", "flare"]
         return settings.allSatisfy { UserDefaults.standard.object(forKey: $0) == nil }

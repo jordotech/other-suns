@@ -86,7 +86,7 @@ final class OtherSunsUITests: XCTestCase {
     private func flipTrueScale(_ app: XCUIApplication) {
         app.buttons["Preferences"].tap()
         let toggle = app.switches["True scale"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(scroll(app, to: toggle))
         let was = toggle.value as? String
         toggle.switches.firstMatch.tap()
         XCTAssertTrue(waitFor(toggle, value: was == "1" ? "0" : "1"))
@@ -585,12 +585,14 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Preferences"].waitForExistence(timeout: 5))
         // The choice persists on the device, so note what was chosen and put it back.
         let options = ["All stars", "With planets", "No known planets"]
+        XCTAssertTrue(scroll(app, to: app.buttons[options[2]]))
         let was = options.first { app.buttons[$0].isSelected } ?? "All stars"
         app.buttons["With planets"].tap()
         XCTAssertTrue(app.buttons["With planets"].isSelected)
         app.buttons[was].tap()
         XCTAssertTrue(app.buttons[was].isSelected)
         let tint = app.switches["Color by planets"]
+        XCTAssertTrue(scroll(app, to: tint))
         let tintWas = tint.value as? String
         let knob = tint.switches.firstMatch // a tap on the row's centre lands on its label, which does not flip it
         knob.tap()
@@ -625,20 +627,81 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(calm.isSelected)
     }
 
+    /// How far the most colorful pixel in the middle of an element is from gray, 0 to 255. Its corners show the sky, and a
+    /// bar lets 15% of a star through, up to 32.
+    private func colorfulness(_ element: XCUIElement) -> Int {
+        let image = element.screenshot().image.cgImage!, w = image.width, h = image.height
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        let ctx = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var most = 0
+        for y in h / 4..<h * 3 / 4 {
+            for x in w / 10..<w * 9 / 10 {
+                let rgb = bytes[(y * w + x) * 4..<(y * w + x) * 4 + 3]
+                most = max(most, Int(rgb.max()!) - Int(rgb.min()!))
+            }
+        }
+        return most
+    }
+
+    func testMonoTakesTheColorOutOfTheControlsLeavesTheSkyAloneAndIsKept() {
+        var app = launch("-forget")
+        app.buttons["Preferences"].tap()
+        let midnight = app.buttons["Midnight"], mono = app.buttons["Mono"], party = app.buttons["Party"]
+        XCTAssertTrue(mono.waitForExistence(timeout: 5))
+        midnight.tap()
+        party.tap()
+        let confetti = app.switches["Confetti colors"]
+        XCTAssertTrue(waitFor(confetti, value: "1"))
+        XCTAssertGreaterThan(colorfulness(confetti), 100, "pink when on")
+        mono.tap()
+        XCTAssertTrue(mono.isSelected)
+        XCTAssertTrue(party.isSelected, "the sky is its own choice")
+        XCTAssertLessThan(colorfulness(confetti), 40)
+        flip(confetti)
+        XCTAssertTrue(waitFor(confetti, value: "0"), "the black and white switch works")
+        flip(confetti)
+        XCTAssertTrue(waitFor(confetti, value: "1"))
+        app.terminate()
+
+        app = launch("-forget")
+        let gear = app.buttons["Preferences"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 5))
+        XCTAssertLessThan(colorfulness(app.descendants(matching: .any)["navigate-panel"].firstMatch), 40, "kept")
+        gear.tap()
+        XCTAssertTrue(app.buttons["Mono"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mono"].isSelected && app.buttons["Party"].isSelected)
+        app.buttons["Calm"].tap()
+        XCTAssertTrue(app.buttons["Mono"].isSelected, "and the other way round")
+        app.buttons["Midnight"].tap()
+    }
+
+    /// Scrolls Preferences to a row, clear of the screen's foot, and lets it settle, as a tap on a moving list only stops it.
+    /// A row below the fold does not exist yet.
+    private func scroll(_ app: XCUIApplication, to row: XCUIElement) -> Bool {
+        _ = app.navigationBars["Preferences"].waitForExistence(timeout: 5)
+        for _ in 0..<4 where !(row.exists && row.isHittable && row.frame.maxY < app.frame.maxY - 80) {
+            app.swipeUp(velocity: .slow)
+            sleep(1)
+        }
+        return row.waitForExistence(timeout: 5)
+    }
+
     /// Opens Preferences with the gear and returns the Realism switch.
     private func openRealism(_ app: XCUIApplication) -> XCUIElement {
         app.buttons["Preferences"].tap()
         let realism = app.switches["Realism"]
-        XCTAssertTrue(realism.waitForExistence(timeout: 5))
+        XCTAssertTrue(scroll(app, to: realism))
         return realism
     }
 
     /// A tap on the switch itself: the middle of the row is its label, which does not flip it.
     private func flip(_ toggle: XCUIElement) {
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).press(forDuration: 0.1) // an instant tap is sometimes lost
     }
 
-    func testRealismIsOneTapAwayInTheLockedViewAndFreeRoamAndPersists() {
+    func testRealismIsInPreferencesFromTheLockedViewAndFreeRoamAndPersists() {
         let locked = launch("-forget", "-focus", "Sun", "-dist", "70")
         XCTAssertTrue(locked.buttons["Roam"].waitForExistence(timeout: 5))
         XCTAssertTrue(openRealism(locked).exists)
@@ -1099,11 +1162,11 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Preferences"].waitForExistence(timeout: 5))
         app.buttons["Preferences"].tap() // the gear
         let realism = app.switches["Realism"]
-        XCTAssertTrue(realism.waitForExistence(timeout: 5))
+        XCTAssertTrue(scroll(app, to: realism))
         let was = realism.value as? String
-        realism.tap()
+        flip(realism)
         XCTAssertTrue(waitFor(realism, value: was == "1" ? "0" : "1"))
-        realism.tap() // leave it as it was found; the setting persists on the device
+        flip(realism) // leave it as it was found; the setting persists on the device
         XCTAssertTrue(waitFor(realism, value: was ?? "0"))
         app.buttons["Done"].tap()
         XCTAssertTrue(realism.waitForNonExistence(timeout: 5))
@@ -1122,8 +1185,8 @@ final class OtherSunsUITests: XCTestCase {
         }
         let setCross = { (value: String) in
             app.buttons["Preferences"].tap()
-            XCTAssertTrue(cross().waitForExistence(timeout: 5))
-            if cross().value as? String != value { cross().switches.firstMatch.tap() } // the knob: the row's middle is its label
+            XCTAssertTrue(self.scroll(app, to: cross()))
+            if cross().value as? String != value { cross().switches.firstMatch.press(forDuration: 0.1) } // the knob: the row's middle is its label
             XCTAssertTrue(self.waitFor(cross(), value: value))
             app.buttons["Done"].tap()
         }
@@ -1242,6 +1305,17 @@ final class OtherSunsUITests: XCTestCase {
         XCTAssertTrue(card.waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.descendants(matching: .any)["navigate-panel"].firstMatch.exists, "back in free roam")
         XCTAssertFalse(app.staticTexts["No problem!"].exists)
+    }
+
+    func testTheFirstLaunchPicksTheControlsTooAndShowsThemAtOnce() {
+        let app = firstLaunch()
+        let use = app.buttons["Use this sky"]
+        XCTAssertTrue(app.buttons["Midnight"].isSelected)
+        XCTAssertGreaterThan(colorfulness(use), 100)
+        app.buttons["Mono"].tap()
+        XCTAssertTrue(app.buttons["Mono"].isSelected && app.buttons["Party"].isSelected)
+        XCTAssertLessThan(colorfulness(use), 40)
+        app.buttons["Midnight"].tap()
     }
 
     func testTheGuideGoesBackACardAndToTheChoiceOfSky() {

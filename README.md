@@ -37,7 +37,7 @@ Or open `OtherSuns.xcodeproj` and run the **OtherSuns** scheme.
 
 ### Move around
 
-The first time, the app opens in free roam 10 AU from the Sun, with Jupiter and its moons in view, and asks you to pick your sky: **Calm**, with true star colors, or **Party**, with confetti stars that twinkle and a Sun that flares. Party colors say nothing about a star, and its giant planets and moons are drawn bigger. With Reduce Motion on, nothing twinkles. A guide of six cards follows, which you can skip; the **?** in the menu opens it any time and puts you back where you were. Opening `othersuns://welcome` shows the first launch again.
+The first time, the app opens in free roam 10 AU from the Sun, with Jupiter and its moons in view, and asks you to pick your sky: **Calm**, with true star colors, or **Party**, with confetti stars that twinkle and a Sun that flares. Party colors say nothing about a star, and its giant planets and moons are drawn bigger. With Reduce Motion on, nothing twinkles. The same screen picks the controls: **Midnight**, purple and pink, or **Mono**, black and white. Any controls go with either sky. A guide of six cards follows, which you can skip; the **?** in the menu opens it any time and puts you back where you were. Opening `othersuns://welcome` shows the first launch again.
 
 After that, the app opens on the solar system, with its planets moving. Tap **Galaxy**, then **Roam**, for free roam. Free roam is always true scale.
 
@@ -45,7 +45,7 @@ After that, the app opens on the solar system, with its planets moving. Tap **Ga
 - Spread two fingers to move the way you face, and pinch to move back. Each step is a share of the distance to the nearest star, so you slow down beside a star and speed up in the empty space between them.
 - Tap a star or the Sun's ring to fly there, or find a star, planet or moon in Search and choose Warp or Fly. A star more than 100 light years away asks first, as in "Go to TOI-2025?". Tapping a planet you are passing, or one of its moons, opens its system on it, never a star behind it, and the tag under the center cross names that planet too. The view then locks on that star: a banner says which star you are viewing, the view circles it, pinching zooms, and the ruler, zoom slider and scale switch appear. Tap the star again, its orbits, or **Tap to open** under it to open its system; a tap there never flies to a background star behind the orbits.
 - Tap **Roam**, the pink outlined button beside the banner, to float free again from exactly where you are. Back from a system returns to the locked view of its star.
-- The bar at the foot of the screen holds **Saved locations** (the heart), **Home**, **Preferences** (the gear), the guide (**?**), and in free roam **Navigate**. Home flies to the Sun and locks the view on it, from wherever you are. Preferences holds the choice of Calm or Party, and a switch for each thing Party adds (confetti colors, twinkling stars, flares and sparkles, big glowing planets): picking Calm or Party sets all four, and changing one makes your own mix. Confetti colors and Color by planets turn each other off. It also holds the web app's sky options: **Stars to show** (all stars, with planets, or no known planets) and **Color by planets** (turquoise for stars with planets, purple for none known, with a legend). They apply to the galaxy and to free roam, and are kept on the device. The Sun, a trip's destination, and the star you are viewing always show, whatever the filter says.
+- The bar at the foot of the screen holds **Saved locations** (the heart), **Home**, **Preferences** (the gear), the guide (**?**), and in free roam **Navigate**. Home flies to the Sun and locks the view on it, from wherever you are. Preferences holds the choice of Calm or Party, and a switch for each thing Party adds (confetti colors, twinkling stars, flares and sparkles, big glowing planets): picking Calm or Party sets all four, and changing one makes your own mix. Confetti colors and Color by planets turn each other off. It also holds the web app's sky options: **Stars to show** (all stars, with planets, or no known planets) and **Color by planets** (turquoise for stars with planets, purple for none known, with a legend). They apply to the galaxy and to free roam, and are kept on the device. **Controls** picks Midnight or Mono, which changes only the colors of the buttons, menus, bars, orbit lines and the sky's background. The Sun, a trip's destination, and the star you are viewing always show, whatever the filter says.
 
 ### Travel
 
@@ -86,6 +86,7 @@ Launch arguments skip the taps, so a screenshot can show any state:
 | `-guide 3` | The guide at that card, 1 to 6. |
 | `-look party` | The party sky, or `calm`. |
 | `-mix 11` | Your own mix, added up: 1 confetti colors, 2 twinkling, 4 flares, 8 big planets. While this or `-look` is set, the switches in Preferences do not change it. |
+| `-controls mono` | Black and white controls, or `midnight`. Unlike `-look`, Preferences can still change it until the app quits. |
 | `-forget` | Saved places kept in memory only: none at launch, and none left behind. The UI tests use it. |
 | `-bench 8` | Prints frame times after 8 seconds while the view turns. |
 
@@ -125,6 +126,7 @@ To measure frame times, run `tools/bench.sh <udid>`. It builds Release, then cir
 - `OrreryKit/Sources/OrreryKit/Facts.swift` writes the plain sentences in the bottom sheet.
 - `OtherSuns/Preferences.swift` is the Preferences sheet behind the gear: the sky options, kept on the device.
 - `OtherSuns/Welcome.swift` holds the first launch: the choice of sky, and the guide's cards.
+- `OtherSuns/Theme.swift` holds the colors: `Theme` for the controls, Midnight or Mono, and `World` for what is in the sky.
 - `OtherSuns/Party.swift` holds the party look and the effects it is made of: confetti colors, twinkling, flares and big planets.
 - `OtherSuns/Sky.swift` is the one view model. It owns the place, the trip, the clock, the saved places and the sheets.
 - `OtherSuns/Heart.swift` is the flat save heart left of an object's name.

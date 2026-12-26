@@ -324,13 +324,13 @@ struct AboutSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("A map of the stars known to have planets, with their orbits in motion, among the bright stars of our sky.")
                     heading("Where the data comes from")
-                    Text("Other stars and their planets: the Planetary Systems Composite Parameters table of the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu), as of December 2026.")
-                    Text("Stars without known planets: the Yale Bright Star Catalog, through [frostoven/BSC5P-JSON-XYZ](https://github.com/frostoven/BSC5P-JSON-XYZ), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and reduced here to name, position, distance, spectral type and visual magnitude.")
-                    Text("The Solar System: [NASA JPL's approximate orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html), good from 3000 BC to AD 3000.")
-                    Text("Our Moon: the ELP2000-82 lunar theory, as shortened by Jean Meeus, with coefficients from [Astropy](https://www.astropy.org). Astropy's license is at the end.")
-                    Text("Moons: NASA/JPL Solar System Dynamics. Data retrieved on 2026-12-17. [Planetary Satellite Mean Elements](https://ssd.jpl.nasa.gov/sats/elem/), Planetary Satellite Physical Parameters, and Planetary Satellite Discovery Circumstances. The larger moons' orbits are fitted to JPL Horizons positions for 2000-2050. https://ssd.jpl.nasa.gov — public domain, columns selected and joined. There are no confirmed exomoons.")
-                    Text("Constellations: the International Astronomical Union's boundaries of 1930, from CDS catalog [VI/49](https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/49), by Davenhall and Leggett.")
-                    Text("The Andromeda Galaxy: images from WISE and GALEX, through [NASA SkyView](https://skyview.gsfc.nasa.gov). This publication makes use of data products from the Wide-field Infrared Survey Explorer, which is a joint project of the University of California, Los Angeles, and the Jet Propulsion Laboratory/California Institute of Technology, funded by NASA. Based on observations made with the NASA Galaxy Evolution Explorer, operated for NASA by the California Institute of Technology under contract NAS5-98034.")
+                    linked("Other stars and their planets: the Planetary Systems Composite Parameters table of the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu), as of December 2026.")
+                    linked("Stars without known planets: the Yale Bright Star Catalog, through [frostoven/BSC5P-JSON-XYZ](https://github.com/frostoven/BSC5P-JSON-XYZ), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and reduced here to name, position, distance, spectral type and visual magnitude.")
+                    linked("The Solar System: [NASA JPL's approximate orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html), good from 3000 BC to AD 3000.")
+                    linked("Our Moon: the ELP2000-82 lunar theory, as shortened by Jean Meeus, with coefficients from [Astropy](https://www.astropy.org). Astropy's license is at the end.")
+                    linked("Moons: NASA/JPL Solar System Dynamics. Data retrieved on 2026-12-17. [Planetary Satellite Mean Elements](https://ssd.jpl.nasa.gov/sats/elem/), Planetary Satellite Physical Parameters, and Planetary Satellite Discovery Circumstances. The larger moons' orbits are fitted to JPL Horizons positions for 2000-2050. https://ssd.jpl.nasa.gov — public domain, columns selected and joined. There are no confirmed exomoons.")
+                    linked("Constellations: the International Astronomical Union's boundaries of 1930, from CDS catalog [VI/49](https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/49), by Davenhall and Leggett.")
+                    linked("The Andromeda Galaxy: images from WISE and GALEX, through [NASA SkyView](https://skyview.gsfc.nasa.gov). This publication makes use of data products from the Wide-field Infrared Survey Explorer, which is a joint project of the University of California, Los Angeles, and the Jet Propulsion Laboratory/California Institute of Technology, funded by NASA. Based on observations made with the NASA Galaxy Evolution Explorer, operated for NASA by the California Institute of Technology under contract NAS5-98034.")
                     heading("What is real")
                     Text("The direction of each star from the Sun, and each planet's year, orbit size and orbit shape where they have been measured.")
                     heading("What is not")
@@ -352,6 +352,15 @@ struct AboutSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { sky.overlay = nil } }
         }
+    }
+
+    /// Text with links, underlined in Mono, where they are as white as the rest.
+    private func linked(_ markdown: String) -> Text {
+        var text = (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+        if Theme.mono {
+            for run in text.runs where run.link != nil { text[run.range].underlineStyle = .single }
+        }
+        return Text(text)
     }
 
     private func heading(_ text: String) -> some View {

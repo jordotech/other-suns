@@ -38,7 +38,7 @@ struct Renderer {
         }
     }
 
-    private func drawGalaxy(_ ctx: inout GraphicsContext, circling: (id: Star.ID, camera: Camera)?) -> Int {
+    @MainActor private func drawGalaxy(_ ctx: inout GraphicsContext, circling: (id: Star.ID, camera: Camera)?) -> Int {
         let stars = galaxy.catalog.stars, scale = snap.place.scale
         let focal = min(viewport.width, viewport.height) * 0.95
         // One path per colour and opacity level: a few dozen paths, never one per star.
@@ -154,7 +154,7 @@ struct Renderer {
 
     /// `camera` is the locked view's; nil for a star passed in free roam, whose dot and name fade with its orbits
     /// and which has no "Tap to open" (a tap there flies to it, as for any star in free roam).
-    private func drawFocus(_ ctx: inout GraphicsContext, _ layout: FocusLayout, camera: Camera?) {
+    @MainActor private func drawFocus(_ ctx: inout GraphicsContext, _ layout: FocusLayout, camera: Camera?) {
         let center = CGPoint(x: layout.center.x, y: layout.center.y), r = layout.radius
         var distance = camera?.dist ?? 0
         if case .roam(let pose) = snap.place, let at = galaxy.place(of: layout.star.id, .real) {
@@ -184,7 +184,7 @@ struct Renderer {
         }
     }
 
-    private func drawSystem(_ ctx: inout GraphicsContext, selected: Planet.ID?) {
+    @MainActor private func drawSystem(_ ctx: inout GraphicsContext, selected: Planet.ID?) {
         guard let system = galaxy.system(snap, viewport) else { return }
         let center = CGPoint(x: viewport.systemCenter.x + snap.pan.x, y: viewport.systemCenter.y + snap.pan.y)
         // From as far off as the orbits' size says, as `awayText` has it; 1 AU when there are none to go by.
@@ -220,12 +220,12 @@ struct Renderer {
             let level = party?.effects.contains(.confetti) == true ? 0.75 : key >> 24 & 1 == 1 ? 0.6 : 0.3
             ctx.fill(path, with: .color(Color(hex: UInt32(key & 0xFFFFFF), opacity: level * (party?.shine(Int(key >> 32)) ?? 1))))
         }
-        ctx.fill(bright, with: .color(Theme.ink.opacity(0.6)))
-        ctx.fill(faint, with: .color(Theme.ink.opacity(0.3)))
+        ctx.fill(bright, with: .color(World.light.opacity(0.6)))
+        ctx.fill(faint, with: .color(World.light.opacity(0.3)))
     }
 
     /// Which way Earth lies from here: an arrow at the edge it is off, or a note when it is straight ahead or behind.
-    private func drawEarthward(_ ctx: inout GraphicsContext) {
+    @MainActor private func drawEarthward(_ ctx: inout GraphicsContext) {
         // Systems are first drawn face-on as seen from Earth, so Earth is out of the screen until the view is turned.
         let earth = SystemAngles(tilt: snap.tilt, spin: snap.spin, roll: snap.roll).apply([0, 0, 1])
         let center = viewport.systemCenter + snap.pan, side = hypot(earth.x, earth.y)
@@ -246,14 +246,14 @@ struct Renderer {
               anchor: .center, color: Theme.dim)
     }
 
-    private func drawOrbits(_ ctx: inout GraphicsContext, _ warp: Warp, _ star: Star, _ marks: [PlanetMark],
+    @MainActor private func drawOrbits(_ ctx: inout GraphicsContext, _ warp: Warp, _ star: Star, _ marks: [PlanetMark],
                             selected: Planet.ID?, zoneLimit: Double) {
         let point = { (p: SIMD2<Double>) in CGPoint(x: p.x, y: p.y) }
         if let zone = warp.zone(of: star, limit: zoneLimit) {
             var band = Path()
             band.addLines(zone.outer.map(point)); band.closeSubpath()
             band.addLines(zone.inner.map(point)); band.closeSubpath()
-            ctx.fill(band, with: .color(Theme.zone), style: FillStyle(eoFill: true))
+            ctx.fill(band, with: .color(World.zone), style: FillStyle(eoFill: true))
         }
         for mark in marks {
             var line = Path()
@@ -288,10 +288,10 @@ struct Renderer {
             let mark = marks[index]
             // A planet's moons on its far side go under its dot, the near ones over it.
             let own = moons.filter { $0.moon.parent == mark.planet.name }
-            for moon in own where moon.depth < 0 { dot(&ctx, at: point(moon.at), diameter: moon.radius * 2, color: Theme.ink) }
+            for moon in own where moon.depth < 0 { dot(&ctx, at: point(moon.at), diameter: moon.radius * 2, color: World.light) }
             if snap.party { ctx.globe(at: point(mark.at), radius: mark.drawn(party: true), color: mark.color, from: point(warp.center)) }
             else { dot(&ctx, at: point(mark.at), diameter: mark.radius * 2, color: Color(hex: mark.color)) }
-            for moon in own where moon.depth >= 0 { dot(&ctx, at: point(moon.at), diameter: moon.radius * 2, color: Theme.ink) }
+            for moon in own where moon.depth >= 0 { dot(&ctx, at: point(moon.at), diameter: moon.radius * 2, color: World.light) }
             var labelCtx = ctx
             labelCtx.opacity *= opacities[index]
             if party?.effects.contains(.flares) == true { labelCtx.addFilter(.shadow(color: Theme.void, radius: 2)) } // legible over the flare
@@ -320,9 +320,9 @@ struct Renderer {
     }
 
     /// A moon in its planet's view, ringed when it is the picked one.
-    private func moon(_ ctx: inout GraphicsContext, _ mark: MoonMark) {
+    @MainActor private func moon(_ ctx: inout GraphicsContext, _ mark: MoonMark) {
         dot(&ctx, at: CGPoint(x: mark.at.x, y: mark.at.y), diameter: mark.radius * 2,
-            color: mark.labelled ? Theme.ink : Theme.dim.opacity(0.7))
+            color: mark.labelled ? World.light : World.dim.opacity(0.7))
         if mark.moon.code == snap.selectedMoon {
             let r = mark.radius + 4
             ctx.stroke(Path(ellipseIn: CGRect(x: mark.at.x - r, y: mark.at.y - r, width: r * 2, height: r * 2)),
@@ -374,7 +374,7 @@ struct Renderer {
         ctx.fill(Path(ellipseIn: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)), with: .color(color))
     }
 
-    private func label(_ ctx: inout GraphicsContext, _ text: String, at p: CGPoint, anchor: UnitPoint, color: Color, backed: Bool = false) {
+    @MainActor private func label(_ ctx: inout GraphicsContext, _ text: String, at p: CGPoint, anchor: UnitPoint, color: Color, backed: Bool = false) {
         let resolved = ctx.resolve(Text(text).font(.caption.weight(.medium)).foregroundStyle(color))
         if backed {
             let size = resolved.measure(in: CGSize(width: 400, height: 100))
